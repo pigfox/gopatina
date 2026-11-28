@@ -12,8 +12,8 @@
   ends the program with exit 2. (The first draft, 2026-11-16, chose Tokio
   before RFCs 0017 to 0020; its analysis is kept under "Rationale and
   alternatives".) Step 1a is in place: goroutines, channels, close, range,
-  len, cap and time.Sleep (testdata/golden/goroutines*); sync.WaitGroup
-  (step 1b) is next.
+  len, cap and time.Sleep (testdata/golden/goroutines*). Step 1b is in
+  place: a local sync.WaitGroup (testdata/golden/waitgroup*).
 - **Author(s):** Peter Sjolin; revised by GoPatina contributors
 - **Created:** 2026-11-16
 - **Discussion:** this file's pull request, and issues labelled `rfc`

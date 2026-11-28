@@ -211,6 +211,21 @@ func (g *gen) funcBody(fd *ast.FuncDecl, obj *types.Func, sig *types.Signature, 
 func hasDefer(body *ast.BlockStmt) bool {
 	found := false
 	ast.Inspect(body, func(n ast.Node) bool {
+		if _, lit := n.(*ast.FuncLit); lit {
+			return false // a goroutine's defers are its own (RFC 0002, step 1b)
+		}
+		_, ok := n.(*ast.DeferStmt)
+		found = found || ok
+		return !found
+	})
+	return found
+}
+
+// defersAnywhere reports whether body, or a function literal in it, defers
+// a call.
+func defersAnywhere(body *ast.BlockStmt) bool {
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
 		_, ok := n.(*ast.DeferStmt)
 		found = found || ok
 		return !found
@@ -223,7 +238,7 @@ func hasDefer(body *ast.BlockStmt) bool {
 func (g *gen) defers() bool {
 	for _, f := range g.pkg.Files {
 		for _, d := range f.Decls {
-			if fd, ok := d.(*ast.FuncDecl); ok && fd.Body != nil && hasDefer(fd.Body) {
+			if fd, ok := d.(*ast.FuncDecl); ok && fd.Body != nil && defersAnywhere(fd.Body) {
 				return true
 			}
 		}
@@ -236,6 +251,17 @@ func (g *gen) defers() bool {
 // change by the time the call runs, so the text is made now and printed
 // then (rt::Defers).
 func (g *gen) deferStmt(s *ast.DeferStmt) {
+	if subset.WaitGroupCall(g.info, s.Call) == "Done" {
+		// defer wg.Done() (RFC 0002, step 1b): a clone of the handle, for
+		// the deferred call to own.
+		g.rt["defers_call"] = true
+		wg := g.chanRef(ast.Unparen(s.Call.Fun).(*ast.SelectorExpr).X).flat()
+		g.line("{")
+		g.line("    let wg = " + wg + ".clone();")
+		g.line("    " + g.deferred + ".call(move || wg.done());")
+		g.line("}")
+		return
+	}
 	if lit, ok := ast.Unparen(s.Call.Fun).(*ast.FuncLit); ok {
 		// A deferred closure (RFC 0018, step 5), moved in.
 		g.rt["defers_call"] = true
@@ -824,6 +850,10 @@ func (g *gen) stmt(s ast.Stmt) {
 
 // exprStmt writes a call used as a statement.
 func (g *gen) exprStmt(e ast.Expr) {
+	if c, ok := ast.Unparen(e).(*ast.CallExpr); ok && subset.WaitGroupCall(g.info, c) == "Go" {
+		g.waitGroupGo(c) // RFC 0002, step 1b
+		return
+	}
 	n := g.value(e)
 	if c, ok := n.(*call); ok && (c.head == "write!" || c.head == "writeln!") {
 		g.stmtLine("let _ = ", n, ";")

@@ -95,24 +95,7 @@ func (g *gen) chanRange(s *ast.RangeStmt, key string) (string, node) {
 func (g *gen) goStmt(s *ast.GoStmt) {
 	g.rt["Chan"] = true
 	if lit, ok := ast.Unparen(s.Call.Fun).(*ast.FuncLit); ok {
-		var clones []string
-		for _, v := range subset.Goroutines(g.pkg)[lit].Captures {
-			if borrow.KindOf(v.Type()) != borrow.Copy {
-				clones = append(clones, "let "+g.varName(v)+" = "+g.varName(v)+".clone();")
-			}
-		}
-		if len(clones) == 0 {
-			g.closureExpr("rt::go(move ", g.res.Lits[lit], ");")
-			return
-		}
-		g.line("{")
-		g.ind++
-		for _, c := range clones {
-			g.line(c)
-		}
-		g.closureExpr("rt::go(move ", g.res.Lits[lit], ");")
-		g.ind--
-		g.line("}")
+		g.goLiteral(lit, "rt::go(move ")
 		return
 	}
 	// go f(a, b): the arguments evaluated now, into the goroutine's own
@@ -163,4 +146,36 @@ func (g *gen) sleep(d ast.Expr) node {
 		return text("std::thread::sleep(std::time::Duration::from_nanos(" + n + "))")
 	}
 	return text("std::thread::sleep(std::time::Duration::from_nanos(" + paren(g.value(d), precPostfix) + ".max(0) as u64))")
+}
+
+// goLiteral writes lit started as a goroutine by head (rt::go(move or
+// wg.go(move): the handles and strings it uses cloned into it first, the
+// numbers copied by the move.
+func (g *gen) goLiteral(lit *ast.FuncLit, head string) {
+	var clones []string
+	for _, v := range subset.Goroutines(g.pkg)[lit].Captures {
+		if borrow.KindOf(v.Type()) != borrow.Copy {
+			clones = append(clones, "let "+g.varName(v)+" = "+g.varName(v)+".clone();")
+		}
+	}
+	if len(clones) == 0 {
+		g.closureExpr(head, g.res.Lits[lit], ");")
+		return
+	}
+	g.line("{")
+	g.ind++
+	for _, c := range clones {
+		g.line(c)
+	}
+	g.closureExpr(head, g.res.Lits[lit], ");")
+	g.ind--
+	g.line("}")
+}
+
+// waitGroupGo writes wg.Go(func() {...}) (Go 1.25): Add(1), the literal
+// in a goroutine, then Done.
+func (g *gen) waitGroupGo(c *ast.CallExpr) {
+	g.rt["WaitGroup"] = true
+	wg := g.chanRef(ast.Unparen(c.Fun).(*ast.SelectorExpr).X).flat()
+	g.goLiteral(ast.Unparen(c.Args[0]).(*ast.FuncLit), wg+".go(move ")
 }

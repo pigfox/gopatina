@@ -877,6 +877,10 @@ func (g *gen) rustType(t types.Type) string {
 		return g.root("Iface")
 	}
 	n := types.Unalias(t).(*types.Named)
+	if subset.IsWaitGroup(n) {
+		g.rt["WaitGroup"] = true
+		return "rt::WaitGroup" // RFC 0002, step 1b
+	}
 	if n.Obj().Pkg().Path() == "io" {
 		return "dyn std::io::Write"
 	}

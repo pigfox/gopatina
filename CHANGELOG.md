@@ -10,6 +10,10 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **sync.WaitGroup, step 1b of RFC 0002.** A local `var wg sync.WaitGroup`
+  with `Add`, `Done` (deferred too, in a function or a goroutine), `Wait`
+  and Go 1.25's `Go` is an `rt::WaitGroup`, a handle the goroutines share; a
+  `Wait` nothing can wake is Go's deadlock.
 - **Goroutines and channels, step 1 of RFC 0002.** `go`, unbuffered and
   buffered channels, `close`, receive with ok, `range`, `len`, `cap`,
   channel directions and `time.Sleep`, on threads and `rt::Chan` (the

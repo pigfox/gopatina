@@ -161,7 +161,7 @@ func closureBodyProblem(pkg *load.Package, cl *Closure) string {
 		return fmt.Sprintf("a function literal with a result of type %s (step 1 of RFC 0018 takes numbers, bools and strings)", r.At(0).Type())
 	}
 	for _, v := range cl.Captures {
-		if !isCopyBasic(v.Type()) && !isString(v.Type()) && !isChan(v.Type()) {
+		if !isCopyBasic(v.Type()) && !isString(v.Type()) && !isChan(v.Type()) && !IsWaitGroup(v.Type()) {
 			return fmt.Sprintf("a function literal that uses %s, of type %s, from its enclosing function (RFC 0018 takes numbers, bools and strings)", v.Name(), v.Type())
 		}
 	}
@@ -171,6 +171,9 @@ func closureBodyProblem(pkg *load.Package, cl *Closure) string {
 		case *ast.FuncLit:
 			what = "a function literal inside a function literal"
 		case *ast.DeferStmt:
+			if Goroutines(pkg)[cl.Lit] != nil && WaitGroupCall(info, n.Call) == "Done" {
+				break // defer wg.Done() in a goroutine (RFC 0002, step 1b)
+			}
 			what = "defer inside a function literal"
 		case *ast.UnaryExpr:
 			if id, ok := ast.Unparen(n.X).(*ast.Ident); ok && n.Op == token.AND && cl.captures(info, id) {

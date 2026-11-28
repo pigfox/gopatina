@@ -526,6 +526,10 @@ func strLit(s string) string {
 
 // zero renders the zero value of t.
 func (g *gen) zero(t types.Type) node {
+	if subset.IsWaitGroup(t) {
+		g.rt["WaitGroup"] = true
+		return text("rt::WaitGroup::default()") // RFC 0002, step 1b
+	}
 	switch u := t.Underlying().(type) {
 	case *types.Basic:
 		switch {

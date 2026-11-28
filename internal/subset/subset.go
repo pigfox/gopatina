@@ -117,7 +117,7 @@ var (
 )
 
 var allowedImports = map[string]bool{
-	"bytes": true, "errors": true, "fmt": true, "io": true, "os": true, "slices": true, "sort": true, "strings": true,
+	"bytes": true, "errors": true, "fmt": true, "io": true, "os": true, "slices": true, "sort": true, "strings": true, "sync": true,
 	"time": true, // RFC 0011: Duration (ProvidedTypes)
 	"math": true, // RFC 0011: the functions exact by IEEE 754 (StdFuncs)
 }
@@ -391,6 +391,11 @@ func unsupportedType(t types.Type, constOK bool) string {
 		if providedName(t) != "" {
 			return "" // RFC 0011: its methods are checked where they are called
 		}
+		if IsWaitGroup(t) {
+			// A local var wg sync.WaitGroup is checked where it is declared
+			// (localWaitGroup), and never reaches here.
+			return "a sync.WaitGroup other than a local variable (step 1b of RFC 0002)"
+		}
 		if t.Obj().Pkg() == nil || !localPkgs[t.Obj().Pkg()] {
 			return fmt.Sprintf("type %s", t)
 		}
@@ -507,6 +512,10 @@ func (c *checker) localVars(d *ast.GenDecl) {
 	for _, spec := range d.Specs {
 		vs := spec.(*ast.ValueSpec)
 		for _, name := range vs.Names {
+			if obj := c.pkg.Info.Defs[name]; obj != nil && IsWaitGroup(obj.Type()) && c.body != nil {
+				c.localWaitGroup(name, obj.(*types.Var), len(vs.Values) == 0)
+				continue
+			}
 			if obj := c.pkg.Info.Defs[name]; obj != nil && isChan(obj.Type()) && len(vs.Values) == 0 {
 				// Go's nil channel blocks forever (RFC 0002, step 1).
 				c.unsupported(name, fmt.Sprintf("a channel variable %s not made by make where it is declared (a nil channel, which blocks forever; step 1 of RFC 0002)", name.Name))
@@ -531,6 +540,12 @@ func pointee(t types.Type) types.Type {
 // localType checks the type of a local variable. It reports the type
 // itself here; pointers are checked where they are created.
 func (c *checker) localType(n ast.Node, t types.Type) {
+	if IsWaitGroup(t) && c.body != nil {
+		if id, ok := n.(*ast.Ident); ok {
+			c.localWaitGroup(n, c.pkg.Info.Defs[id].(*types.Var), false) // wg := ...: a copy
+			return
+		}
+	}
 	if m, ok := t.Underlying().(*types.Map); ok && c.body != nil && c.inClosure == nil {
 		if id, ok := n.(*ast.Ident); ok {
 			c.localMap(n, c.pkg.Info.Defs[id].(*types.Var), m) // RFC 0019, step 1
@@ -916,6 +931,10 @@ func (c *checker) call(e *ast.CallExpr, standalone bool) {
 			return
 		}
 	case *ast.SelectorExpr:
+		if m := WaitGroupCall(info, e); m != "" {
+			c.waitGroupCall(e, m) // RFC 0002, step 1b
+			return
+		}
 		c.selector(f, true)
 		if pn, ok := f.X.(*ast.Ident); ok {
 			if p, ok := info.Uses[pn].(*types.PkgName); ok && !c.pkg.Local[p.Imported()] {
@@ -1566,6 +1585,9 @@ func (c *checker) localPath(path string) bool {
 // text is made then, and those calls cannot panic, which would be a
 // second panic while one unwinds.
 func (c *checker) deferStmt(s *ast.DeferStmt) {
+	if WaitGroupCall(c.pkg.Info, s.Call) == "Done" {
+		return // defer wg.Done() (RFC 0002, step 1b)
+	}
 	if lit, ok := ast.Unparen(s.Call.Fun).(*ast.FuncLit); ok {
 		if len(s.Call.Args) > 0 {
 			c.unsupported(s, "deferring a function literal with arguments (step 5 of RFC 0018 takes func() {...}())")

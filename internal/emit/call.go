@@ -55,6 +55,14 @@ func (g *gen) call(e *ast.CallExpr) node {
 				return g.std(e, pn.Imported().Path()+"."+f.Sel.Name)
 			}
 		}
+		if m := subset.WaitGroupCall(g.info, e); m != "" {
+			// wg.Add, Done, Wait (RFC 0002, step 1b); wg.Go is a statement.
+			var args []node
+			for _, a := range e.Args {
+				args = append(args, g.value(a))
+			}
+			return &call{recv: g.chanRef(f.X), head: "." + strings.ToLower(m), open: "(", close: ")", args: args}
+		}
 		obj := g.info.Selections[f].Obj().(*types.Func)
 		if subset.IsIface(g.info.Selections[f].Recv()) {
 			return g.ifaceCall(f, obj, e) // RFC 0012

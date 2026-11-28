@@ -1867,6 +1867,95 @@ pub fn go(f: impl FnOnce() + Send + 'static) {
 `,
 	},
 	{
+		name: "WaitGroup",
+		deps: []string{"Chan"},
+		code: `/// Go's sync.WaitGroup (RFC 0002, step 1b): a handle, a clone of which is
+/// the same group, as *sync.WaitGroup shared by goroutines is. Wait is
+/// asleep until the count is zero, for the deadlock check.
+pub struct WaitGroup(std::sync::Arc<WaitInner>);
+
+pub struct WaitInner {
+    state: std::sync::Mutex<WaitState>,
+    zero: std::sync::Condvar,
+}
+
+struct WaitState {
+    count: i64,
+    sleepers: usize,
+}
+
+impl Clone for WaitGroup {
+    fn clone(&self) -> Self {
+        WaitGroup(std::sync::Arc::clone(&self.0))
+    }
+}
+
+impl Default for WaitGroup {
+    fn default() -> Self {
+        WaitGroup(std::sync::Arc::new(WaitInner {
+            state: std::sync::Mutex::new(WaitState {
+                count: 0,
+                sleepers: 0,
+            }),
+            zero: std::sync::Condvar::new(),
+        }))
+    }
+}
+
+impl WaitGroup {
+    fn lock(&self) -> std::sync::MutexGuard<'_, WaitState> {
+        self.0.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// wg.Add(n); a negative count is Go's panic.
+    pub fn add(&self, n: i64) {
+        let mut s = self.lock();
+        s.count += n;
+        if s.count < 0 {
+            drop(s);
+            panic!("gopatina-user-panic:sync: negative WaitGroup counter");
+        }
+        if s.count == 0 && s.sleepers > 0 {
+            sched().asleep -= s.sleepers;
+            s.sleepers = 0;
+            self.0.zero.notify_all();
+        }
+    }
+
+    /// wg.Done().
+    pub fn done(&self) {
+        self.add(-1);
+    }
+
+    /// wg.Wait(): until the count is zero.
+    pub fn wait(&self) {
+        let mut s = self.lock();
+        while s.count > 0 {
+            s.sleepers += 1;
+            {
+                let mut g = sched();
+                g.asleep += 1;
+                if g.asleep == g.running {
+                    deadlock("semacquire");
+                }
+            }
+            s = self.0.zero.wait(s).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+
+    /// wg.Go(f) (Go 1.25): Add(1), then f in a goroutine, then Done.
+    pub fn go(&self, f: impl FnOnce() + Send + 'static) {
+        self.add(1);
+        let wg = self.clone();
+        go(move || {
+            f();
+            wg.done();
+        });
+    }
+}
+`,
+	},
+	{
 		name: "Defers",
 		code: `/// The calls a function defers, run last first when it returns or as a
 /// panic unwinds through it, as Go runs them.

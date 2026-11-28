@@ -258,14 +258,6 @@
       ]
     },
     {
-      "fingerprint": "package sync is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/atomic-counters",
-        "gobyexample/mutexes",
-        "gotour/concurrency/mutex-counter"
-      ]
-    },
-    {
       "fingerprint": "printing a pointer of type *main._, which has no String or Error method (fmt prints \u0026{...} for a pointer to a struct, and an address for any other or inside another value) is not supported in patina mode yet",
       "programs": [
         "gobyexample/structs",
@@ -420,13 +412,6 @@
       "programs": [
         "gobyexample/mutexes",
         "gotour/concurrency/mutex-counter"
-      ]
-    },
-    {
-      "fingerprint": "type sync.WaitGroup is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/atomic-counters",
-        "gobyexample/mutexes"
       ]
     },
     {
@@ -1563,10 +1548,8 @@
       "name": "gobyexample/atomic-counters",
       "stage": "refused",
       "fingerprints": [
-        "package sync is not supported in patina mode yet",
         "package sync/atomic is not supported in patina mode yet",
         "type sync/atomic.Uint64 is not supported in patina mode yet",
-        "type sync.WaitGroup is not supported in patina mode yet",
         "a function literal that uses _, of type sync/atomic.Uint64, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet"
       ]
     },
@@ -1885,12 +1868,10 @@
       "name": "gobyexample/mutexes",
       "stage": "refused",
       "fingerprints": [
-        "package sync is not supported in patina mode yet",
         "type sync.Mutex is not supported in patina mode yet",
         "a map type other than a variable's (RFC N) is not supported in patina mode yet",
         "defer of a call other than fmt.Print, Println and Printf is not supported in patina mode yet",
         "a map literal or make of a map other than the value of a local map variable where it is declared (step N of RFC N) is not supported in patina mode yet",
-        "type sync.WaitGroup is not supported in patina mode yet",
         "a function literal that uses _, of type main._, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet",
         "a function literal that uses _, of type func(_ string, _ int), from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet"
       ]
@@ -2439,7 +2420,6 @@
       "name": "gotour/concurrency/mutex-counter",
       "stage": "refused",
       "fingerprints": [
-        "package sync is not supported in patina mode yet",
         "type sync.Mutex is not supported in patina mode yet",
         "a map type other than a variable's (RFC N) is not supported in patina mode yet",
         "defer of a call other than fmt.Print, Println and Printf is not supported in patina mode yet",

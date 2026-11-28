@@ -69,6 +69,9 @@ func plan(pkg *load.Package) *funcPlan {
 			if !ok {
 				return true
 			}
+			if WaitGroupCall(info, call) != "" {
+				return true // wg.Go's literal is a goroutine (RFC 0002, step 1b)
+			}
 			for i, a := range call.Args {
 				param := funcParamAt(info, call, i)
 				if param == nil {

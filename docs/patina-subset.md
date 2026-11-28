@@ -89,7 +89,15 @@ or `cap` of one. When every goroutine waits on a channel, the program prints
 Go's "fatal error: all goroutines are asleep - deadlock!" and exits with
 status 2; a goroutine that sleeps (`time.Sleep`) or computes is never
 counted as waiting. A panic in a goroutine ends the program as Go's does.
-`select`, `sync`, timers and channels in struct fields come in later steps.
+`select`, timers and channels in struct fields come in later steps.
+
+**sync.WaitGroup (RFC 0002, step 1b).** A local `var wg sync.WaitGroup`, used
+through its methods `Add`, `Done`, `Wait` and `Go` (Go 1.25), and by the
+goroutines that use it, is an `rt::WaitGroup`, shared as a channel is;
+`defer wg.Done()` works in a function and in a goroutine's literal. A
+`Wait` with nothing left to wake it is Go's deadlock. Passing `&wg` to a
+function, and a WaitGroup in a field, a parameter or a package-level
+variable, are refused for now.
 
 **Sorting.** `slices.Sort`, `slices.IsSorted`, `sort.Ints`, `sort.Strings`,
 `sort.IntsAreSorted` and `sort.StringsAreSorted` work on slices of integers
