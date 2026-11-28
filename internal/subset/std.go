@@ -69,9 +69,12 @@ var StdFuncs = map[string]bool{
 	// value.
 	"math.Pow": true,
 	// time.Sleep: std::thread::sleep (RFC 0002, step 1).
-	"time.Sleep":   true,
-	"slices.Clone": true,
-	"bytes.Clone":  true,
+	"time.Sleep": true,
+	// Timers (RFC 0002, step 2): their channels are received from only.
+	"time.After":    true,
+	"time.NewTimer": true,
+	"slices.Clone":  true,
+	"bytes.Clone":   true,
 	// Sorting a slice of integers or strings (sortProblem): Rust's sort
 	// and Go's give the same order, since equal elements are the same.
 	"slices.Sort":           true,

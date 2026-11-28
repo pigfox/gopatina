@@ -492,7 +492,7 @@ func (c *checker) stmt(s ast.Stmt) {
 	case *ast.DeferStmt:
 		c.deferStmt(s)
 	case *ast.SelectStmt:
-		c.unsupported(s, "select (planned, RFC 0002)")
+		c.selectStmt(s) // RFC 0002, step 2
 	case *ast.SendStmt:
 		c.expr(s.Chan) // RFC 0002, step 1
 		c.expr(s.Value)
@@ -540,6 +540,12 @@ func pointee(t types.Type) types.Type {
 // localType checks the type of a local variable. It reports the type
 // itself here; pointers are checked where they are created.
 func (c *checker) localType(n ast.Node, t types.Type) {
+	if IsTimer(t) && c.body != nil {
+		if id, ok := n.(*ast.Ident); ok {
+			c.localTimer(n, c.pkg.Info.Defs[id].(*types.Var)) // RFC 0002, step 2
+			return
+		}
+	}
 	if IsWaitGroup(t) && c.body != nil {
 		if id, ok := n.(*ast.Ident); ok {
 			c.localWaitGroup(n, c.pkg.Info.Defs[id].(*types.Var), false) // wg := ...: a copy
@@ -883,6 +889,10 @@ func (c *checker) unary(e *ast.UnaryExpr) {
 			c.unsupported(e, "taking the address of this expression")
 		}
 	default: // token.ARROW, a receive (RFC 0002, step 1); go/types allows no other
+		if TimerChan(c.pkg.Info, e.X) {
+			c.timerChan(e.X) // step 2
+			return
+		}
 		c.expr(e.X)
 	}
 }
@@ -933,6 +943,12 @@ func (c *checker) call(e *ast.CallExpr, standalone bool) {
 	case *ast.SelectorExpr:
 		if m := WaitGroupCall(info, e); m != "" {
 			c.waitGroupCall(e, m) // RFC 0002, step 1b
+			return
+		}
+		if m := TimerCall(info, e); m != "" {
+			if m != "Stop" {
+				c.unsupported(e, fmt.Sprintf("t.%s of a timer (step 2 of RFC 0002 takes t.C and t.Stop)", m))
+			}
 			return
 		}
 		c.selector(f, true)

@@ -867,6 +867,10 @@ func (g *gen) rustType(t types.Type) string {
 	case *types.Chan:
 		return g.chanType(t) // RFC 0002
 	case *types.Pointer:
+		if subset.IsTimer(t) {
+			g.rt["Select"] = true
+			return "rt::Timer" // RFC 0002, step 2
+		}
 		return g.ptrType(t) // a heap pointer; a borrow is a parameter's type
 	case *types.Signature:
 		// A function value (RFC 0018, step 3): a closure that owns what it

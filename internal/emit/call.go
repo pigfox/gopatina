@@ -55,6 +55,9 @@ func (g *gen) call(e *ast.CallExpr) node {
 				return g.std(e, pn.Imported().Path()+"."+f.Sel.Name)
 			}
 		}
+		if subset.TimerCall(g.info, e) == "Stop" {
+			return &call{recv: g.chanRef(f.X), head: ".stop", open: "(", close: ")"} // RFC 0002, step 2
+		}
 		if m := subset.WaitGroupCall(g.info, e); m != "" {
 			// wg.Add, Done, Wait (RFC 0002, step 1b); wg.Go is a statement.
 			var args []node
@@ -505,6 +508,9 @@ func (g *gen) std(e *ast.CallExpr, name string) node {
 		return method(g.sliceRef(a[0]), "to_vec")
 	case "time.Sleep":
 		return g.sleep(a[0]) // RFC 0002, step 1
+	case "time.NewTimer": // time.After is a timer's channel (timerChan)
+		g.rt["Select"] = true
+		return &call{head: "rt::new_timer", open: "(", close: ")", args: []node{g.value(a[0])}}
 	case "slices.Sort", "sort.Ints", "sort.Strings":
 		return method(g.place(a[0]), "sort") // integers or strings: Go's order
 	case "slices.IsSorted", "sort.IntsAreSorted", "sort.StringsAreSorted":

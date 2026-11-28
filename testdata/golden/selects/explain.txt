@@ -1,0 +1,4 @@
+./main.go:13:16: parameter c is a shared borrow: fibonacci only reads it
+./main.go:13:19: parameter quit is a shared borrow: fibonacci only reads it
+./main.go:26:27: parameter out is a shared borrow: produce only reads it
+./main.go:42:19: copied msg into a channel send: msg is used again on line 43; Go strings are immutable, so a copy keeps the program's meaning
