@@ -1,0 +1,166 @@
+package emit
+
+import (
+	"go/ast"
+	"go/token"
+	"go/types"
+	"strings"
+
+	"github.com/pigfox/gopatina/internal/borrow"
+	"github.com/pigfox/gopatina/internal/subset"
+)
+
+// Goroutines and channels (RFC 0002, step 1): a goroutine is a thread
+// (rt::go), a channel an rt::Chan, a handle a clone of which is the same
+// channel, as a copy of a Go channel is.
+
+func isChanType(t types.Type) bool {
+	_, ok := t.Underlying().(*types.Chan)
+	return ok
+}
+
+// chanType renders channel type t.
+func (g *gen) chanType(t *types.Chan) string {
+	g.rt["Chan"] = true
+	return "rt::Chan<" + g.rustType(t.Elem()) + ">"
+}
+
+// makeChan renders make(chan T) or make(chan T, n), n a constant.
+func (g *gen) makeChan(e *ast.CallExpr) node {
+	g.rt["Chan"] = true
+	n := "0"
+	if len(e.Args) > 1 {
+		n = g.info.Types[e.Args[1]].Value.ExactString()
+	}
+	return text("rt::Chan::new(" + n + ")")
+}
+
+// chanRef renders channel expression e as the receiver of its methods.
+func (g *gen) chanRef(e ast.Expr) node {
+	if g.isPlace(e) {
+		return g.place(e)
+	}
+	return g.value(e)
+}
+
+// chanRecv renders <-ch.
+func (g *gen) chanRecv(e *ast.UnaryExpr) node {
+	return &call{recv: g.chanRef(e.X), head: ".recv", open: "(", close: ")"}
+}
+
+// sendStmt writes ch <- v: the value moves into the channel.
+func (g *gen) sendStmt(s *ast.SendStmt) {
+	g.stmtLine("", &call{recv: g.chanRef(s.Chan), head: ".send", open: "(", close: ")", args: []node{g.owned(s.Value)}}, ";")
+}
+
+// recvOKStmt writes v, ok := <-ch (or =), and reports whether s is one.
+func (g *gen) recvOKStmt(s *ast.AssignStmt) bool {
+	if len(s.Lhs) != 2 || len(s.Rhs) != 1 {
+		return false
+	}
+	u, ok := ast.Unparen(s.Rhs[0]).(*ast.UnaryExpr)
+	if !ok || u.Op != token.ARROW {
+		return false
+	}
+	var names []string
+	for _, l := range s.Lhs {
+		id := l.(*ast.Ident)
+		if id.Name == "_" {
+			names = append(names, "_")
+			continue
+		}
+		v := g.localVar(id)
+		name := g.varName(v)
+		if s.Tok == token.DEFINE {
+			name = g.mutPrefix(v) + name
+		}
+		names = append(names, name)
+	}
+	head := "(" + strings.Join(names, ", ") + ") = "
+	if s.Tok == token.DEFINE {
+		head = "let " + head
+	}
+	g.stmtLine(head, &call{recv: g.chanRef(u.X), head: ".recv_ok", open: "(", close: ")"}, ";")
+	return true
+}
+
+// chanRange returns the pattern and iterator of for v := range ch.
+func (g *gen) chanRange(s *ast.RangeStmt, key string) (string, node) {
+	return key, &call{recv: g.chanRef(s.X), head: ".iter", open: "(", close: ")"}
+}
+
+// goStmt writes go f(args) or go func() {...}(): a thread, started with
+// copies of what it uses (RFC 0002, decision 3), a channel's handle
+// cloned, as Go copies the channel.
+func (g *gen) goStmt(s *ast.GoStmt) {
+	g.rt["Chan"] = true
+	if lit, ok := ast.Unparen(s.Call.Fun).(*ast.FuncLit); ok {
+		var clones []string
+		for _, v := range subset.Goroutines(g.pkg)[lit].Captures {
+			if borrow.KindOf(v.Type()) != borrow.Copy {
+				clones = append(clones, "let "+g.varName(v)+" = "+g.varName(v)+".clone();")
+			}
+		}
+		if len(clones) == 0 {
+			g.closureExpr("rt::go(move ", g.res.Lits[lit], ");")
+			return
+		}
+		g.line("{")
+		g.ind++
+		for _, c := range clones {
+			g.line(c)
+		}
+		g.closureExpr("rt::go(move ", g.res.Lits[lit], ");")
+		g.ind--
+		g.line("}")
+		return
+	}
+	// go f(a, b): the arguments evaluated now, into the goroutine's own
+	// locals, then passed as f takes them.
+	fn := g.res.Funcs[g.info.Uses[ast.Unparen(s.Call.Fun).(*ast.Ident)].(*types.Func)]
+	var names, vals, args []string
+	for i, a := range s.Call.Args {
+		name := g.lnames.name("", func(string) string { return "arg" + itoa(i) })
+		names = append(names, name)
+		val := g.value(a).flat()
+		if id, ok := ast.Unparen(a).(*ast.Ident); ok && borrow.KindOf(g.typeOf(a)) != borrow.Copy {
+			val = g.varName(g.localVar(id)) + ".clone()"
+		}
+		vals = append(vals, val)
+		// A number, bool, string or channel (subset): by value or lent.
+		if fn.Params[i].Mode == borrow.Ref {
+			args = append(args, "&"+name)
+		} else {
+			args = append(args, name)
+		}
+	}
+	name := g.qual(fn.Obj.Pkg(), g.funcs[fn.Obj])
+	if len(names) == 0 {
+		g.line("rt::go(" + name + ");") // the function itself (clippy's redundant_closure)
+		return
+	}
+	callee := name + "(" + strings.Join(args, ", ") + ")"
+	g.line("{")
+	g.ind++
+	if len(names) == 1 {
+		g.line("let " + names[0] + " = " + vals[0] + ";")
+	} else {
+		g.line("let (" + strings.Join(names, ", ") + ") = (" + strings.Join(vals, ", ") + ");")
+	}
+	g.line("rt::go(move || " + callee + ");")
+	g.ind--
+	g.line("}")
+}
+
+// sleep renders time.Sleep(d): a negative or zero d returns at once, as
+// in Go.
+func (g *gen) sleep(d ast.Expr) node {
+	if tv := g.info.Types[d]; tv.Value != nil {
+		n := tv.Value.ExactString()
+		if strings.HasPrefix(n, "-") {
+			n = "0"
+		}
+		return text("std::thread::sleep(std::time::Duration::from_nanos(" + n + "))")
+	}
+	return text("std::thread::sleep(std::time::Duration::from_nanos(" + paren(g.value(d), precPostfix) + ".max(0) as u64))")
+}

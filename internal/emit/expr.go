@@ -571,6 +571,8 @@ func (g *gen) unary(e *ast.UnaryExpr) node {
 		return atom{"-" + x, precUnary}
 	case token.NOT, token.XOR:
 		return atom{"!" + paren(g.value(e.X), precUnary), precUnary}
+	case token.ARROW:
+		return g.chanRecv(e) // RFC 0002
 	case token.AND:
 		if g.heapPtr(g.typeOf(e)) {
 			return g.heapAddr(e)

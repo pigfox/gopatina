@@ -1,0 +1,1 @@
+./main.go:12:21: parameter out is a shared borrow: compute only reads it

@@ -51,6 +51,10 @@ func KindOf(t types.Type) Kind {
 	switch t := types.Unalias(t).(type) {
 	case *types.Slice:
 		return Shared
+	case *types.Chan:
+		// A channel (RFC 0002): a handle a copy of which is the same
+		// channel, as in Go, so a copy is always safe.
+		return Value
 	case *types.Pointer:
 		if heapType != nil && heapType(t) {
 			// A heap pointer (RFC 0013): copying it copies a reference

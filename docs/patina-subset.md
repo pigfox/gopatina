@@ -77,6 +77,20 @@ variable defined by a call of such a function holds that box. It is only
 called, or passed to a parameter of function type (lent `&mut`). Copying it,
 reassigning it and comparing it with nil are refused: one owner.
 
+**Goroutines and channels (RFC 0002, step 1).** `go f(x)` and
+`go func() {...}()` start a thread (`rt::go`); channels of numbers, bools and
+strings are `rt::Chan`, with Go's semantics: an unbuffered send waits for its
+receiver, a buffered one for room, `close`, `v, ok := <-ch`, `range`, `len`
+and `cap`, many senders and receivers, and directions in parameter types.
+A goroutine gets its own copy of what it uses, and a channel's handle, so
+neither it nor the function that started it may change a variable it uses
+afterwards; the arguments of `go f(...)` are constants, variables, or `len`
+or `cap` of one. When every goroutine waits on a channel, the program prints
+Go's "fatal error: all goroutines are asleep - deadlock!" and exits with
+status 2; a goroutine that sleeps (`time.Sleep`) or computes is never
+counted as waiting. A panic in a goroutine ends the program as Go's does.
+`select`, `sync`, timers and channels in struct fields come in later steps.
+
 **Sorting.** `slices.Sort`, `slices.IsSorted`, `sort.Ints`, `sort.Strings`,
 `sort.IntsAreSorted` and `sort.StringsAreSorted` work on slices of integers
 and strings (named types of them too): Rust's `sort` and `is_sorted` give

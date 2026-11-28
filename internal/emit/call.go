@@ -272,7 +272,14 @@ func (g *gen) arg(a ast.Expr, p *borrow.Param) node {
 func (g *gen) builtin(e *ast.CallExpr, name string) node {
 	switch name {
 	case "len":
+		if isChanType(g.typeOf(e.Args[0])) {
+			return &call{recv: g.chanRef(e.Args[0]), head: ".len", open: "(", close: ")"} // an i64 already
+		}
 		return atom{(&call{recv: g.strRef(e.Args[0]), head: ".len", open: "(", close: ")"}).flat() + " as i64", precCast}
+	case "cap":
+		return &call{recv: g.chanRef(e.Args[0]), head: ".cap", open: "(", close: ")"} // of a channel
+	case "close":
+		return &call{recv: g.chanRef(e.Args[0]), head: ".close", open: "(", close: ")"}
 	case "min", "max":
 		// Go's min/max take two or more arguments; Rust's take two, so
 		// fold from the left. Naming the type keeps an all-constant call
@@ -292,6 +299,9 @@ func (g *gen) builtin(e *ast.CallExpr, name string) node {
 		g.rt["recovering"] = true
 		return text("rt::recover()") // RFC 0020
 	case "make":
+		if isChanType(g.typeOf(e)) {
+			return g.makeChan(e) // RFC 0002
+		}
 		if isMapType(g.typeOf(e)) {
 			g.rt["Map"] = true
 			return text("rt::Map::default()") // the size is only a hint
@@ -485,6 +495,8 @@ func (g *gen) std(e *ast.CallExpr, name string) node {
 		return &call{head: "std::process::exit", open: "(", close: ")", args: []node{code}}
 	case "slices.Clone", "bytes.Clone":
 		return method(g.sliceRef(a[0]), "to_vec")
+	case "time.Sleep":
+		return g.sleep(a[0]) // RFC 0002, step 1
 	case "slices.Sort", "sort.Ints", "sort.Strings":
 		return method(g.place(a[0]), "sort") // integers or strings: Go's order
 	case "slices.IsSorted", "sort.IntsAreSorted", "sort.StringsAreSorted":

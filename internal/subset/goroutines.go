@@ -1,0 +1,211 @@
+package subset
+
+import (
+	"fmt"
+	"go/ast"
+	"go/token"
+	"go/types"
+	"sync"
+
+	"github.com/pigfox/gopatina/internal/load"
+)
+
+// Goroutines and channels (RFC 0002, step 1). A goroutine is an OS thread
+// (decision 1); a channel is an rt::Chan, a handle of a channel the
+// goroutines share, with Go's semantics (decision 2). What a goroutine uses
+// moves into it (decision 3): numbers and strings are copied (a Go string
+// never changes, so a copy is the same), channels share their handle, and
+// nothing a goroutine uses may change afterwards in the function that
+// started it, nor in the goroutine.
+
+// isChan reports whether t is a channel type.
+func isChan(t types.Type) bool {
+	_, ok := t.Underlying().(*types.Chan)
+	return ok
+}
+
+// chanTypeProblem names what of channel type t step 1 does not take.
+func chanTypeProblem(t *types.Chan) string {
+	if e := t.Elem(); !isCopyBasic(e) && !isString(e) {
+		return fmt.Sprintf("a channel of %s (step 1 of RFC 0002 takes numbers, bools and strings)", e)
+	}
+	return ""
+}
+
+var (
+	goMu    sync.Mutex
+	goCache = map[*load.Package]map[*ast.FuncLit]*Closure{}
+)
+
+// Goroutines returns the function literals pkg starts as goroutines, go
+// func() {...}(), each the closure it is.
+func Goroutines(pkg *load.Package) map[*ast.FuncLit]*Closure {
+	goMu.Lock()
+	defer goMu.Unlock()
+	if m, ok := goCache[pkg]; ok {
+		return m
+	}
+	m := map[*ast.FuncLit]*Closure{}
+	for _, f := range pkg.Files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			if g, ok := n.(*ast.GoStmt); ok {
+				if lit, ok := ast.Unparen(g.Call.Fun).(*ast.FuncLit); ok {
+					m[lit] = newClosure(pkg.Info, lit, nil)
+				}
+			}
+			return true
+		})
+	}
+	goCache[pkg] = m
+	return m
+}
+
+// goStmt checks go f(args) and go func() {...}() at s, in the function
+// whose body is body.
+func (c *checker) goStmt(s *ast.GoStmt, body *ast.BlockStmt) {
+	info := c.pkg.Info
+	if lit, ok := ast.Unparen(s.Call.Fun).(*ast.FuncLit); ok {
+		if len(s.Call.Args) > 0 {
+			c.unsupported(s, "starting a function literal with arguments as a goroutine (step 1 of RFC 0002 takes go func() {...}())")
+			return
+		}
+		cl := Goroutines(c.pkg)[lit]
+		if sig := info.Types[lit].Type.(*types.Signature); sig.Params().Len() > 0 || sig.Results().Len() > 0 {
+			c.unsupported(lit, "a goroutine's function literal with parameters or results (step 1 of RFC 0002)")
+			return
+		}
+		if what := closureBodyProblem(c.pkg, cl); what != "" {
+			c.unsupported(lit, what)
+			return
+		}
+		if what := movedProblem(info, cl.Captures, cl.Writes, s, body); what != "" {
+			c.unsupported(lit, what)
+			return
+		}
+		saved, savedLoops := c.inClosure, c.loops
+		c.inClosure, c.loops = lit, nil
+		c.block(lit.Body)
+		c.inClosure, c.loops = saved, savedLoops
+		return
+	}
+	id, ok := ast.Unparen(s.Call.Fun).(*ast.Ident)
+	fn, isFunc := info.Uses[id].(*types.Func)
+	if !ok || !isFunc || !c.pkg.Local[fn.Pkg()] || fn.Signature().Results().Len() > 0 {
+		c.unsupported(s, "a go statement other than of a function of the program without results, or of a function literal (step 1 of RFC 0002)")
+		return
+	}
+	// Go evaluates the arguments at the go statement, and the goroutine
+	// gets copies: what changes afterwards does not reach it.
+	for _, a := range s.Call.Args {
+		if what := goArgProblem(info, a); what != "" {
+			c.unsupported(a, what)
+			return
+		}
+	}
+	c.expr(s.Call)
+}
+
+// goArgProblem checks an argument of go f(...): Go evaluates it at the go
+// statement, which patina mode does for a constant, a variable, and len or
+// cap of one; and its type is one a goroutine takes.
+func goArgProblem(info *types.Info, a ast.Expr) string {
+	t := info.Types[a].Type
+	if !isCopyBasic(t) && !isString(t) && !isChan(t) {
+		return fmt.Sprintf("passing a value of type %s to a goroutine (step 1 of RFC 0002 takes numbers, bools, strings and channels)", t)
+	}
+	if info.Types[a].Value != nil {
+		return ""
+	}
+	switch a := ast.Unparen(a).(type) {
+	case *ast.Ident:
+		return ""
+	case *ast.CallExpr:
+		if id, ok := ast.Unparen(a.Fun).(*ast.Ident); ok && len(a.Args) == 1 {
+			if b, ok := info.Uses[id].(*types.Builtin); ok && (b.Name() == "len" || b.Name() == "cap") {
+				if _, isID := ast.Unparen(a.Args[0]).(*ast.Ident); isID {
+					return ""
+				}
+			}
+		}
+	}
+	return "an argument of a go statement other than a constant, a variable, or len or cap of one (step 1 of RFC 0002)"
+}
+
+// movedProblem checks the variables a goroutine's literal uses, vars
+// (writes, those it changes): copied or shared into it at the go statement
+// s, so neither the goroutine nor the function that started it may change
+// one afterwards, except channels, which are shared.
+func movedProblem(info *types.Info, vars []*types.Var, writes map[*types.Var]bool, s *ast.GoStmt, body *ast.BlockStmt) string {
+	used := map[*types.Var]bool{}
+	for _, v := range vars {
+		if writes[v] && !isChan(v.Type()) {
+			return fmt.Sprintf("a goroutine that changes %s, of the function that starts it (it has its own copy; RFC 0002, decision 3)", v.Name())
+		}
+		used[v] = true
+	}
+	inLoop := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n.(type) {
+		case *ast.ForStmt, *ast.RangeStmt:
+			if n.Pos() <= s.Pos() && s.End() <= n.End() {
+				inLoop = true
+			}
+		}
+		return !inLoop
+	})
+	problem := ""
+	changed := func(e ast.Expr) {
+		id, ok := ast.Unparen(e).(*ast.Ident)
+		if !ok || id.Pos() < s.End() && !inLoop {
+			return
+		}
+		if v, _ := info.Uses[id].(*types.Var); used[v] && !isChan(v.Type()) && !inLoopPost(body, s, id, v) {
+			problem = fmt.Sprintf("changing %s after starting a goroutine that uses it (the goroutine has its own copy; RFC 0002, decision 3)", v.Name())
+		}
+	}
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			if n.Tok != token.DEFINE {
+				for _, l := range n.Lhs {
+					changed(l)
+				}
+			}
+		case *ast.IncDecStmt:
+			changed(n.X)
+		case *ast.UnaryExpr:
+			if n.Op == token.AND {
+				changed(n.X)
+			}
+		case *ast.RangeStmt:
+			if n.Tok == token.ASSIGN {
+				changed(n.Key)
+			}
+		}
+		return problem == ""
+	})
+	return problem
+}
+
+// inLoopPost reports whether id is in the post statement of a loop around
+// s whose init defines id's variable v: in Go 1.22 and later each
+// iteration has its own variable, and the post statement changes the next
+// iteration's, so the goroutine started in one keeps its own, as Go's does.
+func inLoopPost(body *ast.BlockStmt, s ast.Stmt, id *ast.Ident, v *types.Var) bool {
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		l, ok := n.(*ast.ForStmt)
+		if !ok || l.Post == nil || l.Pos() > s.Pos() || s.End() > l.End() || id.Pos() < l.Post.Pos() || id.End() > l.Post.End() {
+			return !found
+		}
+		if init, ok := l.Init.(*ast.AssignStmt); ok && init.Tok == token.DEFINE {
+			for _, x := range init.Lhs {
+				if x.(*ast.Ident).Pos() == v.Pos() {
+					found = true
+				}
+			}
+		}
+		return !found
+	})
+	return found
+}

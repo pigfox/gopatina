@@ -121,16 +121,33 @@ func TestDifferential(t *testing.T) {
 			if err := s.Build(dir, patinaBin); err != nil {
 				t.Fatal(err)
 			}
-			want, got := runBinary(t, goBin), runBinary(t, patinaBin)
-			if got.stdout != want.stdout || got.code != want.code || stderrLine(got.stderr) != stderrLine(want.stderr) {
-				t.Errorf("Go and patina differ:\ngo     (exit %d):\n%sstderr: %q\npatina (exit %d):\n%sstderr: %q",
-					want.code, want.stdout, stderrLine(want.stderr),
-					got.code, got.stdout, stderrLine(got.stderr))
+			// A program that starts goroutines runs 20 times, in Go and in
+			// Rust: any run that differs is a defect, never a retry (RFC
+			// 0002, condition 3).
+			runs := 1
+			if startsGoroutines(t, dir) {
+				runs = goroutineRuns
 			}
-			if want.stderr == "" && got.stderr != "" {
-				// A recovered panic prints nothing (RFC 0020): Rust's
-				// default hook would print before catch_unwind stops it.
-				t.Errorf("Go prints nothing on standard error, patina prints:\n%s", got.stderr)
+			want := runBinary(t, goBin)
+			for run := 0; run < runs; run++ {
+				if run > 0 {
+					// The same three things as against patina: Go's trace of
+					// a deadlock's goroutines may differ between runs.
+					if again := runBinary(t, goBin); again.stdout != want.stdout || again.code != want.code || stderrLine(again.stderr) != stderrLine(want.stderr) {
+						t.Fatalf("Go's own output differs on run %d, so the golden depends on the schedule:\n%+v\n%+v", run+1, want, again)
+					}
+				}
+				got := runBinary(t, patinaBin)
+				if got.stdout != want.stdout || got.code != want.code || stderrLine(got.stderr) != stderrLine(want.stderr) {
+					t.Fatalf("Go and patina differ (run %d of %d):\ngo     (exit %d):\n%sstderr: %q\npatina (exit %d):\n%sstderr: %q",
+						run+1, runs, want.code, want.stdout, stderrLine(want.stderr),
+						got.code, got.stdout, stderrLine(got.stderr))
+				}
+				if want.stderr == "" && got.stderr != "" {
+					// A recovered panic prints nothing (RFC 0020): Rust's
+					// default hook would print before catch_unwind stops it.
+					t.Fatalf("Go prints nothing on standard error, patina prints (run %d):\n%s", run+1, got.stderr)
+				}
 			}
 		})
 	}
@@ -304,4 +321,24 @@ func TestReferences(t *testing.T) {
 			}
 		})
 	}
+}
+
+// goroutineRuns is how many times a golden that starts goroutines runs in
+// the differential test (RFC 0002, condition 3).
+const goroutineRuns = 20
+
+// startsGoroutines reports whether the golden program in dir has a go
+// statement.
+func startsGoroutines(t *testing.T, dir string) bool {
+	t.Helper()
+	src, err := os.ReadFile(filepath.Join(dir, "main.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(src), "\n") {
+		if code, _, _ := strings.Cut(line, "//"); strings.HasPrefix(strings.TrimSpace(code), "go ") {
+			return true
+		}
+	}
+	return false
 }
