@@ -106,6 +106,14 @@ Go's order, since equal integers or strings are the same. Slices of floats
 are refused (Go orders a NaN first; Rust's sort needs a total order), as are
 `sort.Slice` and `slices.SortFunc` for now.
 
+**Calls from closures (RFC 0018, step 6).** A function literal may call the
+program's functions and methods, as any function does: the borrow checker
+sees each call's effects through the callee's summary. A call of an
+interface method of the program inside a literal is refused, since its
+callee is not known; a deferred literal still calls only prints and math
+(its no-panic rule), and a goroutine's literal may not reach, through what
+it calls, a package-level variable patina mode keeps per thread.
+
 **Closures over strings (RFC 0018).** A function literal may take strings,
 use and change strings of its enclosing function, and return them. A string
 parameter is a `&str` (a literal, `impl Fn(&str)` and `Box<dyn FnMut(&str)>`

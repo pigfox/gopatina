@@ -359,6 +359,13 @@
       ]
     },
     {
+      "fingerprint": "os.WriteFile is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/directories",
+        "gobyexample/writing-files"
+      ]
+    },
+    {
       "fingerprint": "printing _ value of type [N]int is not supported in patina mode yet",
       "programs": [
         "gobyexample/arrays",
@@ -442,12 +449,6 @@
       ]
     },
     {
-      "fingerprint": "_ call of _ function of the program inside _ function literal is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/sorting-by-functions"
-      ]
-    },
-    {
       "fingerprint": "_ function literal (closure) other than f := func(...) {...}, an argument or _ returned value (RFC N) is not supported in patina mode yet",
       "programs": [
         "gobyexample/sorting-by-functions"
@@ -499,12 +500,6 @@
       "fingerprint": "a *_ with more than one owner (a slice, map, array, channel or struct value holds it) is not supported in patina mode yet",
       "programs": [
         "gotour/concurrency/exercise-web-crawler"
-      ]
-    },
-    {
-      "fingerprint": "a call of a function of the program inside a function literal is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/directories"
       ]
     },
     {
@@ -1102,12 +1097,6 @@
       ]
     },
     {
-      "fingerprint": "os.WriteFile is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/writing-files"
-      ]
-    },
-    {
       "fingerprint": "package encoding/base64 is not supported in patina mode yet",
       "programs": [
         "gobyexample/base64-encoding"
@@ -1693,7 +1682,7 @@
         "panic with an error value: printing an interface value in a program that converts *io/fs.PathError to one: printing a value whose Error method may panic is not supported in patina mode yet",
         "os.Mkdir is not supported in patina mode yet",
         "defer of a call other than fmt.Print, Println and Printf is not supported in patina mode yet",
-        "a call of a function of the program inside a function literal is not supported in patina mode yet",
+        "os.WriteFile is not supported in patina mode yet",
         "os.MkdirAll is not supported in patina mode yet",
         "os.ReadDir is not supported in patina mode yet",
         "os.Chdir is not supported in patina mode yet"
@@ -2066,7 +2055,6 @@
       "stage": "refused",
       "fingerprints": [
         "calls cmp.Compare, whose standard-library code patina mode does not support yet",
-        "_ call of _ function of the program inside _ function literal is not supported in patina mode yet",
         "slices.SortFunc is not supported in patina mode yet",
         "_ type declared inside _ function is not supported in patina mode yet",
         "slices.SortFunc of _ slice of main._ (patina mode sorts integers and strings) is not supported in patina mode yet",

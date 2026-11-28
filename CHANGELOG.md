@@ -10,6 +10,11 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Calls from closures, step 6 of RFC 0018.** Function literals may call
+  the program's functions and methods: `go func() { defer wg.Done();
+  work(i) }()`, `wg.Go(func() { work(i) })`, and local, passed, returned
+  and recursive closures. A call of an interface method inside a literal
+  stays refused. `testdata/golden/closures_calls` covers each shape.
 - **sync.WaitGroup, step 1b of RFC 0002.** A local `var wg sync.WaitGroup`
   with `Add`, `Done` (deferred too, in a function or a goroutine), `Wait`
   and Go 1.25's `Go` is an `rt::WaitGroup`, a handle the goroutines share; a

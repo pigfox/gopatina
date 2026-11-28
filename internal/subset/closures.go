@@ -184,8 +184,14 @@ func closureBodyProblem(pkg *load.Package, cl *Closure) string {
 				what = "a package-level variable inside a function literal"
 			}
 		case *ast.CallExpr:
-			if programCall(pkg, n) {
-				what = "a call of a function of the program inside a function literal"
+			// A call of a function of the program is checked as in any
+			// function: the borrow checker sees its effects through the
+			// callee's summary (RFC 0018, step 6). An interface method's
+			// callee is not known.
+			if sel, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr); ok {
+				if s := info.Selections[sel]; s != nil && s.Kind() == types.MethodVal && IsIface(s.Recv()) && !isError(s.Recv()) {
+					what = "a call of an interface method inside a function literal (its callee is not known; step 6 of RFC 0018)"
+				}
 			}
 		}
 		return what == ""

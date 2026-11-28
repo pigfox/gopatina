@@ -120,6 +120,22 @@ does, through the defer mechanism patina mode already has for
 `defer fmt.Println` (#189). With `recover()` it is RFC 0019's: patina mode
 has no recover yet.
 
+### Step 6: calls from closure bodies
+
+Added 2026-11-28, on the coordinator's word for the project lead: a
+function literal may call functions and methods of the program. The borrow
+checker already checks a literal's body as a function of its own (a
+synthetic Func), so a call there is checked through the callee's summary,
+the same per-function summary every call uses: what the callee borrows,
+changes or keeps. A literal's captures are numbers, bools, strings,
+channels and WaitGroups, none of which a callee can change through a call
+(the address of a capture stays refused), so a call never changes what the
+literal captures behind its back. Refused, by name: a call of an interface
+method of the program (its callee is not known), and, in a deferred
+literal, any call but prints and math (step 5's no-panic rule). A
+goroutine's literal may not reach a per-thread package-level variable
+through the functions it calls (RFC 0002).
+
 ## Reference-level explanation
 
 **Representation.**
