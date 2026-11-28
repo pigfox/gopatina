@@ -91,6 +91,14 @@ status 2; a goroutine that sleeps (`time.Sleep`) or computes is never
 counted as waiting. A panic in a goroutine ends the program as Go's does.
 Channels in struct fields come in a later step.
 
+**Atomic values (RFC 0002, step 3a).** A local `var x atomic.Int32`
+(`Int64`, `Uint32`, `Uint64`, `Bool`) of `sync/atomic`, used only through
+`Add`, `Load`, `Store`, `Swap` and `CompareAndSwap`, is shared with the
+goroutines that use it, as a WaitGroup is: an `rt::Atomic*` over
+`std::sync::atomic`, every operation `SeqCst`, as Go's memory model orders
+them. Atomics elsewhere (fields, globals, `atomic.Value`, `atomic.Pointer`,
+the `atomic.AddInt64` functions) are refused for now.
+
 **select and timers (RFC 0002, step 2).** `select` takes a case that can go,
 one at random among several, as Go does, or `default` when none can; its
 cases receive (`<-ch`, `v := <-ch`, `v, ok := <-ch`) or send, and a select

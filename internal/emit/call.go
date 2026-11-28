@@ -58,6 +58,14 @@ func (g *gen) call(e *ast.CallExpr) node {
 		if subset.TimerCall(g.info, e) == "Stop" {
 			return &call{recv: g.chanRef(f.X), head: ".stop", open: "(", close: ")"} // RFC 0002, step 2
 		}
+		if m := subset.AtomicCall(g.info, e); m != "" {
+			// x.Add, Load, Store, Swap, CompareAndSwap (RFC 0002, step 3a).
+			var args []node
+			for _, a := range e.Args {
+				args = append(args, g.value(a))
+			}
+			return &call{recv: g.chanRef(f.X), head: "." + snake(m), open: "(", close: ")", args: args}
+		}
 		if m := subset.WaitGroupCall(g.info, e); m != "" {
 			// wg.Add, Done, Wait (RFC 0002, step 1b); wg.Go is a statement.
 			var args []node

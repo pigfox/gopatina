@@ -885,6 +885,10 @@ func (g *gen) rustType(t types.Type) string {
 		g.rt["WaitGroup"] = true
 		return "rt::WaitGroup" // RFC 0002, step 1b
 	}
+	if a := subset.AtomicType(n); a != "" {
+		g.rt["Atomic"] = true
+		return "rt::" + a // RFC 0002, step 3a
+	}
 	if n.Obj().Pkg().Path() == "io" {
 		return "dyn std::io::Write"
 	}

@@ -69,8 +69,8 @@ func plan(pkg *load.Package) *funcPlan {
 			if !ok {
 				return true
 			}
-			if WaitGroupCall(info, call) != "" {
-				return true // wg.Go's literal is a goroutine (RFC 0002, step 1b)
+			if WaitGroupCall(info, call) != "" || AtomicCall(info, call) != "" {
+				return true // wg.Go's literal is a goroutine (RFC 0002, step 1b); an atomic's are values
 			}
 			for i, a := range call.Args {
 				param := funcParamAt(info, call, i)

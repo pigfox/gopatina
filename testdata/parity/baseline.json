@@ -2,16 +2,16 @@
   "programs": 190,
   "skipped": 53,
   "tested": 137,
-  "accepted": 72,
-  "compiled": 72,
-  "matched": 72,
-  "linted": 72,
-  "lint_clean": 70,
+  "accepted": 73,
+  "compiled": 73,
+  "matched": 73,
+  "linted": 73,
+  "lint_clean": 71,
   "rates": {
-    "accepted": 52.6,
-    "compiled": 52.6,
-    "lint_clean": 97.2,
-    "matched": 52.6
+    "accepted": 53.3,
+    "compiled": 53.3,
+    "lint_clean": 97.3,
+    "matched": 53.3
   },
   "skips": {
     "does not build with Go": 6,
@@ -520,12 +520,6 @@
       "fingerprint": "a function literal that uses _, of type main._, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet",
       "programs": [
         "gobyexample/mutexes"
-      ]
-    },
-    {
-      "fingerprint": "a function literal that uses _, of type sync/atomic.Uint64, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/atomic-counters"
       ]
     },
     {
@@ -1093,12 +1087,6 @@
       ]
     },
     {
-      "fingerprint": "package sync/atomic is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/atomic-counters"
-      ]
-    },
-    {
       "fingerprint": "panic with an error value: printing an interface value in a program that converts *strconv.NumError to one: printing a value whose Error method may panic is not supported in patina mode yet",
       "programs": [
         "gobyexample/xml"
@@ -1315,12 +1303,6 @@
       ]
     },
     {
-      "fingerprint": "type sync/atomic.Uint64 is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/atomic-counters"
-      ]
-    },
-    {
       "fingerprint": "type time.Weekday is not supported in patina mode yet",
       "programs": [
         "gotour/flowcontrol/switch-evaluation-order"
@@ -1507,12 +1489,9 @@
     },
     {
       "name": "gobyexample/atomic-counters",
-      "stage": "refused",
-      "fingerprints": [
-        "package sync/atomic is not supported in patina mode yet",
-        "type sync/atomic.Uint64 is not supported in patina mode yet",
-        "a function literal that uses _, of type sync/atomic.Uint64, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/base64-encoding",

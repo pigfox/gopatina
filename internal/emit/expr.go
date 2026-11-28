@@ -530,6 +530,10 @@ func (g *gen) zero(t types.Type) node {
 		g.rt["WaitGroup"] = true
 		return text("rt::WaitGroup::default()") // RFC 0002, step 1b
 	}
+	if a := subset.AtomicType(t); a != "" {
+		g.rt["Atomic"] = true
+		return text("rt::" + a + "::default()") // RFC 0002, step 3a
+	}
 	switch u := t.Underlying().(type) {
 	case *types.Basic:
 		switch {

@@ -10,6 +10,10 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Atomic values, step 3a of RFC 0002.** A local `atomic.Int32`, `Int64`,
+  `Uint32`, `Uint64` or `Bool`, with `Add`, `Load`, `Store`, `Swap` and
+  `CompareAndSwap`, shared with goroutines over `std::sync::atomic`, every
+  operation `SeqCst`.
 - **select and timers, step 2 of RFC 0002.** `select` with receive and
   send cases, with or without `default`, chooses at random among the cases
   that can go; `time.After`, `time.NewTimer`, `t.C` and `t.Stop()` give a
