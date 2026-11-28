@@ -1,0 +1,2 @@
+./main.go:18:2: a goroutine that reaches the package-level variable count, which patina mode keeps one of per thread (Go's goroutines share it; RFC 0002) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports

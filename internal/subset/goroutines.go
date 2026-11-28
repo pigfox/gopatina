@@ -83,6 +83,10 @@ func (c *checker) goStmt(s *ast.GoStmt, body *ast.BlockStmt) {
 		c.unsupported(s, "a go statement other than of a function of the program without results, or of a function literal (step 1 of RFC 0002)")
 		return
 	}
+	if what := c.threadGlobalProblem(s.Call.Fun); what != "" {
+		c.unsupported(s, what)
+		return
+	}
 	// Go evaluates the arguments at the go statement, and the goroutine
 	// gets copies: what changes afterwards does not reach it.
 	for _, a := range s.Call.Args {
@@ -221,4 +225,76 @@ func inLoopPost(body *ast.BlockStmt, s ast.Node, id *ast.Ident, v *types.Var) bo
 		return !found
 	})
 	return found
+}
+
+// threadGlobal returns a package-level variable that the code root reaches,
+// through the functions and methods it calls, uses and that patina mode
+// keeps one of per thread, or nil: a changed number or string (a
+// thread-local Cell, RFC 0010) or an interface value (RFC 0012), whose
+// initializer would run again in each thread. Go has one of each, which
+// every goroutine shares. A call of an interface method reaches every
+// method of that name.
+func (c *checker) threadGlobal(root ast.Node) *types.Var {
+	info := c.pkg.Info
+	kinds := Globals(c.pkg)
+	perThread := func(v *types.Var) bool {
+		k := kinds[v]
+		return k == GlobalCell || k == GlobalString || k == GlobalStatic && IsIface(v.Type())
+	}
+	decls := map[*types.Func]*ast.FuncDecl{}
+	byName := map[string][]*ast.FuncDecl{}
+	for _, f := range c.pkg.Files {
+		for _, d := range f.Decls {
+			if fd, ok := d.(*ast.FuncDecl); ok && fd.Body != nil {
+				decls[info.Defs[fd.Name].(*types.Func)] = fd
+				if fd.Recv != nil {
+					byName[fd.Name.Name] = append(byName[fd.Name.Name], fd)
+				}
+			}
+		}
+	}
+	seen := map[*ast.FuncDecl]bool{}
+	var found *types.Var
+	var walk func(n ast.Node)
+	visit := func(fd *ast.FuncDecl) {
+		if !seen[fd] {
+			seen[fd] = true
+			walk(fd.Body)
+		}
+	}
+	walk = func(n ast.Node) {
+		ast.Inspect(n, func(m ast.Node) bool {
+			id, ok := m.(*ast.Ident)
+			if found != nil || !ok {
+				return found == nil
+			}
+			if v := Global(info.Uses[id]); v != nil && perThread(v) {
+				found = v
+				return false
+			}
+			fn, ok := info.Uses[id].(*types.Func)
+			if !ok {
+				return true
+			}
+			if fd := decls[fn]; fd != nil {
+				visit(fd)
+			} else if recv := fn.Signature().Recv(); recv != nil && IsIface(recv.Type()) {
+				for _, fd := range byName[fn.Name()] {
+					visit(fd)
+				}
+			}
+			return true
+		})
+	}
+	walk(root)
+	return found
+}
+
+// threadGlobalProblem names the per-thread package-level variable a
+// goroutine started at root reaches, or is "".
+func (c *checker) threadGlobalProblem(root ast.Node) string {
+	if v := c.threadGlobal(root); v != nil {
+		return fmt.Sprintf("a goroutine that reaches the package-level variable %s, which patina mode keeps one of per thread (Go's goroutines share it; RFC 0002)", v.Name())
+	}
+	return ""
 }

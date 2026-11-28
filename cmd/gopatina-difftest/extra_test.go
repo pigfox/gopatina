@@ -132,3 +132,54 @@ func TestCheckErrors(t *testing.T) {
 		})
 	}
 }
+
+// goroutinePatina is a gopatina that builds the batch as tool does, and
+// the batch with its main in a goroutine (progMain) as onGo, a shell
+// snippet.
+func goroutinePatina(t *testing.T, tool, onGo string) string {
+	return script(t, "gopatina", `if grep -q progMain main.go; then
+`+onGo+`
+fi
+exec '`+tool+`' "$@"
+`)
+}
+
+// TestGoroutineCheck runs the goroutine check on every batch: patina mode
+// builds the batch run in a goroutine and prints what Go prints, refuses it
+// for a per-thread package-level variable, refuses it for something else,
+// or prints something else (each of the last two a defect).
+func TestGoroutineCheck(t *testing.T) {
+	g := fakeTool(t, "go", false, "x", "true")
+	p := fakeTool(t, "gopatina", false, "x", "true")
+	other := fakeTool(t, "gopatina", false, "y", "true")
+	for _, tc := range []struct {
+		name   string
+		patina string
+		failed int
+		kept   string
+	}{
+		{"same", goroutinePatina(t, p, ":"), 0, ""},
+		{"per thread", goroutinePatina(t, p, "echo './main.go:3:2: a goroutine that reaches the package-level variable n, which patina mode keeps one of per thread (Go is) is not supported in patina mode yet'; exit 1"), 0, ""},
+		{"other refusal", goroutinePatina(t, p, "echo './main.go:3:2: something else is not supported in patina mode yet'; exit 1"), 2, "seed1-b0/goroutine-build.txt"},
+		{"no refusal", goroutinePatina(t, p, "echo 'build broke'; exit 1"), 2, "seed1-b0/goroutine-build.txt"},
+		{"differs", goroutinePatina(t, p, "exec '"+other+"' \"$@\""), 2, "seed1-b0/goroutine.out"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fail := t.TempDir()
+			code, out, errs := difftestWith("-programs", "4", "-per", "2", "-lint", "0", "-libraries", "0", "-goroutines", "1",
+				"-go", g, "-gopatina", tc.patina, "-failures", fail)
+			if code != 0 && code != 3 {
+				t.Fatalf("code %d: %s", code, errs)
+			}
+			r := report_(t, out)
+			if r.GoroutineChecks != 2 || r.GoroutineFailed != tc.failed || r.Defects != tc.failed {
+				t.Errorf("report %s", out)
+			}
+			if tc.kept != "" {
+				if _, err := os.Stat(filepath.Join(fail, tc.kept)); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+}
