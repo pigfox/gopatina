@@ -4,6 +4,10 @@ package main
 
 import "fmt"
 
+// n is the Fibonacci number main computes. The race test lowers it
+// (race_test.go): under -race each call is many times slower.
+var n = 42
+
 func fib(n int) int {
 	if n < 2 {
 		return n
@@ -12,5 +16,5 @@ func fib(n int) int {
 }
 
 func main() {
-	fmt.Println(fib(42))
+	fmt.Println(fib(n))
 }

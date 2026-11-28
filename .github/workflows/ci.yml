@@ -62,7 +62,9 @@ jobs:
         with:
           go-version: ${{ matrix.go }}
       - name: go test
-        run: go test -race -covermode=atomic -coverprofile=coverage.out ./...
+        # An explicit timeout with headroom: under -race the slowest packages
+        # (progen, patina) take minutes, and go test's default is 10m.
+        run: go test -race -timeout 30m -covermode=atomic -coverprofile=coverage.out ./...
       - name: coverage must be 100%
         # Policy: docs/QUALITY.md#unit-tests-100-coverage-enforced
         run: |
