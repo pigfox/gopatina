@@ -39,3 +39,4 @@ failing with no diagnostic, a defect of its own.
 | 2026-11-28 | closures over strings: no program matches yet; the corpus programs that need them also need filepath, slices.SortFunc, templates or sync | 137 | 53 | 59 (43.1%) | 59 (43.1%) | 59 (43.1%) | 0 |
 | 2026-11-28 | sorting integers and strings (slices.Sort, sort.Ints, sort.Strings and their checks): gobyexample/sorting now matches | 137 | 53 | 60 (43.8%) | 60 (43.8%) | 60 (43.8%) | 0 |
 | 2026-11-28 | goroutines and channels, step 1a of RFC 0002: gobyexample channels, channel-buffering, channel-directions, channel-synchronization, range-over-channels, and Go Tour buffered-channels and range-and-close now match | 137 | 53 | 67 (48.9%) | 67 (48.9%) | 67 (48.9%) | 0 |
+| 2026-11-28 | sync.WaitGroup, step 1b of RFC 0002: no program matches yet; the corpus programs that use one also need a Mutex or atomics (step 3) | 137 | 53 | 67 (48.9%) | 67 (48.9%) | 67 (48.9%) | 0 |

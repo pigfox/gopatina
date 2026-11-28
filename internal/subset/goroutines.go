@@ -53,6 +53,11 @@ func Goroutines(pkg *load.Package) map[*ast.FuncLit]*Closure {
 					m[lit] = newClosure(pkg.Info, lit, nil)
 				}
 			}
+			if call, ok := n.(*ast.CallExpr); ok && WaitGroupCall(pkg.Info, call) == "Go" {
+				if lit, ok := ast.Unparen(call.Args[0]).(*ast.FuncLit); ok {
+					m[lit] = newClosure(pkg.Info, lit, nil) // wg.Go (RFC 0002, step 1b)
+				}
+			}
 			return true
 		})
 	}
@@ -69,23 +74,7 @@ func (c *checker) goStmt(s *ast.GoStmt, body *ast.BlockStmt) {
 			c.unsupported(s, "starting a function literal with arguments as a goroutine (step 1 of RFC 0002 takes go func() {...}())")
 			return
 		}
-		cl := Goroutines(c.pkg)[lit]
-		if sig := info.Types[lit].Type.(*types.Signature); sig.Params().Len() > 0 || sig.Results().Len() > 0 {
-			c.unsupported(lit, "a goroutine's function literal with parameters or results (step 1 of RFC 0002)")
-			return
-		}
-		if what := closureBodyProblem(c.pkg, cl); what != "" {
-			c.unsupported(lit, what)
-			return
-		}
-		if what := movedProblem(info, cl.Captures, cl.Writes, s, body); what != "" {
-			c.unsupported(lit, what)
-			return
-		}
-		saved, savedLoops := c.inClosure, c.loops
-		c.inClosure, c.loops = lit, nil
-		c.block(lit.Body)
-		c.inClosure, c.loops = saved, savedLoops
+		c.goLiteral(lit, s, body)
 		return
 	}
 	id, ok := ast.Unparen(s.Call.Fun).(*ast.Ident)
@@ -103,6 +92,30 @@ func (c *checker) goStmt(s *ast.GoStmt, body *ast.BlockStmt) {
 		}
 	}
 	c.expr(s.Call)
+}
+
+// goLiteral checks lit, a function literal started as a goroutine at
+// (go func() {...}() or wg.Go(func() {...})), in the function whose body
+// is body.
+func (c *checker) goLiteral(lit *ast.FuncLit, at ast.Node, body *ast.BlockStmt) {
+	info := c.pkg.Info
+	cl := Goroutines(c.pkg)[lit]
+	if sig := info.Types[lit].Type.(*types.Signature); sig.Params().Len() > 0 || sig.Results().Len() > 0 {
+		c.unsupported(lit, "a goroutine's function literal with parameters or results (step 1 of RFC 0002)")
+		return
+	}
+	if what := closureBodyProblem(c.pkg, cl); what != "" {
+		c.unsupported(lit, what)
+		return
+	}
+	if what := movedProblem(info, cl.Captures, cl.Writes, at, body); what != "" {
+		c.unsupported(lit, what)
+		return
+	}
+	saved, savedLoops := c.inClosure, c.loops
+	c.inClosure, c.loops = lit, nil
+	c.block(lit.Body)
+	c.inClosure, c.loops = saved, savedLoops
 }
 
 // goArgProblem checks an argument of go f(...): Go evaluates it at the go
@@ -135,10 +148,10 @@ func goArgProblem(info *types.Info, a ast.Expr) string {
 // (writes, those it changes): copied or shared into it at the go statement
 // s, so neither the goroutine nor the function that started it may change
 // one afterwards, except channels, which are shared.
-func movedProblem(info *types.Info, vars []*types.Var, writes map[*types.Var]bool, s *ast.GoStmt, body *ast.BlockStmt) string {
+func movedProblem(info *types.Info, vars []*types.Var, writes map[*types.Var]bool, s ast.Node, body *ast.BlockStmt) string {
 	used := map[*types.Var]bool{}
 	for _, v := range vars {
-		if writes[v] && !isChan(v.Type()) {
+		if writes[v] && !isChan(v.Type()) && !IsWaitGroup(v.Type()) {
 			return fmt.Sprintf("a goroutine that changes %s, of the function that starts it (it has its own copy; RFC 0002, decision 3)", v.Name())
 		}
 		used[v] = true
@@ -159,7 +172,7 @@ func movedProblem(info *types.Info, vars []*types.Var, writes map[*types.Var]boo
 		if !ok || id.Pos() < s.End() && !inLoop {
 			return
 		}
-		if v, _ := info.Uses[id].(*types.Var); used[v] && !isChan(v.Type()) && !inLoopPost(body, s, id, v) {
+		if v, _ := info.Uses[id].(*types.Var); used[v] && !isChan(v.Type()) && !IsWaitGroup(v.Type()) && !inLoopPost(body, s, id, v) {
 			problem = fmt.Sprintf("changing %s after starting a goroutine that uses it (the goroutine has its own copy; RFC 0002, decision 3)", v.Name())
 		}
 	}
@@ -191,7 +204,7 @@ func movedProblem(info *types.Info, vars []*types.Var, writes map[*types.Var]boo
 // s whose init defines id's variable v: in Go 1.22 and later each
 // iteration has its own variable, and the post statement changes the next
 // iteration's, so the goroutine started in one keeps its own, as Go's does.
-func inLoopPost(body *ast.BlockStmt, s ast.Stmt, id *ast.Ident, v *types.Var) bool {
+func inLoopPost(body *ast.BlockStmt, s ast.Node, id *ast.Ident, v *types.Var) bool {
 	found := false
 	ast.Inspect(body, func(n ast.Node) bool {
 		l, ok := n.(*ast.ForStmt)

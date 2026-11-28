@@ -11,7 +11,11 @@
 // verifies the generated code as the final proof.
 package borrow
 
-import "go/types"
+import (
+	"go/types"
+
+	"github.com/pigfox/gopatina/internal/subset"
+)
 
 // A Kind says how values of a Go type behave under ownership.
 type Kind int
@@ -63,6 +67,9 @@ func KindOf(t types.Type) Kind {
 		}
 		return PointerKind
 	case *types.Named:
+		if subset.IsWaitGroup(t) {
+			return Value // a handle, as a channel is (RFC 0002, step 1b)
+		}
 		if t.Obj().Pkg() == nil {
 			return Value // error, an interface value (RFC 0012)
 		}
