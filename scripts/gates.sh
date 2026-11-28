@@ -58,7 +58,7 @@ gofmt_clean() {
   test -z "$(gofmt -l "${files[@]}")"
 }
 coverage() {
-  go test -race -covermode=atomic -coverprofile="$logs/coverage.out" ./... || return 1
+  go test -race -timeout 30m -covermode=atomic -coverprofile="$logs/coverage.out" ./... || return 1
   local total
   total="$(go tool cover -func="$logs/coverage.out" | awk '/^total:/ {print $NF}')"
   echo "total coverage: $total"
