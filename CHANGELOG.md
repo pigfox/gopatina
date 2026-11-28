@@ -384,6 +384,10 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- A goroutine (`go f()`) that reaches, through the functions it calls, a
+  package-level variable the program changes, or one holding an interface
+  value, is refused: patina mode keeps those per thread, so each goroutine
+  had its own, where Go's goroutines share one.
 - A float `x += a*b` or `x -= a*b` that gc fuses into a multiply-add (on
   arm64, and from GOAMD64=v3) is written `x = ` the same fused operation;
   it was refused (issue #223). A target with a call in it stays refused.

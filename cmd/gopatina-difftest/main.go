@@ -84,6 +84,7 @@ type config struct {
 	buildTimeout                  time.Duration // build time allowed per program of a batch
 	cargo                         string        // the cargo command, for the checks below
 	lint, libraries               int           // run clippy, and a library check, every N batches (0: never)
+	goroutines                    int           // run the goroutine check every N batches (0: never)
 	gocacheMax                    int64         // MiB the run's Go build cache may take (disk.go)
 	minFree                       float64       // percent of the disk that must stay free
 	cmds                          *commands     // the builds and programs running
@@ -101,6 +102,8 @@ type outcome struct {
 	// The batch's crate linted, and failing clippy; a library check run,
 	// and failing (extra.go).
 	lintChecked, lintFailed, libChecked, libFailed bool
+	// The batch run with its main in a goroutine, and differing (extra.go).
+	goChecked, goFailed bool
 }
 
 type report struct {
@@ -125,11 +128,15 @@ type report struct {
 	// Batches whose crate was linted, and those that failed clippy (each
 	// a defect); library checks (each a test), and those that failed (each
 	// a defect).
-	LintChecks    int     `json:"lint_checks"`
-	LintFailed    int     `json:"lint_failed"`
-	LibraryChecks int     `json:"library_checks"`
-	LibraryFailed int     `json:"library_failed"`
-	Seconds       float64 `json:"seconds"`
+	LintChecks    int `json:"lint_checks"`
+	LintFailed    int `json:"lint_failed"`
+	LibraryChecks int `json:"library_checks"`
+	LibraryFailed int `json:"library_failed"`
+	// Batches run with their main in a goroutine, and those that patina
+	// mode built and ran otherwise than Go (each a defect).
+	GoroutineChecks int     `json:"goroutine_checks"`
+	GoroutineFailed int     `json:"goroutine_failed"`
+	Seconds         float64 `json:"seconds"`
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
@@ -150,6 +157,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&c.cargo, "cargo", "cargo", "the cargo command")
 	fs.IntVar(&c.lint, "lint", 10, "run cargo clippy -D warnings on every Nth batch's crate (0: never)")
 	fs.IntVar(&c.libraries, "libraries", 1, "run a library check (RFC 0014) every Nth batch (0: never)")
+	fs.IntVar(&c.goroutines, "goroutines", 10, "run every Nth batch's main in a goroutine too (RFC 0002; 0: never)")
 	fs.Int64Var(&c.gocacheMax, "gocache-max", 2048, "MiB the run's Go build cache may take before it is cleared")
 	fs.Float64Var(&c.minFree, "min-free", 15, "percent of the working directory's disk that must stay free: below it the run stops")
 	if err := fs.Parse(args); err != nil {
@@ -329,6 +337,12 @@ func summarize(c config, results []outcome) report {
 		if o.libFailed {
 			r.LibraryFailed++
 		}
+		if o.goChecked {
+			r.GoroutineChecks++
+		}
+		if o.goFailed {
+			r.GoroutineFailed++
+		}
 		if o.buildFailed {
 			r.BuildFailed += o.n + 1
 			for k := o.first; k <= o.first+o.n; k++ {
@@ -346,7 +360,7 @@ func summarize(c config, results []outcome) report {
 		}
 	}
 	r.Tests = r.Programs + r.PanicCases + r.LibraryChecks
-	r.Defects = r.Mismatched + r.PanicMismatched + r.BuildFailed + r.LintFailed + r.LibraryFailed
+	r.Defects = r.Mismatched + r.PanicMismatched + r.BuildFailed + r.LintFailed + r.LibraryFailed + r.GoroutineFailed
 	if len(r.FailedPrograms) > 100 {
 		r.FailedPrograms = r.FailedPrograms[:100]
 	}
@@ -426,6 +440,13 @@ func batch(c config, first, n int) (outcome, error) {
 	o.goDisagree = compare(ref, opt, first, n+1)
 	if len(o.goDisagree) == 0 && (goCode != refCode || firstLine(goStderr) != firstLine(refStderr)) {
 		o.goDisagree = []int{last}
+	}
+	if due(c, c.goroutines, first) {
+		failed, files := goroutineCheck(c, dir, src, refStdout, refStderr, refCode)
+		o.goChecked, o.goFailed = true, failed
+		if failed {
+			keep(c, first, n, src, files)
+		}
 	}
 	if len(o.mismatched) > 0 || o.panicBad || len(o.goDisagree) > 0 {
 		keep(c, first, n, src, map[string][]byte{

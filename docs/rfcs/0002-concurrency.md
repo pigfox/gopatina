@@ -180,6 +180,20 @@ Each is written into the implementation and tested.
    Go and in Rust, and treats any run whose output, standard error or exit
    status differs as a defect, never a retry.
 
+## Known refusals until step 3
+
+**Package-level variables a goroutine reaches.** A package-level variable
+the program changes is a thread-local cell (RFC 0010), and one holding an
+interface value a thread-local static (RFC 0012): each thread has its own.
+Go's goroutines share one, so a goroutine that reaches such a variable,
+through any function it calls, is refused, naming the variable
+(testdata/reject/goroutine_global). Step 3 gives shared globals one static
+behind a lock or atomics. A package-level variable nothing changes is a
+plain static every thread shares, and is allowed. The difftest's goroutine
+check (every tenth batch run with its main in a goroutine, which must be
+refused for this reason or print Go's output) catches a goroutine that
+would see its own copy.
+
 ## Compatibility
 
 Default mode is unaffected. Programs that rely on a data race, on

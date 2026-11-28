@@ -154,7 +154,7 @@ func TestRunDefects(t *testing.T) {
 		{"bad exit", fakeTool(t, "gopatina", false, "x", "exit 2"), 2},
 		{"build fails", fakeTool(t, "gopatina", true, "", ""), 6},
 	} {
-		code, out, errs := difftest("-programs", "4", "-per", "2", "-go", g, "-gopatina", tc.patina,
+		code, out, errs := difftest("-programs", "4", "-per", "2", "-goroutines", "0", "-go", g, "-gopatina", tc.patina,
 			"-work", t.TempDir(), "-failures", fail)
 		var r report
 		json.Unmarshal([]byte(out), &r)
@@ -335,7 +335,7 @@ func TestRunLeavesNothing(t *testing.T) {
 	}
 	data, _ := os.ReadFile(log)
 	caches := strings.Fields(string(data))
-	if len(caches) != 6 { // two batches: reference, plain and patina builds
+	if len(caches) != 7 { // two batches: reference, plain and patina builds; the first's goroutine check
 		t.Fatalf("builds saw GOCACHE %q", caches)
 	}
 	for _, c := range caches {

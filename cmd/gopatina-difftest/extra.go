@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/pigfox/gopatina/internal/emit"
 	"github.com/pigfox/gopatina/internal/progen"
@@ -20,8 +21,13 @@ import (
 //     (progen.LibraryPackage) is emitted as a crate (RFC 0014), and a Rust
 //     program calling it must print what a Go program calling the package
 //     prints.
+//   - goroutine (every -goroutines'th batch): the batch with its main run
+//     in a goroutine, which Go runs to the same output. Patina mode must
+//     refuse it for a package-level variable it keeps per thread (RFC
+//     0002), or build it and print what Go prints: a goroutine that saw its
+//     own copy of a global would differ.
 //
-// A failure of either is a defect, kept with what reproduces it.
+// A failure of any is a defect, kept with what reproduces it.
 
 // due reports whether the check run every `every` batches runs for the
 // batch starting at program first.
@@ -149,4 +155,58 @@ func keepLibrary(c config, first int, files map[string][]byte) {
 	for name, data := range files {
 		os.WriteFile(filepath.Join(dir, name), data, 0o644)
 	}
+}
+
+// perThread is the refusal of a goroutine that reaches a package-level
+// variable patina mode keeps per thread (RFC 0002).
+const perThread = "which patina mode keeps one of per thread"
+
+// goroutineMain is the batch src with its main run in a goroutine: main
+// becomes progMain, and a new main starts it and waits for it.
+func goroutineMain(src string) string {
+	src = strings.Replace(src, "\nfunc main() {\n", "\nfunc progMain() {\n", 1)
+	return src + "\nfunc runMain(done chan bool) {\n\tprogMain()\n\tdone <- true\n}\n\nfunc main() {\n\tdone := make(chan bool)\n\tgo runMain(done)\n\t<-done\n}\n"
+}
+
+// goroutineCheck builds the batch in dir, whose source is src, with its main
+// in a goroutine, and reports whether patina mode failed it: refused it for
+// anything but a per-thread variable, or ran it otherwise than the
+// reference (ref, refErr, refCode) ran the batch; with what to keep.
+func goroutineCheck(c config, dir, src string, ref, refErr []byte, refCode int) (failed bool, files map[string][]byte) {
+	gdir := filepath.Join(dir, "goroutine")
+	os.MkdirAll(filepath.Join(gdir, "lib"), 0o755)
+	for _, f := range []string{"go.mod", filepath.Join("lib", "lib.go")} {
+		b, _ := os.ReadFile(filepath.Join(dir, f))
+		os.WriteFile(filepath.Join(gdir, f), b, 0o644)
+	}
+	gsrc := goroutineMain(src)
+	os.WriteFile(filepath.Join(gdir, "main.go"), []byte(gsrc), 0o644)
+	bin := filepath.Join(gdir, "patina.bin")
+	env := []string{"GOCACHE=" + c.gocache, "GOPATINA_CACHE=" + filepath.Join(gdir, "cache")}
+	// The batch built with this gopatina already, so an error is its
+	// refusal, a failed build, or a timeout.
+	out, err := c.build(c.buildLimit(), gdir, env, c.gopatina, "build", "-patina", "-o", bin, ".")
+	if err != nil {
+		return !onlyPerThread(out), map[string][]byte{"goroutine.go": []byte(gsrc), "goroutine-build.txt": out}
+	}
+	stdout, stderr, code := c.execute(bin, c.timeout)
+	if !bytes.Equal(stdout, ref) || code != refCode || firstLine(stderr) != firstLine(refErr) {
+		return true, map[string][]byte{"goroutine.go": []byte(gsrc), "goroutine.out": stdout, "goroutine.err": stderr}
+	}
+	return false, nil
+}
+
+// onlyPerThread reports whether every refusal in out is of a per-thread
+// package-level variable, and there is one.
+func onlyPerThread(out []byte) bool {
+	n := 0
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.Contains(line, "is not supported") {
+			if !strings.Contains(line, perThread) {
+				return false
+			}
+			n++
+		}
+	}
+	return n > 0
 }

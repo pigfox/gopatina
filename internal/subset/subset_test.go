@@ -306,6 +306,10 @@ func TestRejected(t *testing.T) {
 		{"waitgroup go value", "package main\nimport (\"fmt\"; \"sync\")\nfunc main() { var wg sync.WaitGroup; f := func() {}; wg.Go(f); wg.Wait(); fmt.Println() }\n", "wg.Go of a function other than a function literal (step 1b of RFC 0002) is not supported"},
 		{"waitgroup defer wait", "package main\nimport (\"fmt\"; \"sync\")\nfunc main() { var wg sync.WaitGroup; defer wg.Wait(); fmt.Println() }\n", "defer of a call other than fmt.Print, Println and Printf is not supported"},
 		{"defer in plain closure", "package main\nimport (\"fmt\"; \"sync\")\nfunc main() { var wg sync.WaitGroup; f := func() { defer wg.Done() }; f(); fmt.Println() }\n", "defer inside a function literal is not supported"},
+		{"goroutine changes global", "package main\nimport \"fmt\"\nvar count int\nfunc inc(done chan bool) { count++; done <- true }\nfunc main() { done := make(chan bool); go inc(done); <-done; fmt.Println(count) }\n", "a goroutine that reaches the package-level variable count, which patina mode keeps one of per thread (Go's goroutines share it; RFC 0002) is not supported"},
+		{"goroutine reaches global", "package main\nimport \"fmt\"\nvar name = \"a\"\nfunc set() { name = \"b\" }\nfunc work(done chan bool) { set(); done <- true }\nfunc main() { done := make(chan bool); go work(done); <-done; fmt.Println(name) }\n", "a goroutine that reaches the package-level variable name, which patina mode keeps one of per thread (Go's goroutines share it; RFC 0002) is not supported"},
+		{"goroutine reaches method", "package main\nimport \"fmt\"\nvar n int\ntype I interface{ M() }\ntype T struct{}\nfunc (T) M() { n++ }\nfunc work(i I, done chan bool) { i.M(); done <- true }\nfunc run(done chan bool) { work(T{}, done) }\nfunc main() { done := make(chan bool); go run(done); <-done; fmt.Println(n) }\n", "a goroutine that reaches the package-level variable n, which patina mode keeps one of per thread (Go's goroutines share it; RFC 0002) is not supported"},
+		{"goroutine reaches iface static", "package main\nimport (\"errors\"; \"fmt\")\nvar errBad = errors.New(\"bad\")\nfunc work(done chan bool) { fmt.Println(errBad); done <- true }\nfunc main() { done := make(chan bool); go work(done); <-done }\n", "a goroutine that reaches the package-level variable errBad, which patina mode keeps one of per thread (Go's goroutines share it; RFC 0002) is not supported"},
 		{"closure", "package main\nfunc main() { f := func() {}; _ = f }\n", "using the closure f other than by calling it or passing it to a parameter of function type (RFC 0018, steps 1 and 2) is not supported"},
 		{"slice expr", "package main\nfunc main() { s := []int{1}; _ = s[0:1] }\n", "a slice expression (s[i:j]) is not supported"},
 		{"print int pointer", "package main\nimport \"fmt\"\nfunc k() *int { x := 1; return &x }\nfunc main() { fmt.Println(k()) }\n", "printing a pointer of type *int, which has no String or Error method"},
@@ -670,6 +674,19 @@ func main() {
 	fmt.Println(n, s, p.x)
 }
 `, "go1.25")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ds := Check(pkg); len(ds) > 0 {
+		t.Errorf("rejected: %v", ds)
+	}
+}
+
+// TestGoroutineSharedStatic checks that a goroutine may use a package-level
+// variable nothing changes, of a kind every thread shares (a plain static,
+// RFC 0010): only per-thread ones are refused.
+func TestGoroutineSharedStatic(t *testing.T) {
+	pkg, err := load.Source("/g", "main.go", "package main\n\nimport \"fmt\"\n\nvar limit = 3\n\nfunc work(done chan int) { done <- limit }\n\nfunc main() {\n\tdone := make(chan int)\n\tgo work(done)\n\tfmt.Println(<-done)\n}\n", "go1.25")
 	if err != nil {
 		t.Fatal(err)
 	}
