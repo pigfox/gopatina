@@ -1,0 +1,2 @@
+./main.go:18:18: parameter out is a shared borrow: work only reads it
+./main.go:22:12: parameter name is a shared borrow: label only reads it

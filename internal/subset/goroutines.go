@@ -116,6 +116,10 @@ func (c *checker) goLiteral(lit *ast.FuncLit, at ast.Node, body *ast.BlockStmt) 
 		c.unsupported(lit, what)
 		return
 	}
+	if what := c.threadGlobalProblem(lit.Body); what != "" {
+		c.unsupported(lit, what) // through a function it calls (RFC 0018, step 6)
+		return
+	}
 	saved, savedLoops := c.inClosure, c.loops
 	c.inClosure, c.loops = lit, nil
 	c.block(lit.Body)

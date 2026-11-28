@@ -50,6 +50,7 @@
 | 2 | comparing a slice with nil is not supported in patina mode yet | gobyexample/slices, gotour/moretypes/nil-slices |
 | 2 | converting a pointer to a type other than a named type of the program to an interface is not supported in patina mode yet | gobyexample/line-filters, gobyexample/reading-files |
 | 2 | os.Args is not supported in patina mode yet | gobyexample/command-line-arguments, gobyexample/command-line-subcommands |
+| 2 | os.WriteFile is not supported in patina mode yet | gobyexample/directories, gobyexample/writing-files |
 | 2 | printing _ value of type [N]int is not supported in patina mode yet | gobyexample/arrays, gotour/moretypes/array |
 | 2 | printing _ value of type [N]string is not supported in patina mode yet | gotour/moretypes/array, gotour/moretypes/slices-pointers |
 | 2 | printing a value of type (float64, error) is not supported in patina mode yet | gotour/methods/exercise-errors, gotour/solutions/errors |
@@ -62,7 +63,6 @@
 | 2 | uses the standard package flag, which patina mode does not support yet | gobyexample/command-line-flags, gobyexample/command-line-subcommands |
 | 2 | using the package-level variable Args this way (a copy of a slice or a map shares its elements) is not supported in patina mode yet | gobyexample/command-line-arguments, gobyexample/command-line-subcommands |
 | 1 | _ bare return in _ function that returns an error | gotour/solutions/rot13 |
-| 1 | _ call of _ function of the program inside _ function literal is not supported in patina mode yet | gobyexample/sorting-by-functions |
 | 1 | _ function literal (closure) other than f := func(...) {...}, an argument or _ returned value (RFC N) is not supported in patina mode yet | gobyexample/sorting-by-functions |
 | 1 | _ generic type (Go N.N) is not supported in patina mode yet | gobyexample/range-over-iterators |
 | 1 | _ method on _ generic type (Go N.N) is not supported in patina mode yet | gobyexample/range-over-iterators |
@@ -72,7 +72,6 @@
 | 1 | _ type declared inside _ function is not supported in patina mode yet | gobyexample/sorting-by-functions |
 | 1 | a *_ with more than one owner (a package-level variable holds it) is not supported in patina mode yet | gotour/moretypes/struct-literals |
 | 1 | a *_ with more than one owner (a slice, map, array, channel or struct value holds it) is not supported in patina mode yet | gotour/concurrency/exercise-web-crawler |
-| 1 | a call of a function of the program inside a function literal is not supported in patina mode yet | gobyexample/directories |
 | 1 | a call with ... arguments is not supported in patina mode yet | gobyexample/variadic-functions |
 | 1 | a complex number is not supported in patina mode yet | gotour/basics/basic-types |
 | 1 | a function argument other than a function of the program, a closure, a function literal or a math function (RFC N) is not supported _ patina mode yet | gobyexample/regular-expressions |
@@ -172,7 +171,6 @@
 | 1 | os.Setenv is not supported in patina mode yet | gobyexample/environment-variables |
 | 1 | os.Stdin is converted to an interface, so its object has two owners | gobyexample/line-filters |
 | 1 | os.Stdin is not supported in patina mode yet | gobyexample/line-filters |
-| 1 | os.WriteFile is not supported in patina mode yet | gobyexample/writing-files |
 | 1 | package encoding/base64 is not supported in patina mode yet | gobyexample/base64-encoding |
 | 1 | package runtime is not supported in patina mode yet | gotour/flowcontrol/switch |
 | 1 | package sync/atomic is not supported in patina mode yet | gobyexample/atomic-counters |
