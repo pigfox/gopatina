@@ -250,6 +250,10 @@ func (c *checker) typeSpec(s *ast.TypeSpec, top bool) {
 			c.unsupported(f, "a struct field of type io.Writer")
 			continue
 		}
+		if isChan(t) {
+			c.unsupported(f, "a struct field of channel type (step 1 of RFC 0002)")
+			continue
+		}
 		c.typ(f.Type, pointee(t), false) // a pointer field is a heap pointer (RFC 0013)
 	}
 }
@@ -399,7 +403,7 @@ func unsupportedType(t types.Type, constOK bool) string {
 	case *types.Map:
 		return "a map type other than a variable's (RFC 0019)"
 	case *types.Chan:
-		return "a channel type (goroutines and channels are planned, RFC 0002)"
+		return chanTypeProblem(t) // RFC 0002, step 1
 	case *types.Interface:
 		return interfaceProblem(t) // RFC 0012
 	case *types.Signature:
@@ -434,8 +438,9 @@ func (c *checker) stmt(s ast.Stmt) {
 	case *ast.ExprStmt:
 		call, ok := ast.Unparen(s.X).(*ast.CallExpr)
 		if !ok {
-			// go/types accepts no other expression statement.
-			c.unsupported(s, "a channel receive as a statement")
+			// <-ch, the one other expression statement go/types accepts
+			// (RFC 0002, step 1).
+			c.expr(s.X)
 			return
 		}
 		c.call(call, true)
@@ -478,13 +483,14 @@ func (c *checker) stmt(s ast.Stmt) {
 		c.branch(s)
 	case *ast.EmptyStmt:
 	case *ast.GoStmt:
-		c.unsupported(s, "the go statement (goroutines are planned, RFC 0002)")
+		c.goStmt(s, c.body) // RFC 0002, step 1
 	case *ast.DeferStmt:
 		c.deferStmt(s)
 	case *ast.SelectStmt:
 		c.unsupported(s, "select (planned, RFC 0002)")
 	case *ast.SendStmt:
-		c.unsupported(s, "a channel send (planned, RFC 0002)")
+		c.expr(s.Chan) // RFC 0002, step 1
+		c.expr(s.Value)
 	case *ast.LabeledStmt:
 		c.unsupported(s, "a labeled statement")
 	case *ast.TypeSwitchStmt:
@@ -501,6 +507,11 @@ func (c *checker) localVars(d *ast.GenDecl) {
 	for _, spec := range d.Specs {
 		vs := spec.(*ast.ValueSpec)
 		for _, name := range vs.Names {
+			if obj := c.pkg.Info.Defs[name]; obj != nil && isChan(obj.Type()) && len(vs.Values) == 0 {
+				// Go's nil channel blocks forever (RFC 0002, step 1).
+				c.unsupported(name, fmt.Sprintf("a channel variable %s not made by make where it is declared (a nil channel, which blocks forever; step 1 of RFC 0002)", name.Name))
+				continue
+			}
 			if obj := c.pkg.Info.Defs[name]; obj != nil && Recursive(c.pkg)[obj.(*types.Var)] == nil {
 				c.localType(name, obj.Type())
 			}
@@ -557,6 +568,7 @@ func (c *checker) rangeStmt(s *ast.RangeStmt) {
 	t := c.pkg.Info.Types[s.X].Type
 	switch t.Underlying().(type) {
 	case *types.Slice, *types.Basic: // a slice, a string or an integer or an integer; go/types rejects the rest
+	case *types.Chan: // until it is closed (RFC 0002, step 1)
 	case *types.Map:
 		if what := c.mapRangeProblem(s); what != "" { // RFC 0019, step 3
 			c.unsupported(s.X, what)
@@ -855,8 +867,8 @@ func (c *checker) unary(e *ast.UnaryExpr) {
 		default:
 			c.unsupported(e, "taking the address of this expression")
 		}
-	default:
-		c.unsupported(e, "the "+e.Op.String()+" operator")
+	default: // token.ARROW, a receive (RFC 0002, step 1); go/types allows no other
+		c.expr(e.X)
 	}
 }
 
@@ -1015,6 +1027,16 @@ func (c *checker) builtin(e *ast.CallExpr, name string) {
 		}
 		c.exprs(e.Args)
 	case "make":
+		if ch, ok := info.Types[e.Args[0]].Type.Underlying().(*types.Chan); ok {
+			if len(e.Args) > 1 && info.Types[e.Args[1]].Value == nil {
+				c.unsupported(e, "make of a channel with a size that is not a constant (Go panics on a negative one)")
+				return
+			}
+			if what := chanTypeProblem(ch); what != "" {
+				c.unsupported(e, what)
+			}
+			return
+		}
 		if m, ok := info.Types[e.Args[0]].Type.Underlying().(*types.Map); ok {
 			if len(e.Args) > 1 && info.Types[e.Args[1]].Value == nil {
 				c.unsupported(e, "make of a map with a size that is not a constant (Go panics on a negative one)")
@@ -1027,10 +1049,7 @@ func (c *checker) builtin(e *ast.CallExpr, name string) {
 			c.mapInit(e)
 			return
 		}
-		if _, ok := info.Types[e.Args[0]].Type.Underlying().(*types.Slice); !ok {
-			c.unsupported(e, "make of "+info.Types[e.Args[0]].Type.String())
-			return
-		}
+		// A slice: go/types allows make of slices, maps and channels only.
 		c.typ(e, info.Types[e.Args[0]].Type, false)
 		c.exprs(e.Args[1:])
 	case "recover":
@@ -1079,6 +1098,14 @@ func (c *checker) builtin(e *ast.CallExpr, name string) {
 		c.exprs(e.Args)
 	case "delete":
 		c.exprs(e.Args) // of a map (RFC 0019)
+	case "close":
+		c.exprs(e.Args) // of a channel (RFC 0002, step 1)
+	case "cap":
+		if !isChan(info.Types[e.Args[0]].Type) {
+			c.unsupported(e, "the cap built-in of a value other than a channel")
+			return
+		}
+		c.exprs(e.Args)
 	case "clear":
 		c.unsupported(e, fmt.Sprintf("the %s built-in (Go 1.21)", name))
 	default:

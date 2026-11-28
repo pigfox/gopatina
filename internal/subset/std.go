@@ -67,7 +67,9 @@ var StdFuncs = map[string]bool{
 	// math.Pow: pow.go, with Exp and Log as above. gc fuses its square
 	// and doubling on arm64 and from GOAMD64=v3, which rounds to the same
 	// value.
-	"math.Pow":     true,
+	"math.Pow": true,
+	// time.Sleep: std::thread::sleep (RFC 0002, step 1).
+	"time.Sleep":   true,
 	"slices.Clone": true,
 	"bytes.Clone":  true,
 	// Sorting a slice of integers or strings (sortProblem): Rust's sort

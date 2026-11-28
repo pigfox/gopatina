@@ -768,6 +768,10 @@ func (g *gen) stmt(s ast.Stmt) {
 		g.exprStmt(s.X)
 	case *ast.DeferStmt:
 		g.deferStmt(s)
+	case *ast.SendStmt:
+		g.sendStmt(s) // RFC 0002
+	case *ast.GoStmt:
+		g.goStmt(s)
 	case *ast.AssignStmt:
 		g.assign(s)
 	case *ast.IncDecStmt:
@@ -1001,6 +1005,9 @@ func (g *gen) assign(s *ast.AssignStmt) {
 	}
 	if g.mapStmt(s) {
 		return // RFC 0019
+	}
+	if g.recvOKStmt(s) {
+		return // RFC 0002
 	}
 	if s.Tok == token.DEFINE && len(s.Lhs) == 1 && len(s.Rhs) == 1 {
 		if lit, ok := ast.Unparen(s.Rhs[0]).(*ast.FuncLit); ok {
@@ -1699,6 +1706,8 @@ func (g *gen) rangeStmt(s *ast.RangeStmt) {
 		iter = atom{start + ".." + paren(g.value(s.X), precRange+1), precRange}
 	case isMapType(t):
 		pat, iter, first = g.mapRange(s) // RFC 0019, step 3
+	case isChanType(t):
+		pat, iter = g.chanRange(s, key) // RFC 0002
 	default:
 		pat, iter, first = g.sliceRange(s, key, value)
 	}

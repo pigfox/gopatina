@@ -10,6 +10,12 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Goroutines and channels, step 1 of RFC 0002.** `go`, unbuffered and
+  buffered channels, `close`, receive with ok, `range`, `len`, `cap`,
+  channel directions and `time.Sleep`, on threads and `rt::Chan` (the
+  standard library only). Deadlock is detected as Go reports it, never for a
+  goroutine that sleeps or computes; goroutine goldens run 20 times in the
+  differential test.
 - **Sorting integers and strings.** `slices.Sort`, `slices.IsSorted`,
   `sort.Ints`, `sort.Strings`, `sort.IntsAreSorted` and
   `sort.StringsAreSorted` on slices of integers or strings are Rust's

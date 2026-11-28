@@ -447,9 +447,13 @@ func (l *live) loopBody(body *ast.BlockStmt, brk, cont set) set {
 	return in
 }
 
-// diverges reports whether e, a call, never returns: os.Exit or panic.
+// diverges reports whether e, an expression statement, never returns:
+// os.Exit or panic. A receive (<-ch, RFC 0002) returns.
 func diverges(info *types.Info, e ast.Expr) bool {
-	call := ast.Unparen(e).(*ast.CallExpr)
+	call, ok := ast.Unparen(e).(*ast.CallExpr)
+	if !ok {
+		return false
+	}
 	if f, ok := ast.Unparen(call.Fun).(*ast.Ident); ok {
 		return f.Name == "panic" && info.Uses[f] == types.Universe.Lookup("panic")
 	}

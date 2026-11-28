@@ -2,16 +2,16 @@
   "programs": 190,
   "skipped": 53,
   "tested": 137,
-  "accepted": 60,
-  "compiled": 60,
-  "matched": 60,
-  "linted": 60,
-  "lint_clean": 58,
+  "accepted": 67,
+  "compiled": 67,
+  "matched": 67,
+  "linted": 67,
+  "lint_clean": 65,
   "rates": {
-    "accepted": 43.8,
-    "compiled": 43.8,
-    "lint_clean": 96.7,
-    "matched": 43.8
+    "accepted": 48.9,
+    "compiled": 48.9,
+    "lint_clean": 97,
+    "matched": 48.9
   },
   "skips": {
     "does not build with Go": 6,
@@ -36,47 +36,6 @@
     "waits for signals (os/signal)": 1
   },
   "clusters": [
-    {
-      "fingerprint": "a channel type (goroutines and channels are planned, RFC N) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/channel-buffering",
-        "gobyexample/channel-directions",
-        "gobyexample/channel-synchronization",
-        "gobyexample/channels",
-        "gobyexample/non-blocking-channel-operations",
-        "gobyexample/range-over-channels",
-        "gobyexample/select",
-        "gobyexample/timeouts",
-        "gotour/concurrency/buffered-channels",
-        "gotour/concurrency/range-and-close",
-        "gotour/concurrency/select"
-      ]
-    },
-    {
-      "fingerprint": "the go statement (goroutines are planned, RFC N) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/channel-synchronization",
-        "gobyexample/channels",
-        "gobyexample/select",
-        "gobyexample/timeouts",
-        "gobyexample/timers",
-        "gotour/concurrency/mutex-counter",
-        "gotour/concurrency/range-and-close",
-        "gotour/concurrency/select"
-      ]
-    },
-    {
-      "fingerprint": "make of chan string is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/channel-buffering",
-        "gobyexample/channel-directions",
-        "gobyexample/channels",
-        "gobyexample/non-blocking-channel-operations",
-        "gobyexample/range-over-channels",
-        "gobyexample/select",
-        "gobyexample/timeouts"
-      ]
-    },
     {
       "fingerprint": "panic with an error value: printing an interface value in a program that converts *io/fs.PathError to one: printing a value whose Error method may panic is not supported in patina mode yet",
       "programs": [
@@ -138,17 +97,6 @@
       ]
     },
     {
-      "fingerprint": "a channel send (planned, RFC N) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/channel-buffering",
-        "gobyexample/channel-directions",
-        "gobyexample/channel-synchronization",
-        "gobyexample/range-over-channels",
-        "gotour/concurrency/buffered-channels",
-        "gotour/concurrency/range-and-close"
-      ]
-    },
-    {
       "fingerprint": "_ is copied and kept, so its object has two owners",
       "programs": [
         "gobyexample/defer",
@@ -176,16 +124,6 @@
         "gobyexample/mutexes",
         "gobyexample/writing-files",
         "gotour/concurrency/mutex-counter"
-      ]
-    },
-    {
-      "fingerprint": "the cap built-in is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/slices",
-        "gotour/moretypes/append",
-        "gotour/moretypes/making-slices",
-        "gotour/moretypes/nil-slices",
-        "gotour/moretypes/slice-len-cap"
       ]
     },
     {
@@ -244,12 +182,12 @@
       ]
     },
     {
-      "fingerprint": "the \u003c- operator is not supported in patina mode yet",
+      "fingerprint": "the cap built-in of a value other than a channel is not supported in patina mode yet",
       "programs": [
-        "gobyexample/channel-buffering",
-        "gobyexample/channel-directions",
-        "gobyexample/channels",
-        "gotour/concurrency/buffered-channels"
+        "gobyexample/slices",
+        "gotour/moretypes/append",
+        "gotour/moretypes/nil-slices",
+        "gotour/moretypes/slice-len-cap"
       ]
     },
     {
@@ -312,14 +250,6 @@
       ]
     },
     {
-      "fingerprint": "make of chan int is not supported in patina mode yet",
-      "programs": [
-        "gotour/concurrency/buffered-channels",
-        "gotour/concurrency/range-and-close",
-        "gotour/concurrency/select"
-      ]
-    },
-    {
       "fingerprint": "os.Create is not supported in patina mode yet",
       "programs": [
         "gobyexample/defer",
@@ -360,14 +290,6 @@
       ]
     },
     {
-      "fingerprint": "time.Sleep is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/channel-synchronization",
-        "gobyexample/timers",
-        "gotour/concurrency/mutex-counter"
-      ]
-    },
-    {
       "fingerprint": "_ is converted to an interface while it is still used, so its object has two owners",
       "programs": [
         "gobyexample/reading-files",
@@ -386,13 +308,6 @@
       "programs": [
         "gobyexample/generics",
         "gobyexample/range-over-iterators"
-      ]
-    },
-    {
-      "fingerprint": "a channel receive as a statement is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/channel-synchronization",
-        "gobyexample/timers"
       ]
     },
     {
@@ -445,13 +360,6 @@
       ]
     },
     {
-      "fingerprint": "make of chan bool is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/channel-synchronization",
-        "gobyexample/non-blocking-channel-operations"
-      ]
-    },
-    {
       "fingerprint": "os.Args is not supported in patina mode yet",
       "programs": [
         "gobyexample/command-line-arguments",
@@ -491,13 +399,6 @@
       "programs": [
         "gotour/methods/reader",
         "gotour/solutions/rot13"
-      ]
-    },
-    {
-      "fingerprint": "the close built-in is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/range-over-channels",
-        "gotour/concurrency/range-and-close"
       ]
     },
     {
@@ -640,6 +541,12 @@
       ]
     },
     {
+      "fingerprint": "a function literal that uses _, of type *time.Timer, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/timers"
+      ]
+    },
+    {
       "fingerprint": "a function literal that uses _, of type func(_ string, _ int), from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet",
       "programs": [
         "gobyexample/mutexes"
@@ -673,6 +580,12 @@
       "fingerprint": "a function type is not supported in patina mode yet",
       "programs": [
         "gobyexample/string-functions"
+      ]
+    },
+    {
+      "fingerprint": "a go statement other than of a function of the program without results, or of a function literal (step N of RFC N) is not supported in patina mode yet",
+      "programs": [
+        "gotour/concurrency/mutex-counter"
       ]
     },
     {
@@ -1300,18 +1213,6 @@
       ]
     },
     {
-      "fingerprint": "range over a channel (chan int) is not supported in patina mode yet",
-      "programs": [
-        "gotour/concurrency/range-and-close"
-      ]
-    },
-    {
-      "fingerprint": "range over a channel (chan string) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/range-over-channels"
-      ]
-    },
-    {
       "fingerprint": "slices.Collect is not supported in patina mode yet",
       "programs": [
         "gobyexample/range-over-iterators"
@@ -1363,6 +1264,12 @@
       "fingerprint": "the address of _ is kept while _ is still used by name, so the object has two owners",
       "programs": [
         "gotour/moretypes/pointers"
+      ]
+    },
+    {
+      "fingerprint": "the cap built-in of _ value other than _ channel is not supported in patina mode yet",
+      "programs": [
+        "gotour/moretypes/making-slices"
       ]
     },
     {
@@ -1679,45 +1586,27 @@
     },
     {
       "name": "gobyexample/channel-buffering",
-      "stage": "refused",
-      "fingerprints": [
-        "a channel type (goroutines and channels are planned, RFC N) is not supported in patina mode yet",
-        "make of chan string is not supported in patina mode yet",
-        "a channel send (planned, RFC N) is not supported in patina mode yet",
-        "the \u003c- operator is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/channel-directions",
-      "stage": "refused",
-      "fingerprints": [
-        "a channel type (goroutines and channels are planned, RFC N) is not supported in patina mode yet",
-        "a channel send (planned, RFC N) is not supported in patina mode yet",
-        "the \u003c- operator is not supported in patina mode yet",
-        "make of chan string is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/channel-synchronization",
-      "stage": "refused",
-      "fingerprints": [
-        "a channel type (goroutines and channels are planned, RFC N) is not supported in patina mode yet",
-        "time.Sleep is not supported in patina mode yet",
-        "a channel send (planned, RFC N) is not supported in patina mode yet",
-        "make of chan bool is not supported in patina mode yet",
-        "the go statement (goroutines are planned, RFC N) is not supported in patina mode yet",
-        "a channel receive as a statement is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/channels",
-      "stage": "refused",
-      "fingerprints": [
-        "a channel type (goroutines and channels are planned, RFC N) is not supported in patina mode yet",
-        "make of chan string is not supported in patina mode yet",
-        "the go statement (goroutines are planned, RFC N) is not supported in patina mode yet",
-        "the \u003c- operator is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/closing-channels",
@@ -2010,9 +1899,6 @@
       "name": "gobyexample/non-blocking-channel-operations",
       "stage": "refused",
       "fingerprints": [
-        "a channel type (goroutines and channels are planned, RFC N) is not supported in patina mode yet",
-        "make of chan string is not supported in patina mode yet",
-        "make of chan bool is not supported in patina mode yet",
         "select (planned, RFC N) is not supported in patina mode yet"
       ]
     },
@@ -2058,14 +1944,9 @@
     },
     {
       "name": "gobyexample/range-over-channels",
-      "stage": "refused",
-      "fingerprints": [
-        "a channel type (goroutines and channels are planned, RFC N) is not supported in patina mode yet",
-        "make of chan string is not supported in patina mode yet",
-        "a channel send (planned, RFC N) is not supported in patina mode yet",
-        "the close built-in is not supported in patina mode yet",
-        "range over a channel (chan string) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/range-over-iterators",
@@ -2149,9 +2030,6 @@
       "name": "gobyexample/select",
       "stage": "refused",
       "fingerprints": [
-        "a channel type (goroutines and channels are planned, RFC N) is not supported in patina mode yet",
-        "make of chan string is not supported in patina mode yet",
-        "the go statement (goroutines are planned, RFC N) is not supported in patina mode yet",
         "select (planned, RFC N) is not supported in patina mode yet"
       ]
     },
@@ -2189,7 +2067,7 @@
       "stage": "refused",
       "fingerprints": [
         "comparing a slice with nil is not supported in patina mode yet",
-        "the cap built-in is not supported in patina mode yet",
+        "the cap built-in of a value other than a channel is not supported in patina mode yet",
         "the copy built-in is not supported in patina mode yet",
         "a slice expression (_[_:_]) is not supported in patina mode yet",
         "slices.Equal is not supported in patina mode yet",
@@ -2332,9 +2210,6 @@
       "name": "gobyexample/timeouts",
       "stage": "refused",
       "fingerprints": [
-        "a channel type (goroutines and channels are planned, RFC N) is not supported in patina mode yet",
-        "make of chan string is not supported in patina mode yet",
-        "the go statement (goroutines are planned, RFC N) is not supported in patina mode yet",
         "select (planned, RFC N) is not supported in patina mode yet"
       ]
     },
@@ -2344,10 +2219,8 @@
       "fingerprints": [
         "type time.Timer is not supported in patina mode yet",
         "time.NewTimer is not supported in patina mode yet",
-        "a channel receive as a statement is not supported in patina mode yet",
-        "the go statement (goroutines are planned, RFC N) is not supported in patina mode yet",
-        "_ is copied and kept, so its object has two owners",
-        "time.Sleep is not supported in patina mode yet"
+        "a function literal that uses _, of type *time.Timer, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet",
+        "_ is copied and kept, so its object has two owners"
       ]
     },
     {
@@ -2528,13 +2401,9 @@
     },
     {
       "name": "gotour/concurrency/buffered-channels",
-      "stage": "refused",
-      "fingerprints": [
-        "a channel type (goroutines and channels are planned, RFC N) is not supported in patina mode yet",
-        "make of chan int is not supported in patina mode yet",
-        "a channel send (planned, RFC N) is not supported in patina mode yet",
-        "the \u003c- operator is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/concurrency/channels",
@@ -2575,30 +2444,20 @@
         "a map type other than a variable's (RFC N) is not supported in patina mode yet",
         "defer of a call other than fmt.Print, Println and Printf is not supported in patina mode yet",
         "a map literal or make of a map other than the value of a local map variable where it is declared (step N of RFC N) is not supported in patina mode yet",
-        "the go statement (goroutines are planned, RFC N) is not supported in patina mode yet",
-        "time.Sleep is not supported in patina mode yet"
+        "a go statement other than of a function of the program without results, or of a function literal (step N of RFC N) is not supported in patina mode yet"
       ]
     },
     {
       "name": "gotour/concurrency/range-and-close",
-      "stage": "refused",
-      "fingerprints": [
-        "a channel type (goroutines and channels are planned, RFC N) is not supported in patina mode yet",
-        "a channel send (planned, RFC N) is not supported in patina mode yet",
-        "the close built-in is not supported in patina mode yet",
-        "make of chan int is not supported in patina mode yet",
-        "the go statement (goroutines are planned, RFC N) is not supported in patina mode yet",
-        "range over a channel (chan int) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/concurrency/select",
       "stage": "refused",
       "fingerprints": [
-        "a channel type (goroutines and channels are planned, RFC N) is not supported in patina mode yet",
-        "select (planned, RFC N) is not supported in patina mode yet",
-        "make of chan int is not supported in patina mode yet",
-        "the go statement (goroutines are planned, RFC N) is not supported in patina mode yet"
+        "select (planned, RFC N) is not supported in patina mode yet"
       ]
     },
     {
@@ -2861,7 +2720,7 @@
       "name": "gotour/moretypes/append",
       "stage": "refused",
       "fingerprints": [
-        "the cap built-in is not supported in patina mode yet"
+        "the cap built-in of a value other than a channel is not supported in patina mode yet"
       ]
     },
     {
@@ -2905,7 +2764,7 @@
       "stage": "refused",
       "fingerprints": [
         "_ slice expression (_[i:j]) is not supported in patina mode yet",
-        "the cap built-in is not supported in patina mode yet"
+        "the cap built-in of _ value other than _ channel is not supported in patina mode yet"
       ]
     },
     {
@@ -2939,7 +2798,7 @@
       "name": "gotour/moretypes/nil-slices",
       "stage": "refused",
       "fingerprints": [
-        "the cap built-in is not supported in patina mode yet",
+        "the cap built-in of a value other than a channel is not supported in patina mode yet",
         "comparing a slice with nil is not supported in patina mode yet"
       ]
     },
@@ -2977,7 +2836,7 @@
       "stage": "refused",
       "fingerprints": [
         "a slice expression (_[i:j]) is not supported in patina mode yet",
-        "the cap built-in is not supported in patina mode yet"
+        "the cap built-in of a value other than a channel is not supported in patina mode yet"
       ]
     },
     {

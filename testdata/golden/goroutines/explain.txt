@@ -1,0 +1,11 @@
+./main.go:12:11: parameter pings is a shared borrow: ping only reads it
+./main.go:12:32: parameter msg is owned: ping keeps it
+./main.go:13:11: moved msg into a channel send: msg is not used afterwards
+./main.go:16:11: parameter pings is a shared borrow: pong only reads it
+./main.go:16:32: parameter pongs is a shared borrow: pong only reads it
+./main.go:18:11: moved msg into a channel send: msg is not used afterwards
+./main.go:21:23: parameter c is a shared borrow: fibonacci only reads it
+./main.go:30:21: parameter jobs is a shared borrow: worker only reads it
+./main.go:30:38: parameter results is a shared borrow: worker only reads it
+./main.go:53:13: parameter done is a shared borrow: signal only reads it
+./main.go:109:12: copied greeting into a channel send: greeting is used again on line 109; Go strings are immutable, so a copy keeps the program's meaning

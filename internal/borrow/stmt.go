@@ -105,6 +105,17 @@ func (w *walker) simple(s ast.Stmt) {
 	switch s := s.(type) {
 	case *ast.ExprStmt:
 		w.read(s.X)
+	case *ast.SendStmt:
+		// ch <- v: the value moves into the channel (RFC 0002, decision 3).
+		w.read(s.Chan)
+		w.consume(s.Value, "a channel send", nil)
+	case *ast.GoStmt:
+		// go f(x): Go evaluates the arguments here, and the goroutine gets
+		// copies (RFC 0002, decision 3); a literal's captures are copied
+		// in as its function is checked.
+		for _, a := range s.Call.Args {
+			w.read(a)
+		}
 	case *ast.IncDecStmt:
 		w.target(s.X, true)
 	case *ast.AssignStmt:
