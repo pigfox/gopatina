@@ -4,10 +4,10 @@
 
 | of 137 tested | programs | rate |
 |---|---|---|
-| accepted by patina mode | 67 | 48.9% |
-| compiled to Rust | 67 | 48.9% |
-| output matches Go | 67 | 48.9% |
-| clippy clean (of 67 linted) | 65 | 97.0% |
+| accepted by patina mode | 72 | 52.6% |
+| compiled to Rust | 72 | 52.6% |
+| output matches Go | 72 | 52.6% |
+| clippy clean (of 72 linted) | 70 | 97.2% |
 
 ## Failure clusters, largest first
 
@@ -18,15 +18,14 @@
 | 7 | uses the standard package iter, which patina mode does not support yet | gobyexample/command-line-flags, gobyexample/command-line-subcommands, gobyexample/maps |
 | 7 | uses the standard package path, which patina mode does not support yet | gobyexample/defer, gobyexample/directories, gobyexample/file-paths |
 | 7 | uses the standard package unicode/utf8, which patina mode does not support yet | gobyexample/defer, gobyexample/directories, gobyexample/file-paths |
-| 5 | _ is copied and kept, so its object has two owners | gobyexample/defer, gobyexample/reading-files, gobyexample/text-templates |
 | 5 | calls filepath.Join, whose standard-library code patina mode does not support yet | gobyexample/defer, gobyexample/file-paths, gobyexample/panic |
 | 5 | defer of a call other than fmt.Print, Println and Printf is not supported in patina mode yet | gobyexample/defer, gobyexample/directories, gobyexample/mutexes |
 | 5 | uses the standard package unicode, which patina mode does not support yet | gobyexample/command-line-flags, gobyexample/command-line-subcommands, gobyexample/regular-expressions |
+| 4 | _ is copied and kept, so its object has two owners | gobyexample/defer, gobyexample/reading-files, gobyexample/text-templates |
 | 4 | a map literal or make of a map other than the value of a local map variable where it is declared (step N of RFC N) is not supported in patina mode yet | gobyexample/mutexes, gobyexample/text-templates, gotour/concurrency/mutex-counter |
 | 4 | a slice expression (s[i:j]) is not supported in patina mode yet | gobyexample/command-line-arguments, gobyexample/command-line-subcommands, gobyexample/reading-files |
 | 4 | an array type is not supported in patina mode yet | gobyexample/arrays, gotour/moretypes/array, gotour/moretypes/slices |
 | 4 | os.TempDir is not supported in patina mode yet | gobyexample/defer, gobyexample/panic, gobyexample/reading-files |
-| 4 | select (planned, RFC N) is not supported in patina mode yet | gobyexample/non-blocking-channel-operations, gobyexample/select, gobyexample/timeouts |
 | 4 | the cap built-in of a value other than a channel is not supported in patina mode yet | gobyexample/slices, gotour/moretypes/append, gotour/moretypes/nil-slices |
 | 4 | type os.File is not supported in patina mode yet | gobyexample/defer, gobyexample/panic, gobyexample/reading-files |
 | 4 | uses the standard package internal/strconv, which patina mode does not support yet | gobyexample/sha256-hashes, gobyexample/text-templates, gobyexample/xml |
@@ -75,7 +74,6 @@
 | 1 | a call with ... arguments is not supported in patina mode yet | gobyexample/variadic-functions |
 | 1 | a complex number is not supported in patina mode yet | gotour/basics/basic-types |
 | 1 | a function argument other than a function of the program, a closure, a function literal or a math function (RFC N) is not supported _ patina mode yet | gobyexample/regular-expressions |
-| 1 | a function literal that uses _, of type *time.Timer, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/timers |
 | 1 | a function literal that uses _, of type func(_ string, _ int), from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/mutexes |
 | 1 | a function literal that uses _, of type main._, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/mutexes |
 | 1 | a function literal that uses _, of type sync/atomic.Uint64, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/atomic-counters |
@@ -206,13 +204,11 @@
 | 1 | the format %q with a value of type []byte is not supported in patina mode yet | gotour/methods/reader |
 | 1 | the format %v with a value of type complex128 is not supported in patina mode yet | gotour/basics/basic-types |
 | 1 | the results of Parse used here other than as v..., _ := Parse(...) or return Parse(...) | gobyexample/text-templates |
-| 1 | time.NewTimer is not supported in patina mode yet | gobyexample/timers |
 | 1 | type _: a map type other than a variable's (RFC N) is not supported in patina mode yet | gotour/concurrency/exercise-web-crawler |
 | 1 | type _: an interface method with an error result is not supported in patina mode yet | gotour/concurrency/exercise-web-crawler |
 | 1 | type complex128 is not supported in patina mode yet | gotour/basics/basic-types |
 | 1 | type io.Reader is not supported in patina mode yet | gotour/solutions/rot13 |
 | 1 | type sync/atomic.Uint64 is not supported in patina mode yet | gobyexample/atomic-counters |
-| 1 | type time.Timer is not supported in patina mode yet | gobyexample/timers |
 | 1 | type time.Weekday is not supported in patina mode yet | gotour/flowcontrol/switch-evaluation-order |
 | 1 | uses the standard package crypto, which patina mode does not support yet | gobyexample/sha256-hashes |
 | 1 | uses the standard package crypto/fips140, which patina mode does not support yet | gobyexample/sha256-hashes |

@@ -51,6 +51,18 @@ func (w *walker) stmt(s ast.Stmt) {
 				w.stmt(st)
 			}
 		}
+	case *ast.SelectStmt:
+		// Every case's channel and value are evaluated, then one case runs
+		// (RFC 0002, step 2).
+		for _, c := range s.Body.List {
+			c := c.(*ast.CommClause)
+			if c.Comm != nil {
+				w.simple(c.Comm)
+			}
+			for _, st := range c.Body {
+				w.stmt(st)
+			}
+		}
 	case *ast.TypeSwitchStmt:
 		w.read(typeSwitchX(s))
 		for _, c := range s.Body.List {

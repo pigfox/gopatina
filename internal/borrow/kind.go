@@ -60,6 +60,9 @@ func KindOf(t types.Type) Kind {
 		// channel, as in Go, so a copy is always safe.
 		return Value
 	case *types.Pointer:
+		if subset.IsTimer(t) {
+			return Value // a handle (RFC 0002, step 2)
+		}
 		if heapType != nil && heapType(t) {
 			// A heap pointer (RFC 0013): copying it copies a reference
 			// count, which is Go's copy of a pointer.

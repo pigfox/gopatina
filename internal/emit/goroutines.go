@@ -37,6 +37,9 @@ func (g *gen) makeChan(e *ast.CallExpr) node {
 
 // chanRef renders channel expression e as the receiver of its methods.
 func (g *gen) chanRef(e ast.Expr) node {
+	if subset.TimerChan(g.info, e) {
+		return g.timerChan(e) // RFC 0002, step 2
+	}
 	if g.isPlace(e) {
 		return g.place(e)
 	}

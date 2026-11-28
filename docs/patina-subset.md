@@ -89,7 +89,16 @@ or `cap` of one. When every goroutine waits on a channel, the program prints
 Go's "fatal error: all goroutines are asleep - deadlock!" and exits with
 status 2; a goroutine that sleeps (`time.Sleep`) or computes is never
 counted as waiting. A panic in a goroutine ends the program as Go's does.
-`select`, timers and channels in struct fields come in later steps.
+Channels in struct fields come in a later step.
+
+**select and timers (RFC 0002, step 2).** `select` takes a case that can go,
+one at random among several, as Go does, or `default` when none can; its
+cases receive (`<-ch`, `v := <-ch`, `v, ok := <-ch`) or send, and a select
+without `default` is asleep until one can. `time.After(d)` and
+`t := time.NewTimer(d)` (with `t.C` and `t.Stop()`) give a timer's channel,
+received from to drop the time: a goroutine waiting for a timer is never
+asleep. A `break` that leaves a select, a case assigning to existing
+variables, and the time a timer gives are refused for now.
 
 **sync.WaitGroup (RFC 0002, step 1b).** A local `var wg sync.WaitGroup`, used
 through its methods `Add`, `Done`, `Wait` and `Go` (Go 1.25), and by the

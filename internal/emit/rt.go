@@ -1640,38 +1640,76 @@ pub fn show_map<K: Ord, V>(
 	{
 		name: "Chan",
 		deps: []string{"exit_on_panic", "quiet_hook"},
-		code: `/// The goroutines that run, main's included, and how many wait on a
-/// channel with nothing to wake them (RFC 0002, decision 6): all of them is
-/// Go's deadlock.
-struct Sched {
+		code: `/// The goroutines that run, main's included; how many wait on a channel,
+/// a select or a WaitGroup with nothing to wake them; and the timers still
+/// to fire (RFC 0002, decision 6). All of them asleep, and no timer to
+/// come, is Go's deadlock.
+pub struct Sched {
     running: usize,
     asleep: usize,
+    timers: usize,
+    // Counts the changes, so a waiter woken by none of them (a spurious
+    // wakeup) is still asleep.
+    changes: u64,
 }
 
-/// One lock for the scheduler's counts: a goroutine is asleep only while
-/// it waits and no one has made its channel ready since, which the lock
-/// keeps exact, so the deadlock check never fires on one about to wake, nor
-/// on one that sleeps, computes or waits for input.
+/// One lock for every channel, select, WaitGroup and timer: a select sees
+/// and takes a ready case at once, and a goroutine is asleep only while it
+/// waits and nothing has changed since, so the deadlock check never fires
+/// on one about to wake, nor on one that sleeps, computes or waits for a
+/// timer or for input.
 static SCHED: std::sync::Mutex<Sched> = std::sync::Mutex::new(Sched {
     running: 1,
     asleep: 0,
+    timers: 0,
+    changes: 0,
 });
+
+/// Woken on every change.
+static WAKE: std::sync::Condvar = std::sync::Condvar::new();
 
 fn sched() -> std::sync::MutexGuard<'static, Sched> {
     SCHED.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Something changed: every waiter wakes to look, and none is asleep.
+fn changed(g: &mut Sched) {
+    g.asleep = 0;
+    g.changes += 1;
+    WAKE.notify_all();
+}
+
+/// Waits for a change, asleep until one comes. When every goroutine is then
+/// asleep and no timer is to fire, the program is deadlocked, as Go says.
+fn sleep_on(
+    mut g: std::sync::MutexGuard<'static, Sched>,
+    what: &str,
+) -> std::sync::MutexGuard<'static, Sched> {
+    g.asleep += 1;
+    if g.asleep == g.running && g.timers == 0 {
+        deadlock(what);
+    }
+    let before = g.changes;
+    let mut g = WAKE.wait(g).unwrap_or_else(|e| e.into_inner());
+    if g.changes == before {
+        g.asleep -= 1; // woken by nothing: it looks again, and sleeps again
+    }
+    g
+}
+
+/// Go's message when every goroutine is asleep, and its exit status.
+fn deadlock(what: &str) -> ! {
+    let _ = std::io::Write::flush(&mut std::io::stdout());
+    eprintln!("fatal error: all goroutines are asleep - deadlock!\n\ngoroutine 1 [{what}]:");
+    std::process::exit(2);
+}
+
 /// Go's channel (RFC 0002, decision 2): unbuffered (a hand-off) or
 /// buffered, closed explicitly, with many senders and receivers. A clone of
 /// the handle is the same channel, as a copy of a Go channel is.
-pub struct Chan<T>(std::sync::Arc<ChanInner<T>>);
+pub struct Chan<T>(std::sync::Arc<std::sync::Mutex<ChanState<T>>>);
 
-pub struct ChanInner<T> {
-    state: std::sync::Mutex<ChanState<T>>,
-    ready: std::sync::Condvar,
-}
-
-struct ChanState<T> {
+pub struct ChanState<T> {
     buf: std::collections::VecDeque<T>,
     cap: usize,
     closed: bool,
@@ -1679,8 +1717,10 @@ struct ChanState<T> {
     // taken count the hand-offs, so a sender knows when its own is taken.
     sent: u64,
     taken: u64,
-    // The goroutines asleep on this channel, woken when it changes.
-    sleepers: usize,
+    // The receivers waiting, for which an unbuffered send is ready; and
+    // the selects waiting to send, which a receiver's arrival wakes.
+    receivers: usize,
+    select_senders: usize,
 }
 
 impl<T> Clone for Chan<T> {
@@ -1692,81 +1732,89 @@ impl<T> Clone for Chan<T> {
 impl<T> Chan<T> {
     /// make(chan T, cap).
     pub fn new(cap: usize) -> Self {
-        Chan(std::sync::Arc::new(ChanInner {
-            state: std::sync::Mutex::new(ChanState {
-                buf: std::collections::VecDeque::new(),
-                cap,
-                closed: false,
-                sent: 0,
-                taken: 0,
-                sleepers: 0,
-            }),
-            ready: std::sync::Condvar::new(),
-        }))
+        Chan(std::sync::Arc::new(std::sync::Mutex::new(ChanState {
+            buf: std::collections::VecDeque::new(),
+            cap,
+            closed: false,
+            sent: 0,
+            taken: 0,
+            receivers: 0,
+            select_senders: 0,
+        })))
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, ChanState<T>> {
-        self.0.state.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    /// Wakes every goroutine waiting on the channel, which is then no
-    /// longer asleep, before the lock is released.
-    fn wake(&self, s: &mut ChanState<T>) {
-        if s.sleepers > 0 {
-            sched().asleep -= s.sleepers;
-            s.sleepers = 0;
-            self.0.ready.notify_all();
-        }
-    }
-
-    /// Waits for the channel to change, asleep until woken. When every
-    /// goroutine is then asleep, the program is deadlocked, as Go says.
-    fn wait<'a>(
-        &self,
-        mut s: std::sync::MutexGuard<'a, ChanState<T>>,
-        what: &str,
-    ) -> std::sync::MutexGuard<'a, ChanState<T>> {
-        s.sleepers += 1;
-        {
-            let mut g = sched();
-            g.asleep += 1;
-            if g.asleep == g.running {
-                deadlock(what);
-            }
-        }
-        self.0.ready.wait(s).unwrap_or_else(|e| e.into_inner())
+    /// Its state; taken only while SCHED is held.
+    fn state(&self) -> std::sync::MutexGuard<'_, ChanState<T>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// ch <- v.
     pub fn send(&self, v: T) {
-        let mut s = self.lock();
-        if s.closed {
-            drop(s);
-            panic!("gopatina-user-panic:send on closed channel");
-        }
-        if s.cap > 0 {
-            while s.buf.len() == s.cap && !s.closed {
-                s = self.wait(s, "chan send");
-            }
+        let mut v = Some(v);
+        let mut g = sched();
+        loop {
+            let mut s = self.state();
             if s.closed {
                 drop(s);
+                drop(g);
                 panic!("gopatina-user-panic:send on closed channel");
             }
-            s.buf.push_back(v);
-            self.wake(&mut s);
+            if s.cap > 0 && s.buf.len() < s.cap {
+                s.buf.extend(v.take());
+                drop(s);
+                changed(&mut g);
+                return;
+            }
+            if s.cap == 0 && s.buf.is_empty() {
+                // One value in flight, handed to one receiver; the send
+                // returns once it is taken.
+                s.buf.extend(v.take());
+                s.sent += 1;
+                let mine = s.sent;
+                drop(s);
+                changed(&mut g);
+                while self.state().taken < mine {
+                    g = sleep_on(g, "chan send");
+                }
+                return;
+            }
+            drop(s);
+            g = sleep_on(g, "chan send");
+        }
+    }
+
+    /// Takes a value or sees the channel closed, while SCHED is held.
+    fn take(&self, g: &mut Sched) -> Option<(T, bool)>
+    where
+        T: Default,
+    {
+        let mut s = self.state();
+        if let Some(v) = s.buf.pop_front() {
+            if s.cap == 0 {
+                s.taken += 1;
+            }
+            drop(s);
+            changed(g);
+            return Some((v, true));
+        }
+        if s.closed {
+            return Some((T::default(), false));
+        }
+        None
+    }
+
+    /// A receiver starts or stops waiting. Its arrival makes an unbuffered
+    /// send ready, so a select waiting to send wakes to take it.
+    fn receiver_waits(&self, g: &mut Sched, on: bool) {
+        let mut s = self.state();
+        if !on {
+            s.receivers -= 1;
             return;
         }
-        // Unbuffered: one value in flight, handed to one receiver; the
-        // send returns once it is taken.
-        while !s.buf.is_empty() {
-            s = self.wait(s, "chan send");
-        }
-        s.buf.push_back(v);
-        s.sent += 1;
-        let mine = s.sent;
-        self.wake(&mut s);
-        while s.taken < mine {
-            s = self.wait(s, "chan send");
+        s.receivers += 1;
+        if s.cap == 0 && s.select_senders > 0 {
+            drop(s);
+            changed(g);
         }
     }
 
@@ -1776,19 +1824,14 @@ impl<T> Chan<T> {
     where
         T: Default,
     {
-        let mut s = self.lock();
+        let mut g = sched();
         loop {
-            if let Some(v) = s.buf.pop_front() {
-                if s.cap == 0 {
-                    s.taken += 1;
-                }
-                self.wake(&mut s);
-                return (v, true);
+            if let Some(r) = self.take(&mut g) {
+                return r;
             }
-            if s.closed {
-                return (T::default(), false);
-            }
-            s = self.wait(s, "chan receive");
+            self.receiver_waits(&mut g, true);
+            g = sleep_on(g, "chan receive");
+            self.receiver_waits(&mut g, false);
         }
     }
 
@@ -1802,18 +1845,22 @@ impl<T> Chan<T> {
 
     /// close(ch).
     pub fn close(&self) {
-        let mut s = self.lock();
+        let mut g = sched();
+        let mut s = self.state();
         if s.closed {
             drop(s);
+            drop(g);
             panic!("gopatina-user-panic:close of closed channel");
         }
         s.closed = true;
-        self.wake(&mut s);
+        drop(s);
+        changed(&mut g);
     }
 
     /// len(ch): the values buffered.
     pub fn len(&self) -> i64 {
-        let s = self.lock();
+        let _g = sched();
+        let s = self.state();
         if s.cap == 0 { 0 } else { s.buf.len() as i64 }
     }
 
@@ -1824,7 +1871,8 @@ impl<T> Chan<T> {
 
     /// cap(ch).
     pub fn cap(&self) -> i64 {
-        self.lock().cap as i64
+        let _g = sched();
+        self.state().cap as i64
     }
 
     /// for v := range ch: until it is closed and empty.
@@ -1837,13 +1885,6 @@ impl<T> Chan<T> {
             _ => None,
         })
     }
-}
-
-/// Go's message when every goroutine is asleep, and its exit status.
-fn deadlock(what: &str) -> ! {
-    let _ = std::io::Write::flush(&mut std::io::stdout());
-    eprintln!("fatal error: all goroutines are asleep - deadlock!\n\ngoroutine 1 [{what}]:");
-    std::process::exit(2);
 }
 
 /// go f(): a thread that runs f (RFC 0002, decision 1). A panic in it ends
@@ -1859,7 +1900,7 @@ pub fn go(f: impl FnOnce() + Send + 'static) {
         }
         let mut g = sched();
         g.running -= 1;
-        if g.asleep == g.running {
+        if g.asleep == g.running && g.timers == 0 {
             deadlock("chan receive");
         }
     });
@@ -1867,58 +1908,221 @@ pub fn go(f: impl FnOnce() + Send + 'static) {
 `,
 	},
 	{
+		name: "Select",
+		deps: []string{"Chan"},
+		code: `/// A case of a select (RFC 0002, step 2): whether it can go now, and
+/// doing it, both while SCHED is held; and whether its goroutine waits on
+/// it, for an unbuffered send that is ready only when a receiver waits.
+pub trait Case {
+    fn ready(&self) -> bool;
+    fn fire(&mut self, g: &mut Sched);
+    fn waiting(&self, g: &mut Sched, on: bool);
+}
+
+/// case v, ok := <-ch.
+pub struct Recv<'a, T> {
+    ch: &'a Chan<T>,
+    got: Option<(T, bool)>,
+}
+
+impl<'a, T: Default> Recv<'a, T> {
+    pub fn new(ch: &'a Chan<T>) -> Self {
+        Recv { ch, got: None }
+    }
+
+    /// The value received.
+    pub fn take(&mut self) -> T {
+        self.got.take().map(|(v, _)| v).unwrap_or_default()
+    }
+
+    /// The value received, and whether the channel was open.
+    pub fn take_ok(&mut self) -> (T, bool) {
+        self.got.take().unwrap_or_default()
+    }
+}
+
+impl<T: Default> Case for Recv<'_, T> {
+    fn ready(&self) -> bool {
+        let s = self.ch.state();
+        !s.buf.is_empty() || s.closed
+    }
+
+    fn fire(&mut self, g: &mut Sched) {
+        self.got = self.ch.take(g);
+    }
+
+    fn waiting(&self, g: &mut Sched, on: bool) {
+        self.ch.receiver_waits(g, on);
+    }
+}
+
+/// case ch <- v.
+pub struct Sending<'a, T> {
+    ch: &'a Chan<T>,
+    v: Option<T>,
+}
+
+impl<'a, T> Sending<'a, T> {
+    pub fn new(ch: &'a Chan<T>, v: T) -> Self {
+        Sending { ch, v: Some(v) }
+    }
+}
+
+impl<T> Case for Sending<'_, T> {
+    fn ready(&self) -> bool {
+        let s = self.ch.state();
+        s.closed || s.cap > 0 && s.buf.len() < s.cap || s.cap == 0 && s.buf.len() < s.receivers
+    }
+
+    fn fire(&mut self, g: &mut Sched) {
+        let mut s = self.ch.state();
+        if s.closed {
+            drop(s);
+            panic!("gopatina-user-panic:send on closed channel");
+        }
+        s.buf.extend(self.v.take());
+        if s.cap == 0 {
+            s.sent += 1;
+        }
+        drop(s);
+        changed(g);
+    }
+
+    fn waiting(&self, _g: &mut Sched, on: bool) {
+        let mut s = self.ch.state();
+        if on {
+            s.select_senders += 1;
+        } else {
+            s.select_senders -= 1;
+        }
+    }
+}
+
+/// select: one of the cases that can go, chosen at random as Go chooses
+/// (decision 4), its index; or cases.len() for default when none can and
+/// there is one. Without default, it is asleep until one can.
+pub fn select(cases: &mut [&mut dyn Case], default: bool) -> usize {
+    let mut g = sched();
+    loop {
+        let ready: Vec<usize> = (0..cases.len()).filter(|&i| cases[i].ready()).collect();
+        if !ready.is_empty() {
+            let i = ready[pick(ready.len())];
+            cases[i].fire(&mut g);
+            return i;
+        }
+        if default {
+            return cases.len();
+        }
+        for c in cases.iter() {
+            c.waiting(&mut g, true);
+        }
+        g = sleep_on(g, "select");
+        for c in cases.iter() {
+            c.waiting(&mut g, false);
+        }
+    }
+}
+
+/// A number below n, from a generator seeded by the clock: select's choice.
+fn pick(n: usize) -> usize {
+    static SEED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let mut x = SEED.load(std::sync::atomic::Ordering::Relaxed);
+    if x == 0 {
+        x = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(1, |d| d.as_nanos() as u64)
+            | 1;
+    }
+    x ^= x << 13;
+    x ^= x >> 7;
+    x ^= x << 17;
+    SEED.store(x, std::sync::atomic::Ordering::Relaxed);
+    (x % n as u64) as usize
+}
+
+/// Go's time.Timer (RFC 0002, step 2): its channel gets one value when it
+/// fires, unless it was stopped first. A timer still to fire keeps the
+/// program from being deadlocked: a goroutine waiting for it will wake.
+#[derive(Clone)]
+pub struct Timer {
+    pub c: Chan<()>,
+    state: std::sync::Arc<std::sync::Mutex<TimerState>>,
+}
+
+#[derive(Default)]
+struct TimerState {
+    fired: bool,
+    stopped: bool,
+}
+
+/// time.NewTimer(d).
+pub fn new_timer(d: i64) -> Timer {
+    let c = Chan::new(1);
+    let state = std::sync::Arc::new(std::sync::Mutex::new(TimerState::default()));
+    sched().timers += 1;
+    let (fire, st) = (c.clone(), std::sync::Arc::clone(&state));
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_nanos(d.max(0) as u64));
+        let mut g = sched();
+        let mut s = st.lock().unwrap_or_else(|e| e.into_inner());
+        if !s.stopped {
+            s.fired = true;
+            g.timers -= 1;
+            fire.state().buf.push_back(());
+            changed(&mut g);
+        }
+    });
+    Timer { c, state }
+}
+
+impl Timer {
+    /// t.Stop(): true if it stopped the timer before it fired.
+    pub fn stop(&self) -> bool {
+        let mut g = sched();
+        let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if s.fired || s.stopped {
+            return false;
+        }
+        s.stopped = true;
+        g.timers -= 1;
+        true
+    }
+}
+
+/// time.After(d): the channel of a new timer.
+pub fn after(d: i64) -> Chan<()> {
+    new_timer(d).c
+}
+`,
+	},
+	{
 		name: "WaitGroup",
 		deps: []string{"Chan"},
 		code: `/// Go's sync.WaitGroup (RFC 0002, step 1b): a handle, a clone of which is
-/// the same group, as *sync.WaitGroup shared by goroutines is. Wait is
+/// the same group, as a *sync.WaitGroup shared by goroutines is. Wait is
 /// asleep until the count is zero, for the deadlock check.
-pub struct WaitGroup(std::sync::Arc<WaitInner>);
-
-pub struct WaitInner {
-    state: std::sync::Mutex<WaitState>,
-    zero: std::sync::Condvar,
-}
-
-struct WaitState {
-    count: i64,
-    sleepers: usize,
-}
-
-impl Clone for WaitGroup {
-    fn clone(&self) -> Self {
-        WaitGroup(std::sync::Arc::clone(&self.0))
-    }
-}
-
-impl Default for WaitGroup {
-    fn default() -> Self {
-        WaitGroup(std::sync::Arc::new(WaitInner {
-            state: std::sync::Mutex::new(WaitState {
-                count: 0,
-                sleepers: 0,
-            }),
-            zero: std::sync::Condvar::new(),
-        }))
-    }
-}
+#[derive(Clone, Default)]
+pub struct WaitGroup(std::sync::Arc<std::sync::Mutex<i64>>);
 
 impl WaitGroup {
-    fn lock(&self) -> std::sync::MutexGuard<'_, WaitState> {
-        self.0.state.lock().unwrap_or_else(|e| e.into_inner())
+    /// Its count; taken only while SCHED is held.
+    fn count(&self) -> std::sync::MutexGuard<'_, i64> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// wg.Add(n); a negative count is Go's panic.
     pub fn add(&self, n: i64) {
-        let mut s = self.lock();
-        s.count += n;
-        if s.count < 0 {
-            drop(s);
+        let mut g = sched();
+        let mut c = self.count();
+        *c += n;
+        if *c < 0 {
+            drop(c);
+            drop(g);
             panic!("gopatina-user-panic:sync: negative WaitGroup counter");
         }
-        if s.count == 0 && s.sleepers > 0 {
-            sched().asleep -= s.sleepers;
-            s.sleepers = 0;
-            self.0.zero.notify_all();
+        if *c == 0 {
+            drop(c);
+            changed(&mut g);
         }
     }
 
@@ -1929,17 +2133,9 @@ impl WaitGroup {
 
     /// wg.Wait(): until the count is zero.
     pub fn wait(&self) {
-        let mut s = self.lock();
-        while s.count > 0 {
-            s.sleepers += 1;
-            {
-                let mut g = sched();
-                g.asleep += 1;
-                if g.asleep == g.running {
-                    deadlock("semacquire");
-                }
-            }
-            s = self.0.zero.wait(s).unwrap_or_else(|e| e.into_inner());
+        let mut g = sched();
+        while *self.count() > 0 {
+            g = sleep_on(g, "semacquire");
         }
     }
 

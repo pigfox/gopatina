@@ -2,16 +2,16 @@
   "programs": 190,
   "skipped": 53,
   "tested": 137,
-  "accepted": 67,
-  "compiled": 67,
-  "matched": 67,
-  "linted": 67,
-  "lint_clean": 65,
+  "accepted": 72,
+  "compiled": 72,
+  "matched": 72,
+  "linted": 72,
+  "lint_clean": 70,
   "rates": {
-    "accepted": 48.9,
-    "compiled": 48.9,
-    "lint_clean": 97,
-    "matched": 48.9
+    "accepted": 52.6,
+    "compiled": 52.6,
+    "lint_clean": 97.2,
+    "matched": 52.6
   },
   "skips": {
     "does not build with Go": 6,
@@ -97,16 +97,6 @@
       ]
     },
     {
-      "fingerprint": "_ is copied and kept, so its object has two owners",
-      "programs": [
-        "gobyexample/defer",
-        "gobyexample/reading-files",
-        "gobyexample/text-templates",
-        "gobyexample/timers",
-        "gotour/methods/reader"
-      ]
-    },
-    {
       "fingerprint": "calls filepath.Join, whose standard-library code patina mode does not support yet",
       "programs": [
         "gobyexample/defer",
@@ -134,6 +124,15 @@
         "gobyexample/regular-expressions",
         "gobyexample/text-templates",
         "gobyexample/xml"
+      ]
+    },
+    {
+      "fingerprint": "_ is copied and kept, so its object has two owners",
+      "programs": [
+        "gobyexample/defer",
+        "gobyexample/reading-files",
+        "gobyexample/text-templates",
+        "gotour/methods/reader"
       ]
     },
     {
@@ -170,15 +169,6 @@
         "gobyexample/panic",
         "gobyexample/reading-files",
         "gobyexample/writing-files"
-      ]
-    },
-    {
-      "fingerprint": "select (planned, RFC N) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/non-blocking-channel-operations",
-        "gobyexample/select",
-        "gobyexample/timeouts",
-        "gotour/concurrency/select"
       ]
     },
     {
@@ -518,12 +508,6 @@
       "fingerprint": "a function argument other than a function of the program, a closure, a function literal or a math function (RFC N) is not supported _ patina mode yet",
       "programs": [
         "gobyexample/regular-expressions"
-      ]
-    },
-    {
-      "fingerprint": "a function literal that uses _, of type *time.Timer, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/timers"
       ]
     },
     {
@@ -1307,12 +1291,6 @@
       ]
     },
     {
-      "fingerprint": "time.NewTimer is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/timers"
-      ]
-    },
-    {
       "fingerprint": "type _: a map type other than a variable's (RFC N) is not supported in patina mode yet",
       "programs": [
         "gotour/concurrency/exercise-web-crawler"
@@ -1340,12 +1318,6 @@
       "fingerprint": "type sync/atomic.Uint64 is not supported in patina mode yet",
       "programs": [
         "gobyexample/atomic-counters"
-      ]
-    },
-    {
-      "fingerprint": "type time.Timer is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/timers"
       ]
     },
     {
@@ -1867,10 +1839,9 @@
     },
     {
       "name": "gobyexample/non-blocking-channel-operations",
-      "stage": "refused",
-      "fingerprints": [
-        "select (planned, RFC N) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/number-parsing",
@@ -1998,10 +1969,9 @@
     },
     {
       "name": "gobyexample/select",
-      "stage": "refused",
-      "fingerprints": [
-        "select (planned, RFC N) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/sha256-hashes",
@@ -2177,20 +2147,15 @@
     },
     {
       "name": "gobyexample/timeouts",
-      "stage": "refused",
-      "fingerprints": [
-        "select (planned, RFC N) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/timers",
-      "stage": "refused",
-      "fingerprints": [
-        "type time.Timer is not supported in patina mode yet",
-        "time.NewTimer is not supported in patina mode yet",
-        "a function literal that uses _, of type *time.Timer, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet",
-        "_ is copied and kept, so its object has two owners"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/url-parsing",
@@ -2423,10 +2388,9 @@
     },
     {
       "name": "gotour/concurrency/select",
-      "stage": "refused",
-      "fingerprints": [
-        "select (planned, RFC N) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/flowcontrol/defer",

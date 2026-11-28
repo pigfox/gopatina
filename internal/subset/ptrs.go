@@ -149,8 +149,8 @@ func Ptrs(pkg *load.Package) *PtrPlan {
 // pointer type its element too.
 func (p *PtrPlan) mark(t types.Type) {
 	pt, ok := types.Unalias(t).(*types.Pointer)
-	if !ok || p.HeapType(t) {
-		return
+	if !ok || IsTimer(t) || p.HeapType(t) {
+		return // a timer is a handle of the runtime (RFC 0002, step 2)
 	}
 	p.heap = append(p.heap, pt.Elem())
 	p.mark(pt.Elem()) // **T: *T is held in a cell, as a heap pointer too

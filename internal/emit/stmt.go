@@ -796,6 +796,8 @@ func (g *gen) stmt(s ast.Stmt) {
 		g.deferStmt(s)
 	case *ast.SendStmt:
 		g.sendStmt(s) // RFC 0002
+	case *ast.SelectStmt:
+		g.selectStmt(s) // step 2
 	case *ast.GoStmt:
 		g.goStmt(s)
 	case *ast.AssignStmt:
@@ -958,7 +960,7 @@ func identsOf(ids []*ast.Ident) []ast.Expr {
 
 // let declares v initialised to e.
 func (g *gen) let(v *types.Var, e ast.Expr, typed bool) {
-	if isPointerType(v.Type()) && !g.heapPtr(v.Type()) {
+	if isPointerType(v.Type()) && !g.heapPtr(v.Type()) && !subset.IsTimer(v.Type()) {
 		g.letPointer(v, e)
 		return
 	}

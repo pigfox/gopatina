@@ -10,6 +10,12 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **select and timers, step 2 of RFC 0002.** `select` with receive and
+  send cases, with or without `default`, chooses at random among the cases
+  that can go; `time.After`, `time.NewTimer`, `t.C` and `t.Stop()` give a
+  timer's channel. One lock now guards every channel, select, WaitGroup and
+  timer, so a select takes a ready case atomically, and deadlock is still
+  never reported while a timer is to fire.
 - **Calls from closures, step 6 of RFC 0018.** Function literals may call
   the program's functions and methods: `go func() { defer wg.Done();
   work(i) }()`, `wg.Go(func() { work(i) })`, and local, passed, returned
