@@ -235,7 +235,12 @@ unlock more programs than generics.
   is not Go 1.27.4 (`internal/goescape`). The report is replayed from the
   go command's build cache, which is keyed by the package's files, the
   flags and the toolchain, and is asked once per process per version of a
-  package.
+  package. Without Go 1.27.4, a record of its report kept beside the
+  package, `gc-escapes.txt`, stands in for it, but only when the record
+  names Go 1.27.4 and a hash of the package's files as they are now. The
+  golden programs carry one, so CI's other Go releases translate them as
+  the pinned gc would. `TestGoSliceRecords` checks each record against the
+  pinned gc, and `-update-gc-escapes` rewrites the records.
 - **Byte-identical.** `TestGoSlicesSelective` checks that no golden program
   other than `goslices` has a GoSlice, and `TestGolden` holds each crate
   byte for byte. No existing golden changed.

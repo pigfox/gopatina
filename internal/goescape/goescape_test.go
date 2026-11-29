@@ -95,6 +95,34 @@ func TestFind(t *testing.T) {
 	}
 }
 
+// TestFindRecord: without the pinned gc, a package's record of its report
+// stands in, if it is of the pinned release and of the files as they are.
+func TestFindRecord(t *testing.T) {
+	dir := pkgDir(t, "package main\n\nfunc main() { _ = 1 }\n")
+	other := fakeGo(t, "go1.20", "", 0)
+	sum, err := Sources(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &Report{Appends: map[Pos]bool{{"main.go", 3, 7}: true, {"main.go", 4, 2}: false}}
+	rec := Format(sum, r)
+	want := "# gc's escape analysis of this package's appends (RFC 0021, decision 6)\n# " + Pinned + " " + sum +
+		"\nmain.go:3:7: append escapes to heap\nmain.go:4:2: append does not escape\n"
+	if string(rec) != want {
+		t.Errorf("Format =\n%s\nwant\n%s", rec, want)
+	}
+	os.WriteFile(filepath.Join(dir, RecordName), rec, 0o644)
+	got, err := Find(other, os.Environ(), dir)
+	if err != nil || !got.Escapes(Pos{"main.go", 3, 7}) || got.Escapes(Pos{"main.go", 4, 2}) {
+		t.Errorf("Find with a record = %v, %v", got, err)
+	}
+	// A record of other files, or of another release, is refused.
+	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() { _ = 2 }\n"), 0o644)
+	if _, err := Find(other, os.Environ(), dir); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), RecordName) {
+		t.Errorf("a stale record: %v", err)
+	}
+}
+
 func TestFindRefuses(t *testing.T) {
 	dir := pkgDir(t, "package main\n\nfunc main() {}\n")
 	if _, err := Find(fakeGo(t, "go1.20", "", 0), os.Environ(), dir); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "go1.20") {

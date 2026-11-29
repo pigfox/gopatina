@@ -16,6 +16,12 @@
 // flags and the toolchain, so translating an unchanged package again does
 // not recompile it; within a process each version of a package is asked
 // once.
+//
+// Where the pinned release is not installed, a record of its report kept
+// beside the package (RecordName, written by Format) stands in for it, as
+// long as it is of the pinned release and of the package's files as they
+// are: the golden programs carry one, so that every Go release GoPatina
+// is built with translates them as the pinned gc would.
 package goescape
 
 import (
@@ -29,6 +35,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -116,9 +123,52 @@ func sources(dir string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
+// RecordName is the file, in a package's directory, of a record of the
+// pinned gc's report on it.
+const RecordName = "gc-escapes.txt"
+
+// Format writes r as a record of the report on the files whose sources
+// hash is sum: a header naming Pinned and sum, then gc's lines, in order.
+func Format(sum string, r *Report) []byte {
+	var lines []string
+	for p, esc := range r.Appends {
+		what := "does not escape"
+		if esc {
+			what = "escapes to heap"
+		}
+		lines = append(lines, p.String()+": append "+what)
+	}
+	sort.Strings(lines)
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "# gc's escape analysis of this package's appends (RFC 0021, decision 6)\n# %s %s\n", Pinned, sum)
+	for _, l := range lines {
+		b.WriteString(l + "\n")
+	}
+	return b.Bytes()
+}
+
+// Sources hashes the names and contents of dir's Go files, as a record's
+// header names them.
+func Sources(dir string) (string, error) { return sources(dir) }
+
+// record reads dir's record of the report on the files whose hash is sum.
+// It returns nil when there is none, and an error when it is of another
+// release or of other files.
+func record(dir, sum string) (*Report, error) {
+	data, err := os.ReadFile(filepath.Join(dir, RecordName))
+	if err != nil {
+		return nil, nil
+	}
+	if !bytes.Contains(data, []byte("\n# "+Pinned+" "+sum+"\n")) {
+		return nil, fmt.Errorf("%s is not of %s and of the package's files as they are", RecordName, Pinned)
+	}
+	return Parse(data), nil
+}
+
 // Find returns gc's report on the package in dir, running goCmd (the go
-// command) with env. It returns ErrUnavailable, wrapped, when goCmd is
-// missing or is not the Pinned release.
+// command) with env, or, when goCmd is missing or is not the Pinned
+// release, the package's record of it. Without a record it then returns
+// ErrUnavailable, wrapped.
 func Find(goCmd string, env []string, dir string) (*Report, error) {
 	sum, err := sources(dir)
 	if err != nil {
@@ -128,6 +178,25 @@ func Find(goCmd string, env []string, dir string) (*Report, error) {
 	if r, ok := reports.Load(key); ok {
 		return r.(*Report), nil
 	}
+	r, err := run(goCmd, env, dir)
+	if errors.Is(err, ErrUnavailable) {
+		rec, recErr := record(dir, sum)
+		switch {
+		case recErr != nil:
+			return nil, fmt.Errorf("%w (%v)", err, recErr)
+		case rec != nil:
+			r, err = rec, nil
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	reports.Store(key, r)
+	return r, nil
+}
+
+// run asks gc itself.
+func run(goCmd string, env []string, dir string) (*Report, error) {
 	cmd := exec.Command(goCmd, "env", "GOVERSION")
 	cmd.Env = env
 	v, err := cmd.Output()
@@ -144,7 +213,5 @@ func Find(goCmd string, env []string, dir string) (*Report, error) {
 	if err != nil {
 		return nil, fmt.Errorf("go build -gcflags=-m: %v\n%s", err, out)
 	}
-	r := Parse(out)
-	reports.Store(key, r)
-	return r, nil
+	return Parse(out), nil
 }

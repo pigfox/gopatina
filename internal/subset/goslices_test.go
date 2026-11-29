@@ -2,7 +2,10 @@ package subset
 
 import (
 	"errors"
+	"flag"
 	"fmt"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -84,6 +87,50 @@ func TestGoSlicesSelective(t *testing.T) {
 		}
 		if n := len(GoSlices(pkg).Vars); n > 0 && !strings.HasSuffix(dir, "/goslices") {
 			t.Errorf("%s: %d GoSlices", dir, n)
+		}
+	}
+}
+
+var updateEscapes = flag.Bool("update-gc-escapes", false, "rewrite testdata/golden/*/"+goescape.RecordName)
+
+// TestGoSliceRecords checks that each golden program with an append into
+// a GoSlice carries a record of the pinned gc's escape analysis, so that
+// a Go release other than the pinned one translates it the same way, and
+// with the pinned gc installed, that the record is its report.
+func TestGoSliceRecords(t *testing.T) {
+	out, _ := exec.Command(goCommand, "env", "GOVERSION").Output()
+	pinned := strings.TrimSpace(string(out)) == goescape.Pinned
+	for _, dir := range goldenDirs(t) {
+		pkg, err := load.Dir(dir, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file := filepath.Join(dir, goescape.RecordName)
+		have, haveErr := os.ReadFile(file)
+		if !NeedsEscapes(pkg) {
+			if haveErr == nil {
+				t.Errorf("%s: a record, and no append that needs it", file)
+			}
+			continue
+		}
+		if !pinned {
+			if haveErr != nil {
+				t.Errorf("%s: no record (run go test with GOTOOLCHAIN=%s -update-gc-escapes)", dir, goescape.Pinned)
+			}
+			continue
+		}
+		r, err := goescape.Find(goCommand, os.Environ(), dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum, _ := goescape.Sources(dir)
+		want := goescape.Format(sum, r)
+		if *updateEscapes {
+			if err := os.WriteFile(file, want, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		} else if string(have) != string(want) {
+			t.Errorf("%s is not gc's report (run with -update-gc-escapes):\n%s", file, want)
 		}
 	}
 }
