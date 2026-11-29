@@ -152,7 +152,15 @@ sees each call's effects through the callee's summary. A call of an
 interface method of the program inside a literal is refused, since its
 callee is not known; a deferred literal still calls only prints and math
 (its no-panic rule), and a goroutine's literal may not reach, through what
-it calls, a package-level variable patina mode keeps per thread.
+it calls, a package-level interface value, which patina mode keeps per
+thread.
+
+**Package-level variables goroutines share (RFC 0002, step 3c).** A
+changed package-level number, bool or string that a goroutine reaches,
+through any function or method it calls, is one value for every thread, an
+`rt::Shared` static behind a lock that each read and write takes and
+releases within the call. The program orders its accesses with channels or
+a WaitGroup, as a race-free Go program must. Others stay thread-local.
 
 **Closures over strings (RFC 0018).** A function literal may take strings,
 use and change strings of its enclosing function, and return them. A string
