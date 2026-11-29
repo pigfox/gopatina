@@ -43,3 +43,4 @@ failing with no diagnostic, a defect of its own.
 | 2026-11-28 | calls from closure bodies, step 6 of RFC 0018: no program matches yet; gobyexample/mutexes also needs a captured struct and a Mutex, sorting-by-functions slices.SortFunc and cmp.Compare | 137 | 53 | 67 (48.9%) | 67 (48.9%) | 67 (48.9%) | 0 |
 | 2026-11-28 | select and timers, step 2 of RFC 0002: gobyexample select, timeouts, timers and non-blocking-channel-operations, and Go Tour select now match | 137 | 53 | 72 (52.6%) | 72 (52.6%) | 72 (52.6%) | 0 |
 | 2026-11-28 | typed atomic values, step 3a of RFC 0002: gobyexample atomic-counters now matches | 137 | 53 | 73 (53.3%) | 73 (53.3%) | 73 (53.3%) | 0 |
+| 2026-11-28 | maps in struct fields (RFC 0019 step 4) and go of a method: Go Tour mutex-counter now matches | 137 | 53 | 74 (54.0%) | 74 (54.0%) | 74 (54.0%) | 0 |

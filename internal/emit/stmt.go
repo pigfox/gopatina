@@ -1655,6 +1655,11 @@ func (g *gen) forBody(s *ast.ForStmt) {
 		g.line("}")
 		g.ind--
 	default:
+		if len(s.Body.List) == 0 && s.Post == nil && !g.hasComments(s.Body) && !wrap {
+			g.stmtLine("while ", g.value(s.Cond), " {}") // an empty body, as rustfmt writes it
+			delete(g.bound, key)
+			return
+		}
 		g.stmtLine("while ", g.value(s.Cond), " {")
 	}
 	g.labels = append(g.labels, label{post: s.Post})

@@ -77,6 +77,10 @@ func (c *checker) goStmt(s *ast.GoStmt, body *ast.BlockStmt) {
 		c.goLiteral(lit, s, body)
 		return
 	}
+	if sel, ok := ast.Unparen(s.Call.Fun).(*ast.SelectorExpr); ok && info.Selections[sel] != nil {
+		c.goMethod(s, sel)
+		return
+	}
 	id, ok := ast.Unparen(s.Call.Fun).(*ast.Ident)
 	fn, isFunc := info.Uses[id].(*types.Func)
 	if !ok || !isFunc || !c.pkg.Local[fn.Pkg()] || fn.Signature().Results().Len() > 0 {
@@ -89,6 +93,31 @@ func (c *checker) goStmt(s *ast.GoStmt, body *ast.BlockStmt) {
 	}
 	// Go evaluates the arguments at the go statement, and the goroutine
 	// gets copies: what changes afterwards does not reach it.
+	for _, a := range s.Call.Args {
+		if what := goArgProblem(info, a); what != "" {
+			c.unsupported(a, what)
+			return
+		}
+	}
+	c.expr(s.Call)
+}
+
+// goMethod checks go x.M(args), a method of the program without results,
+// of x, a local struct a sync.Mutex guards (RFC 0002, step 3b): a handle
+// the goroutine gets a clone of, the same value, as Go's goroutine gets
+// &x.
+func (c *checker) goMethod(s *ast.GoStmt, sel *ast.SelectorExpr) {
+	info := c.pkg.Info
+	m, _ := info.Selections[sel].Obj().(*types.Func)
+	_, isID := ast.Unparen(sel.X).(*ast.Ident)
+	if info.Selections[sel].Kind() != types.MethodVal || !c.pkg.Local[m.Pkg()] || m.Signature().Results().Len() > 0 || !isID || !Guarded(info.Types[sel.X].Type) {
+		c.unsupported(s, "a go statement of a method other than one of the program without results, of a local struct a sync.Mutex guards (step 3b of RFC 0002)")
+		return
+	}
+	if what := c.threadGlobalProblem(sel.Sel); what != "" {
+		c.unsupported(s, what)
+		return
+	}
 	for _, a := range s.Call.Args {
 		if what := goArgProblem(info, a); what != "" {
 			c.unsupported(a, what)

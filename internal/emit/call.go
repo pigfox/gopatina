@@ -327,8 +327,7 @@ func (g *gen) builtin(e *ast.CallExpr, name string) node {
 		}
 		return g.makeSlice(e)
 	case "delete":
-		m := g.rootVar(e.Args[0])
-		return &call{recv: text(g.varName(m)), head: ".remove", open: "(", close: ")", args: []node{g.mapKey(e.Args[1])}}
+		return &call{recv: g.place(e.Args[0]), head: ".remove", open: "(", close: ")", args: []node{g.mapKey(e.Args[1])}}
 	}
 	// panic(v). The marker lets the runtime hook tell a Go panic apart from
 	// Rust's own runtime messages, which it translates to Go's text.

@@ -116,7 +116,7 @@ var counter int
 
 type plain struct{ n int }
 
-type withMap struct{ m map[string]int }
+type withMap struct{ m map[float64]int }
 
 type gen[P any] struct{ v P }
 

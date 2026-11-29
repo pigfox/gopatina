@@ -2,16 +2,16 @@
   "programs": 190,
   "skipped": 53,
   "tested": 137,
-  "accepted": 73,
-  "compiled": 73,
-  "matched": 73,
-  "linted": 73,
-  "lint_clean": 71,
+  "accepted": 74,
+  "compiled": 74,
+  "matched": 74,
+  "linted": 74,
+  "lint_clean": 72,
   "rates": {
-    "accepted": 53.3,
-    "compiled": 53.3,
+    "accepted": 54,
+    "compiled": 54,
     "lint_clean": 97.3,
-    "matched": 53.3
+    "matched": 54
   },
   "skips": {
     "does not build with Go": 6,
@@ -107,16 +107,6 @@
       ]
     },
     {
-      "fingerprint": "defer of a call other than fmt.Print, Println and Printf is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/defer",
-        "gobyexample/directories",
-        "gobyexample/mutexes",
-        "gobyexample/writing-files",
-        "gotour/concurrency/mutex-counter"
-      ]
-    },
-    {
       "fingerprint": "uses the standard package unicode, which patina mode does not support yet",
       "programs": [
         "gobyexample/command-line-flags",
@@ -133,15 +123,6 @@
         "gobyexample/reading-files",
         "gobyexample/text-templates",
         "gotour/methods/reader"
-      ]
-    },
-    {
-      "fingerprint": "a map literal or make of a map other than the value of a local map variable where it is declared (step N of RFC N) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/mutexes",
-        "gobyexample/text-templates",
-        "gotour/concurrency/mutex-counter",
-        "gotour/moretypes/maps"
       ]
     },
     {
@@ -208,14 +189,6 @@
       ]
     },
     {
-      "fingerprint": "a map type other than a variable's (RFC N) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/mutexes",
-        "gobyexample/text-templates",
-        "gotour/concurrency/mutex-counter"
-      ]
-    },
-    {
       "fingerprint": "a slice expression (_[i:j]) is not supported in patina mode yet",
       "programs": [
         "gotour/moretypes/slice-bounds",
@@ -237,6 +210,14 @@
         "gobyexample/base64-encoding",
         "gobyexample/reading-files",
         "gobyexample/xml"
+      ]
+    },
+    {
+      "fingerprint": "defer of a call other than fmt.Print, Println and Printf is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/defer",
+        "gobyexample/directories",
+        "gobyexample/writing-files"
       ]
     },
     {
@@ -304,6 +285,13 @@
       "programs": [
         "gobyexample/generics",
         "gotour/generics/list"
+      ]
+    },
+    {
+      "fingerprint": "a map literal or make of a map other than the value of a local map variable where it is declared (step N of RFC N) is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/text-templates",
+        "gotour/moretypes/maps"
       ]
     },
     {
@@ -402,13 +390,6 @@
       "programs": [
         "gotour/methods/reader",
         "gotour/solutions/rot13"
-      ]
-    },
-    {
-      "fingerprint": "type sync.Mutex is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/mutexes",
-        "gotour/concurrency/mutex-counter"
       ]
     },
     {
@@ -517,12 +498,6 @@
       ]
     },
     {
-      "fingerprint": "a function literal that uses _, of type main._, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/mutexes"
-      ]
-    },
-    {
       "fingerprint": "a function literal with a parameter of type any (RFC N takes numbers, bools and strings) is not supported in patina mode yet",
       "programs": [
         "gobyexample/switch"
@@ -541,9 +516,9 @@
       ]
     },
     {
-      "fingerprint": "a go statement other than of a function of the program without results, or of a function literal (step N of RFC N) is not supported in patina mode yet",
+      "fingerprint": "a map type other than a variable's (RFC N) is not supported in patina mode yet",
       "programs": [
-        "gotour/concurrency/mutex-counter"
+        "gobyexample/text-templates"
       ]
     },
     {
@@ -1808,11 +1783,6 @@
       "name": "gobyexample/mutexes",
       "stage": "refused",
       "fingerprints": [
-        "type sync.Mutex is not supported in patina mode yet",
-        "a map type other than a variable's (RFC N) is not supported in patina mode yet",
-        "defer of a call other than fmt.Print, Println and Printf is not supported in patina mode yet",
-        "a map literal or make of a map other than the value of a local map variable where it is declared (step N of RFC N) is not supported in patina mode yet",
-        "a function literal that uses _, of type main._, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet",
         "a function literal that uses _, of type func(_ string, _ int), from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet"
       ]
     },
@@ -2350,14 +2320,9 @@
     },
     {
       "name": "gotour/concurrency/mutex-counter",
-      "stage": "refused",
-      "fingerprints": [
-        "type sync.Mutex is not supported in patina mode yet",
-        "a map type other than a variable's (RFC N) is not supported in patina mode yet",
-        "defer of a call other than fmt.Print, Println and Printf is not supported in patina mode yet",
-        "a map literal or make of a map other than the value of a local map variable where it is declared (step N of RFC N) is not supported in patina mode yet",
-        "a go statement other than of a function of the program without results, or of a function literal (step N of RFC N) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/concurrency/range-and-close",

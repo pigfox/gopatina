@@ -69,7 +69,8 @@ func Check(pkg *load.Package) []diag.Diagnostic {
 		c.file(f)
 	}
 	c.checkGlobals()
-	c.checkGuards() // RFC 0002, step 3b
+	c.checkGuards()    // RFC 0002, step 3b
+	c.checkMapFields() // RFC 0019, step 4
 	c.checkIfaces()
 	c.checkPtrs()
 	c.checkFusion()
@@ -258,6 +259,12 @@ func (c *checker) typeSpec(s *ast.TypeSpec, top bool) {
 		}
 		if IsMutex(t) {
 			continue // a guarded struct's mutex (mutexes.go)
+		}
+		if m, ok := t.Underlying().(*types.Map); ok {
+			if what := mapTypeProblem(m); what != "" {
+				c.unsupported(f, what)
+			}
+			continue // a map field (RFC 0019, step 4; mapfields.go)
 		}
 		c.typ(f.Type, pointee(t), false) // a pointer field is a heap pointer (RFC 0013)
 	}

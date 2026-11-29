@@ -532,9 +532,13 @@ func (w *walker) builtin(e *ast.CallExpr, name string) {
 			w.consume(a, "append", nil)
 		}
 	case "delete":
-		// delete(m, k) changes m (RFC 0019); the checker keeps m a variable.
-		m := ast.Unparen(e.Args[0]).(*ast.Ident)
-		w.add(event{kind: evMut, v: w.info().Uses[m].(*types.Var), e: m, whole: true, pos: e.Pos()})
+		// delete(m, k) changes m (RFC 0019): a map variable, or a map
+		// field (step 4), whose struct it changes; a field a sync.Mutex
+		// guards is no place of its variable (RFC 0002, step 3b).
+		if ev, ok := w.place(e.Args[0]); ok {
+			ev.kind, ev.pos = evMut, e.Pos()
+			w.add(ev)
+		}
 		w.read(e.Args[1])
 	default:
 		for _, a := range e.Args {

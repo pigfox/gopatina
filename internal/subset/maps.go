@@ -116,6 +116,7 @@ func mapMakes(info *types.Info, body *ast.BlockStmt) (made map[*types.Var]bool, 
 		}
 		return true
 	})
+	markFieldMaps(info, body, inits) // step 4
 	return made, inits
 }
 
@@ -213,15 +214,18 @@ func mapUpdateProblem(info *types.Info, target ast.Expr, tok token.Token) string
 // variable, and the body does not change it (decision 5). The loop visits
 // the entries in the hash table's order, which Go leaves unspecified.
 func (c *checker) mapRangeProblem(s *ast.RangeStmt) string {
-	id, ok := ast.Unparen(s.X).(*ast.Ident)
-	if _, sel := ast.Unparen(s.X).(*ast.SelectorExpr); sel {
+	info := c.pkg.Info
+	if sel, ok := ast.Unparen(s.X).(*ast.SelectorExpr); ok {
+		if mapFieldSel(info, sel) {
+			return c.fieldRangeProblem(s, sel) // step 4
+		}
 		return "range over a package-level map of another package (step 3 of RFC 0019)"
 	}
+	id, ok := ast.Unparen(s.X).(*ast.Ident)
 	if !ok {
 		return "range over a map other than a map variable (step 3 of RFC 0019)"
 	}
-	m := c.pkg.Info.Uses[id]
-	info := c.pkg.Info
+	m := info.Uses[id]
 	rooted := func(e ast.Expr) bool {
 		for {
 			switch x := ast.Unparen(e).(type) {
@@ -234,8 +238,49 @@ func (c *checker) mapRangeProblem(s *ast.RangeStmt) string {
 			}
 		}
 	}
+	return mapChangedIn(info, s.Body, id.Name, rooted, nil)
+}
+
+// fieldRangeProblem checks for k, v := range x.f of a map field (step 4):
+// x is a variable, and the body changes neither x.f nor x through a
+// method, which could change x.f.
+func (c *checker) fieldRangeProblem(s *ast.RangeStmt, sel *ast.SelectorExpr) string {
+	info := c.pkg.Info
+	base, ok := ast.Unparen(sel.X).(*ast.Ident)
+	if !ok {
+		return fmt.Sprintf("range over the map field %s of other than a variable (step 4 of RFC 0019)", types.ExprString(sel))
+	}
+	x, field := info.Uses[base], info.Selections[sel].Obj()
+	rooted := func(e ast.Expr) bool {
+		for {
+			switch y := ast.Unparen(e).(type) {
+			case *ast.IndexExpr:
+				e = y.X
+			case *ast.SelectorExpr:
+				id, isID := ast.Unparen(y.X).(*ast.Ident)
+				return isID && info.Uses[id] == x && info.Selections[y] != nil && info.Selections[y].Obj() == field
+			default:
+				return false
+			}
+		}
+	}
+	method := func(call *ast.CallExpr) bool {
+		f, isSel := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+		if !isSel || info.Selections[f] == nil || info.Selections[f].Kind() != types.MethodVal {
+			return false
+		}
+		id, isID := ast.Unparen(f.X).(*ast.Ident)
+		return isID && info.Uses[id] == x && isPointer(info.Selections[f].Obj().(*types.Func).Signature().Recv().Type())
+	}
+	return mapChangedIn(info, s.Body, types.ExprString(sel), rooted, method)
+}
+
+// mapChangedIn names a change, in body, of the map called name: an
+// assignment or ++/-- of a target rooted says is in it, a delete of it, or
+// a call changes reports may change it.
+func mapChangedIn(info *types.Info, body *ast.BlockStmt, name string, rooted func(ast.Expr) bool, changes func(*ast.CallExpr) bool) string {
 	problem := ""
-	ast.Inspect(s.Body, func(n ast.Node) bool {
+	ast.Inspect(body, func(n ast.Node) bool {
 		changed := false
 		switch n := n.(type) {
 		case *ast.AssignStmt:
@@ -247,10 +292,10 @@ func (c *checker) mapRangeProblem(s *ast.RangeStmt) string {
 		case *ast.CallExpr:
 			fn, isID := ast.Unparen(n.Fun).(*ast.Ident)
 			b, isBuiltin := info.Uses[fn].(*types.Builtin)
-			changed = isID && isBuiltin && b.Name() == "delete" && rooted(n.Args[0])
+			changed = isID && isBuiltin && b.Name() == "delete" && rooted(n.Args[0]) || changes != nil && changes(n)
 		}
 		if changed {
-			problem = fmt.Sprintf("changing the map %s while ranging over it (decision 5 of RFC 0019)", id.Name)
+			problem = fmt.Sprintf("changing the map %s while ranging over it (decision 5 of RFC 0019)", name)
 		}
 		return problem == ""
 	})

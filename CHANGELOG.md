@@ -10,6 +10,11 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Maps in struct fields, step 4 of RFC 0019, and go of a method.** A
+  struct's map field, made in every literal of the struct, is indexed,
+  written, ranged over, deleted from and printed as a local map is; a struct
+  with one has no zero value. `go c.M(args)` starts a goroutine on a method
+  of a struct a `sync.Mutex` guards. Go Tour's mutex-counter now matches.
 - **A Mutex owning the fields it guards, step 3b of RFC 0002.** A struct
   with one `sync.Mutex` becomes `rt::Mutex<Fields>`; `Lock` and `Unlock`
   (or `defer Unlock`) are a guard's scope, every guarded field is used
