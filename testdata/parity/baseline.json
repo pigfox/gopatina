@@ -2,16 +2,16 @@
   "programs": 190,
   "skipped": 53,
   "tested": 137,
-  "accepted": 82,
-  "compiled": 82,
-  "matched": 82,
-  "linted": 82,
-  "lint_clean": 80,
+  "accepted": 84,
+  "compiled": 84,
+  "matched": 84,
+  "linted": 84,
+  "lint_clean": 82,
   "rates": {
-    "accepted": 59.9,
-    "compiled": 59.9,
+    "accepted": 61.3,
+    "compiled": 61.3,
     "lint_clean": 97.6,
-    "matched": 59.9
+    "matched": 61.3
   },
   "skips": {
     "does not build with Go": 6,
@@ -132,15 +132,6 @@
         "gobyexample/command-line-subcommands",
         "gobyexample/reading-files",
         "gotour/methods/reader"
-      ]
-    },
-    {
-      "fingerprint": "an array type is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/arrays",
-        "gotour/moretypes/array",
-        "gotour/moretypes/slices",
-        "gotour/moretypes/slices-pointers"
       ]
     },
     {
@@ -333,20 +324,6 @@
       "programs": [
         "gobyexample/directories",
         "gobyexample/writing-files"
-      ]
-    },
-    {
-      "fingerprint": "printing _ value of type [N]int is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/arrays",
-        "gotour/moretypes/array"
-      ]
-    },
-    {
-      "fingerprint": "printing _ value of type [N]string is not supported in patina mode yet",
-      "programs": [
-        "gotour/moretypes/array",
-        "gotour/moretypes/slices-pointers"
       ]
     },
     {
@@ -1034,12 +1011,6 @@
       ]
     },
     {
-      "fingerprint": "printing _ value of type [N][N]int is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/arrays"
-      ]
-    },
-    {
       "fingerprint": "printing _ value of type []main._ is not supported in patina mode yet",
       "programs": [
         "gobyexample/sorting-by-functions"
@@ -1379,12 +1350,9 @@
   "results": [
     {
       "name": "gobyexample/arrays",
-      "stage": "refused",
-      "fingerprints": [
-        "an array type is not supported in patina mode yet",
-        "printing _ value of type [N]int is not supported in patina mode yet",
-        "printing _ value of type [N][N]int is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/atomic-counters",
@@ -2511,12 +2479,9 @@
     },
     {
       "name": "gotour/moretypes/array",
-      "stage": "refused",
-      "fingerprints": [
-        "an array type is not supported in patina mode yet",
-        "printing _ value of type [N]string is not supported in patina mode yet",
-        "printing _ value of type [N]int is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/moretypes/exercise-fibonacci-closure",
@@ -2637,7 +2602,6 @@
       "name": "gotour/moretypes/slices",
       "stage": "refused",
       "fingerprints": [
-        "an array type is not supported in patina mode yet",
         "a slice expression (_[i:j]) is not supported in patina mode yet"
       ]
     },
@@ -2651,8 +2615,6 @@
       "name": "gotour/moretypes/slices-pointers",
       "stage": "refused",
       "fingerprints": [
-        "an array type is not supported in patina mode yet",
-        "printing _ value of type [N]string is not supported in patina mode yet",
         "_ slice expression (s[i:j]) is not supported in patina mode yet"
       ]
     },

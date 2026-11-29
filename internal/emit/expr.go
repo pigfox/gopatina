@@ -137,7 +137,7 @@ func (g *gen) isPlace(e ast.Expr) bool {
 		sel := g.info.Selections[x]
 		return sel != nil && sel.Kind() == types.FieldVal
 	case *ast.IndexExpr:
-		return isSlice(g.typeOf(x.X))
+		return isSeq(g.typeOf(x.X))
 	case *ast.StarExpr:
 		return true
 	}
@@ -552,6 +552,8 @@ func (g *gen) zero(t types.Type) node {
 		return text("0")
 	case *types.Slice:
 		return text("Vec::new()")
+	case *types.Array:
+		return g.arrayZero(u)
 	}
 	if subset.IsIface(t) {
 		return text("None")
@@ -873,6 +875,9 @@ func (g *gen) composite(e *ast.CompositeLit) node {
 
 // compositeOf renders composite literal e of type t.
 func (g *gen) compositeOf(e *ast.CompositeLit, t types.Type) node {
+	if a, ok := t.Underlying().(*types.Array); ok {
+		return g.arrayLit(e, a)
+	}
 	if _, ok := t.Underlying().(*types.Slice); ok {
 		if len(e.Elts) == 0 {
 			return text("Vec::new()")

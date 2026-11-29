@@ -176,7 +176,7 @@ var rules = func() []rule {
 		{"types from other packages", `^type (\[\])*\*?[a-z][^ ]*\.[A-Za-z_]|struct type from another package`},
 		{"pointers", `pointer|address of|passing nil`},
 		{"slicing", `slice expression|s\[i:j\]`},
-		{"arrays", `array type|range over \[[0-9]`},
+		{"arrays", `array type|^an array of|range over \[[0-9]`},
 		{"interfaces", `^a type assertion in an assignment target`},
 		{"statement forms", `^this expression statement|^this assignment target|range loop that assigns to existing`},
 		{"named non-struct types", `named type that is not a struct`},

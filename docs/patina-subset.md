@@ -155,6 +155,16 @@ callee is not known; a deferred literal still calls only prints and math
 it calls, a package-level interface value, which patina mode keeps per
 thread.
 
+**Arrays.** `[N]T` of numbers, bools, strings, or arrays of them, is a
+Rust array `[T; N]`: a value, copied whole by an assignment, a call and a
+return as Go copies it (cloned for strings). Its zero value, literals with
+`[...]` and keyed elements (`{1, 3: 4}`), indexing (Go's index panics),
+`len` (a constant), `==`, printing (`[1 2 3]`, nested `[[1 2] [3 4]]`) and
+`range` work as in Go; a `range` with a value variable over an array the
+body changes reads a copy taken when the loop starts, as Go does. Arrays of
+other types, of named types, a range over a pointer to an array, and verbs
+other than `%v` on an array are refused for now.
+
 **Package-level variables goroutines share (RFC 0002, step 3c).** A
 changed package-level number, bool or string that a goroutine reaches,
 through any function or method it calls, is one value for every thread, an
@@ -266,7 +276,7 @@ Not supported yet, each with its own error: goroutines, channels and
 RFC 0018 (below), the interface
 cases listed under [Interfaces](#interfaces), generics, `defer` other than of a print or a function literal (below), labels and `goto`,
 `fallthrough`, a `break` that leaves a `switch` before the end of its case,
-general slicing (`s[i:j]`), arrays, package-level variables of slice type
+general slicing (`s[i:j]`), arrays other than those below, package-level variables of slice type
 that the program changes (and the other cases RFC 0010 lists), embedded fields,
 variadic functions, the other built-ins
 (`cap`, `copy`, `new`, `clear`, ...), `min`/`max` with float arguments, functions without

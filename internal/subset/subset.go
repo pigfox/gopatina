@@ -431,7 +431,7 @@ func unsupportedType(t types.Type, constOK bool) string {
 	case *types.Signature:
 		return "a function type"
 	case *types.Array:
-		return "an array type"
+		return arrayProblem(t) // arrays.go
 	case *types.Struct:
 		return "an anonymous struct type"
 	}
@@ -617,6 +617,7 @@ func (c *checker) rangeStmt(s *ast.RangeStmt) {
 	t := c.pkg.Info.Types[s.X].Type
 	switch t.Underlying().(type) {
 	case *types.Slice, *types.Basic: // a slice, a string or an integer or an integer; go/types rejects the rest
+	case *types.Array: // its values are a copy of the array, taken once (arrays.go)
 	case *types.Chan: // until it is closed (RFC 0002, step 1)
 	case *types.Map:
 		if what := c.mapRangeProblem(s); what != "" { // RFC 0019, step 3
@@ -1317,6 +1318,9 @@ func (c *checker) printProblem(t types.Type) string {
 	}
 	if _, ok := t.Underlying().(*types.Struct); ok {
 		return structPrintProblem(t)
+	}
+	if a, ok := t.Underlying().(*types.Array); ok && arrayProblem(a) == "" {
+		return "" // [e1 e2 ...], as a slice (arrays.go)
 	}
 	if m, ok := t.Underlying().(*types.Map); ok && isPrintableBasic(m.Key()) && (isPrintableBasic(m.Elem()) || copyStruct(m.Elem()) && structPrintProblem(m.Elem()) == "") {
 		return "" // keys sorted, as fmt prints them (RFC 0019)

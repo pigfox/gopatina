@@ -1,0 +1,6 @@
+./main.go:9:17: copied a for the loop: the body changes it, and Go ranges over the value it had when the loop started
+./main.go:24:12: parameter words is a shared borrow: first only reads it
+./main.go:25:9: copied words[0] into a return: words[0] is an element of words, and an element cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:59:11: copied words into other: words is used again on line 61; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:70:20: copied nums for the loop: the body changes it, and Go ranges over the value it had when the loop started
+./main.go:78:20: copied labels for the loop: the body changes it, and Go ranges over the value it had when the loop started
