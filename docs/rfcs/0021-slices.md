@@ -1,6 +1,9 @@
 # RFC 0021: Slicing, capacity and nil slices
 
-- **Status:** Draft
+- **Status:** Accepted (2026-11-28), with the recommended option on each of
+  the six decisions below and the conditions recorded under them. The
+  coordinator decided for the project lead. Nothing is built yet; step 1
+  follows errors as values.
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-28
 - **Discussion:** the pull request that adds this file
@@ -151,6 +154,40 @@ bit. Printing, `len` and `range` treat a nil slice as empty, as Go does.
 Decision 3 is the one that touches the ownership model: it adds a view as a
 third kind of borrow beside `&T` and `&mut T`, under RFC 0017's existing
 liveness rules. It adds no shared ownership.
+
+### Decided (the coordinator, 2026-11-28)
+
+Each decision takes its recommended option, with these conditions:
+
+1. **Selective `GoSlice`.** The propagation is deterministic and documented,
+   and no existing golden changes. A test proves that a program which never
+   observes `cap` or nil-ness gets byte-identical output to the output before
+   this RFC.
+2. **`growslice` exactly, with the pinned release's size classes.** The
+   table test against Go covers every element size the corpus uses, plus a
+   sweep of 0 to 4096 appends for `int`, `byte`, `string` and a 24-byte
+   struct.
+3. **Views as a third borrow kind under RFC 0017's liveness.** Before step 2
+   ships, the borrow checker has a negative test suite for views, each case
+   refused by name:
+   - a write through the owner while a view is live;
+   - a view outliving its owner;
+   - a view passed to a goroutine;
+   - a view in a returned struct.
+
+   The fuzzer and progen generate reslices.
+4. **`append` to a view is refused.**
+5. **Nil is a bit in `GoSlice`.**
+6. **The escape-analysis query.** It is pinned to `.go-version`, with two
+   limits:
+   - Translation still works without a Go toolchain installed. Then `cap` of
+     a slice that might stay on the stack is refused, by name, with a message
+     saying how to enable it.
+   - The query's result is cached per package and toolchain version, so
+     repeated translations do not rebuild.
+
+**Order:** RFC 0021 step 1, then step 2, then the generics RFC: slices
+unlock more programs than generics.
 
 ## Steps
 
