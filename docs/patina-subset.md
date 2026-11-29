@@ -271,15 +271,26 @@ goroutine takes a clone of it, which uses the same handles, as Go's
 goroutines share the one closure. A closure that changes what it uses is
 refused, by name.
 
+**Capacity and nil slices (RFC 0021, step 1).** A local slice or
+parameter of numbers, bools or strings whose capacity or nil-ness the
+program observes (`cap(s)`, `s == nil`, `s != nil`, `s = s[i:j]`) is an
+`rt::GoSlice`. That choice follows the slice through the calls of the
+program's functions it is passed to. The slice keeps Go's backing array
+and capacities, growing as Go's `growslice` does. Every other slice stays
+a `Vec`. An append into such a slice is translated only where gc's escape
+analysis (Go 1.27.4, or the package's `gc-escapes.txt` record of it)
+grows it on the heap. A slice expression kept in another variable (step
+2), a three-index slice (step 3) and the other uses are refused, by name.
+
 Not supported yet, each with its own error: goroutines, channels and
-`select` (RFC 0002), maps beyond step 1 of RFC 0019 (below), closures and function values beyond step 1 of
+`select` beyond the steps of RFC 0002 below, maps beyond step 1 of RFC 0019 (below), closures and function values beyond step 1 of
 RFC 0018 (below), the interface
 cases listed under [Interfaces](#interfaces), generics, `defer` other than of a print or a function literal (below), labels and `goto`,
 `fallthrough`, a `break` that leaves a `switch` before the end of its case,
-general slicing (`s[i:j]`), arrays other than those below, package-level variables of slice type
+slicing (`s[i:j]`) other than the self-reslice of RFC 0021, step 1 (below), arrays other than those below, package-level variables of slice type
 that the program changes (and the other cases RFC 0010 lists), embedded fields,
 variadic functions, the other built-ins
-(`cap`, `copy`, `new`, `clear`, ...), `min`/`max` with float arguments, functions without
+(`copy`, `new`, `clear`, ..., and `cap` other than of a channel or of a slice RFC 0021, step 1 takes), `min`/`max` with float arguments, functions without
 a body (assembly), and complex numbers.
 
 `defer fmt.Print(...)`, `Println` and `Printf` of numbers, strings and

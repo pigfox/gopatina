@@ -29,15 +29,15 @@ Status values: **supported** (implemented and tested), **partial**
 | Named types, type aliases | Go 1.0, Go 1.9 | partial | 1 | Of the basic and slice types and of structs, with methods, conversions and `fmt`'s `String` and `Error` (RFC 0007); not of maps, functions, channels, interfaces, pointers or arrays, and not declared inside a function |
 | Pointers | Go 1.0 | partial | 1, 2 | Borrows (`&x`, `&T{}`, parameters, receivers), and pointers that escape (RFC 0013: returned, stored in fields, reassigned, compared, `nil`) as boxes with one owner (RFC 0017), a second owner an error; slices of pointers; `*T` as an interface's dynamic type; printing through `String`/`Error` (Go's `<nil>` for a nil pointer); not yet escaping `&x.f`/`&s[i]`, or printing a pointer without such a method (Go prints its address) |
 | Slices | Go 1.0 | partial | 1, 2 | `make`, `append`, `len`, indexing, range, and [read-only `s[i:]` arguments](patina-subset.md#read-only-slice-suffix-arguments); `cap`, `s == nil` and `s = s[i:j]` of local slices and parameters of numbers, booleans and strings, with Go's capacities (RFC 0021, step 1; an append whose slice gc keeps on the stack is refused); not yet a slice expression kept in a second variable (step 2) or a three-index slice |
-| Arrays | Go 1.0 | planned | 2 | |
-| Maps | Go 1.0 | planned | 2 | |
-| Closures | Go 1.0 | planned | 2 | Captures follow ownership rules |
-| `defer` | Go 1.0 | planned | 2 | |
+| Arrays | Go 1.0 | partial | 2 | `[N]T` of numbers, booleans, strings, or arrays of them, as Rust arrays: values copied whole, indexed, ranged over and printed as Go does ([patina-subset.md](patina-subset.md#language)); not arrays of other types, named array types, a range over a pointer to an array, or verbs other than `%v` |
+| Maps | Go 1.0 | partial | 2 | RFC 0019: local maps with string, integer or bool keys and number, bool or string values, made by `make` or a literal; reads, `v, ok`, assignments, `delete`, `len`, range, printing in Go's sorted order; package-level maps and maps in struct fields; not nil maps, copying or passing a map, maps in parameters, results or closures, or float keys |
+| Closures | Go 1.0 | partial | 2 | RFC 0018: function literals that borrow what they use, function-typed parameters, returned closures and function values, recursive and deferred closures, closures over strings, calls of the program's functions from closures; captures follow ownership rules, and what the borrow checker cannot prove is refused by name |
+| `defer` | Go 1.0 | partial | 2 | Prints, function literals (RFC 0018, step 5), `mu.Unlock()` and `wg.Done()` (RFC 0002), run last first, also while a panic unwinds; not a deferred call of another function |
 | `error` values | Go 1.0 | partial | 1, 2 | Interface values (RFC 0012): stored, compared, printed, custom error types; functions return `Result`; `%w`, `errors.Is`, `As` and `Unwrap`, sentinel errors (package-level error variables nothing changes) ([patina-subset.md](patina-subset.md#errors)) |
-| `panic`, `recover` | Go 1.0 | partial | | `panic` with a string exits with status 2, as in Go; `recover` is open |
+| `panic`, `recover` | Go 1.0 | partial | 2 | `panic` exits with status 2 and Go's message; `recover()` called directly by a deferred function literal stops the panic and returns its value (RFC 0020), for panics with strings and errors |
 | Interfaces, type switches | Go 1.0 | partial | 2 | RFC 0012: interface types, conversions, method calls, `==`, assertions, type switches, `%v` and `%T`; `error` included; not pointers as dynamic types, or the other cases in [patina-subset.md](patina-subset.md#interfaces); `io.Writer` parameters are supported |
-| Goroutines, channels, `select` | Go 1.0 | planned | 3 | RFC 0002 |
-| `sync` package | Go 1.0 | planned | 3 | RFC 0002 |
+| Goroutines, channels, `select` | Go 1.0 | partial | 3 | RFC 0002: `go f(x)`, `go func() {...}()` and `go` of a method as threads; channels of numbers, booleans and strings with Go's semantics, including its deadlock message; `select` and timers; goroutines sharing a closure or package-level variables; not channels in struct fields |
+| `sync` package | Go 1.0 | partial | 3 | RFC 0002: `sync.WaitGroup`, a `sync.Mutex` field guarding its struct's fields, and `sync/atomic`'s `Int64`, `Uint32`, `Uint64` and `Bool` |
 | Generics (type parameters) | Go 1.18 | open | | RFC 0001 open question 6 |
 | `min`, `max` built-ins | Go 1.21 | partial | 1 | Integers only; float calls are rejected, as Rust's NaN rules differ |
 | `clear` built-in | Go 1.21 | planned | 2 | |
@@ -48,7 +48,7 @@ Status values: **supported** (implemented and tested), **partial**
 | Package-level variables | Go 1.0 | partial | 1 | Read-only ones of every supported type, changed numbers, booleans, strings and structs of them, in Go's initialization order (RFC 0010); not changed slices, not their address, not slices or structs holding pointers |
 | Programs of several packages | Go 1.0 | supported | 1 | Every package translated from source, only what `main` reaches (RFC 0009) |
 | Library packages | Go 1.0 | partial | 1 | A package other than `main` as a Rust library crate whose `pub` API is the exported items, with `api.txt` (RFC 0014); not `init` functions, changed package variables, or interfaces and escaping pointers in the API |
-| Standard library | Go 1.0 | partial | 1, 4 | `fmt` printing, a few `strings` functions, `errors.New`, `os.Exit`, `os.Stdout`, `os.Stderr`, `slices.Clone`, `bytes.Clone` |
+| Standard library | Go 1.0 | partial | 1, 4 | `fmt` printing, a few `strings` functions, `errors.New`, `os.Exit`, `os.Stdout`, `os.Stderr`, `slices.Clone`, `bytes.Clone`, sorting (`slices.Sort`, `sort.Ints`, `sort.Strings` and their checks), `math` functions such as `Sqrt` and `Pow` bit for bit, `time.Duration`, `time.Sleep`, `time.After` and timers, `sync`, `sync/atomic`, `runtime.GOOS`; not yet `io/fs`, `iter`, `path`, `unicode/utf8` and most others |
 | `unsafe` | Go 1.0 | excluded | | RFC 0001 open question 7 |
 | `reflect` | Go 1.0 | excluded | | |
 | cgo | Go 1.0 | excluded | | Rust crate interop instead (phase 4) |
