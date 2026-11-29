@@ -296,6 +296,9 @@ func (g *gen) builtin(e *ast.CallExpr, name string) node {
 		}
 		return atom{(&call{recv: g.strRef(e.Args[0]), head: ".len", open: "(", close: ")"}).flat() + " as i64", precCast}
 	case "cap":
+		if subset.GoSlices(g.pkg).Of(g.info, e.Args[0]) {
+			return atom{(&call{recv: g.strRef(e.Args[0]), head: ".cap", open: "(", close: ")"}).flat() + " as i64", precCast} // RFC 0021
+		}
 		return &call{recv: g.chanRef(e.Args[0]), head: ".cap", open: "(", close: ")"} // of a channel
 	case "close":
 		return &call{recv: g.chanRef(e.Args[0]), head: ".close", open: "(", close: ")"}

@@ -28,7 +28,7 @@ Status values: **supported** (implemented and tested), **partial**
 | Constants, `iota` | Go 1.0 | supported | 1 | Typed by named types too |
 | Named types, type aliases | Go 1.0, Go 1.9 | partial | 1 | Of the basic and slice types and of structs, with methods, conversions and `fmt`'s `String` and `Error` (RFC 0007); not of maps, functions, channels, interfaces, pointers or arrays, and not declared inside a function |
 | Pointers | Go 1.0 | partial | 1, 2 | Borrows (`&x`, `&T{}`, parameters, receivers), and pointers that escape (RFC 0013: returned, stored in fields, reassigned, compared, `nil`) as boxes with one owner (RFC 0017), a second owner an error; slices of pointers; `*T` as an interface's dynamic type; printing through `String`/`Error` (Go's `<nil>` for a nil pointer); not yet escaping `&x.f`/`&s[i]`, or printing a pointer without such a method (Go prints its address) |
-| Slices | Go 1.0 | partial | 1, 2 | `make`, `append`, `len`, indexing, range, and [read-only `s[i:]` arguments](patina-subset.md#read-only-slice-suffix-arguments); not general slicing or `cap` |
+| Slices | Go 1.0 | partial | 1, 2 | `make`, `append`, `len`, indexing, range, and [read-only `s[i:]` arguments](patina-subset.md#read-only-slice-suffix-arguments); `cap`, `s == nil` and `s = s[i:j]` of local slices and parameters of numbers, booleans and strings, with Go's capacities (RFC 0021, step 1; an append whose slice gc keeps on the stack is refused); not yet a slice expression kept in a second variable (step 2) or a three-index slice |
 | Arrays | Go 1.0 | planned | 2 | |
 | Maps | Go 1.0 | planned | 2 | |
 | Closures | Go 1.0 | planned | 2 | Captures follow ownership rules |

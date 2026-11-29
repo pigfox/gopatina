@@ -621,6 +621,9 @@ func (g *gen) binary(e *ast.BinaryExpr) node {
 	if g.pkg.NaNExact[e] {
 		return g.nanOp(e.Op, e.X, e.Y)
 	}
+	if subset.GoSlices(g.pkg).Nils[e] {
+		return g.goSliceNil(e) // RFC 0021, step 1
+	}
 	xt := g.typeOf(e.X)
 	switch {
 	case e.Op == token.ADD && isStringType(xt):
