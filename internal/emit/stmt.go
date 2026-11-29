@@ -759,6 +759,9 @@ func (g *gen) stmt(s ast.Stmt) {
 	if g.mutexStmt(s) {
 		return // RFC 0002, step 3b
 	}
+	if g.tuplePrint(s) {
+		return // fmt.Println(f()) of several results
+	}
 	if ec := g.errs.Calls[s]; ec != nil && ec.General {
 		g.generalCall(ec) // an if statement's init (RFC 0012)
 		return

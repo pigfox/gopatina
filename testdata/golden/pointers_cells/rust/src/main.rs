@@ -544,7 +544,7 @@ pub fn iface_show(x: &Iface) -> String {
     match x.as_ref() {
         None => String::from("<nil>"),
         Some(Dyn::PtrTag(v)) => unreachable!("fmt prints the address of a *main.Tag"),
-        Some(Dyn::PtrShelf(v)) => unreachable!("fmt prints the address of a *main.Shelf"),
+        Some(Dyn::PtrShelf(v)) => rt::show_ptr(v, show_shelf),
         Some(Dyn::PtrCnt(v)) => unreachable!("fmt prints the address of a *main.Cnt"),
         Some(Dyn::PtrWords(v)) => unreachable!("fmt prints the address of a *main.Words"),
         Some(Dyn::PtrNames(v)) => unreachable!("fmt prints the address of a *main.Names"),
@@ -584,5 +584,16 @@ pub fn iface_try(x: &Iface, missing: fn(&Dyn) -> Option<&'static str>) -> (Iface
     match x.as_ref() {
         Some(d) if missing(d).is_none() => (x.clone(), true),
         _ => (None, false),
+    }
+}
+
+/// %v of a Shelf: {f1 f2 ...}, each field by its %v.
+fn show_shelf(s: &Shelf) -> String {
+    format!("{{{}}}", s.n)
+}
+
+impl rt::PtrShow<Shelf> for Shelf {
+    fn shown(&self) -> Option<&Shelf> {
+        Some(self)
     }
 }

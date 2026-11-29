@@ -45,3 +45,4 @@ failing with no diagnostic, a defect of its own.
 | 2026-11-28 | typed atomic values, step 3a of RFC 0002: gobyexample atomic-counters now matches | 137 | 53 | 73 (53.3%) | 73 (53.3%) | 73 (53.3%) | 0 |
 | 2026-11-28 | maps in struct fields (RFC 0019 step 4) and go of a method: Go Tour mutex-counter now matches | 137 | 53 | 74 (54.0%) | 74 (54.0%) | 74 (54.0%) | 0 |
 | 2026-11-28 | goroutines sharing a closure (RFC 0002 with RFC 0018): gobyexample mutexes now matches | 137 | 53 | 75 (54.7%) | 75 (54.7%) | 75 (54.7%) | 0 |
+| 2026-11-28 | more of fmt (pointers to structs, %+v, %T, several results) and runtime.GOOS: seven Go Tour programs now match | 137 | 53 | 82 (59.9%) | 82 (59.9%) | 82 (59.9%) | 0 |

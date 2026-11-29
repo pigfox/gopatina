@@ -23,8 +23,9 @@ import (
 const seeCompat = "see docs/compat.md for what patina mode supports"
 
 type checker struct {
-	pkg   *load.Package
-	diags []diag.Diagnostic
+	stmtCall *ast.CallExpr // the call an expression statement is, being checked
+	pkg      *load.Package
+	diags    []diag.Diagnostic
 	// body is the body of the function being checked, and inClosure the
 	// function literal whose body is (RFC 0018), or nil.
 	body      *ast.BlockStmt
@@ -123,6 +124,7 @@ var allowedImports = map[string]bool{
 	"sync/atomic": true, // RFC 0002, step 3a: its typed values
 	"time":        true, // RFC 0011: Duration (ProvidedTypes)
 	"math":        true, // RFC 0011: the functions exact by IEEE 754 (StdFuncs)
+	"runtime":     true, // runtime.GOOS and runtime.GOARCH, constants; the rest is refused by name
 }
 
 func (c *checker) file(f *ast.File) {
@@ -463,6 +465,7 @@ func (c *checker) stmt(s ast.Stmt) {
 			c.expr(s.X)
 			return
 		}
+		c.stmtCall = call
 		c.call(call, true)
 	case *ast.AssignStmt:
 		c.assign(s)
@@ -1218,6 +1221,8 @@ func (c *checker) fmtCall(e *ast.CallExpr, name string) {
 			}
 			if what := c.verbProblem(v, info.Types[args[n]].Type, name); what != "" {
 				c.unsupported(args[n], what)
+			} else if v.Verb == 'T' && !IsIface(info.Types[args[n]].Type) && !c.inertOperand(args[n]) {
+				c.unsupported(args[n], "the format %T of other than a variable, a field of one, or a constant (Go evaluates it; patina mode prints its type's name)")
 			}
 			n++
 		}
@@ -1225,6 +1230,12 @@ func (c *checker) fmtCall(e *ast.CallExpr, name string) {
 			c.errorf(e, "format string has %d verbs but %d operands are given", n, len(args))
 		}
 		return
+	}
+	if len(args) == 1 {
+		if tup, ok := info.Types[args[0]].Type.(*types.Tuple); ok {
+			c.tuplePrint(e, name, args[0], tup)
+			return
+		}
 	}
 	for _, a := range args {
 		if what := c.printProblem(info.Types[a].Type); what != "" {
@@ -1237,12 +1248,54 @@ func (c *checker) fmtCall(e *ast.CallExpr, name string) {
 	}
 }
 
+// inertOperand reports whether evaluating e does nothing a program can
+// see: a constant, a variable, or a field of a struct value (not through a
+// pointer, which may be nil).
+func (c *checker) inertOperand(e ast.Expr) bool {
+	info := c.pkg.Info
+	if info.Types[e].Value != nil {
+		return true
+	}
+	switch x := ast.Unparen(e).(type) {
+	case *ast.Ident:
+		return true
+	case *ast.SelectorExpr:
+		s := info.Selections[x]
+		return s != nil && s.Kind() == types.FieldVal && !isPointer(info.Types[x.X].Type) && len(s.Index()) == 1 && c.inertOperand(x.X)
+	}
+	return false
+}
+
+// tuplePrint checks fmt.Print(f()) or fmt.Println(f()) of a call f() with
+// several results, each an operand: only as a statement of its own, where
+// the results are bound to locals just before the print.
+func (c *checker) tuplePrint(e *ast.CallExpr, name string, call ast.Expr, tup *types.Tuple) {
+	if e != c.stmtCall || (name != "fmt.Print" && name != "fmt.Println") {
+		c.unsupported(call, "printing the results of a call other than by fmt.Print(f()) or fmt.Println(f()) as a statement")
+		return
+	}
+	for i := 0; i < tup.Len(); i++ {
+		t := tup.At(i).Type()
+		if what := c.printProblem(t); what != "" {
+			c.unsupported(call, what)
+			return
+		}
+		if IsIface(t) && name == "fmt.Print" {
+			c.unsupported(call, "an interface value printed with "+name+" (use "+name+"ln or Printf)")
+			return
+		}
+	}
+}
+
 // printProblem says why a value of type t cannot be printed with %v.
 func (c *checker) printProblem(t types.Type) string {
 	if IsIface(t) {
 		return c.dynPointerPrintProblem(t) // through its dynamic type (RFC 0012)
 	}
 	if isPointer(t) {
+		if PtrStructPrint(t) {
+			return "" // &{...}, or <nil> (fmt's top-level pointer to a struct)
+		}
 		return c.ptrPrintProblem(t)
 	}
 	if s, ok := t.Underlying().(*types.Slice); ok && isPointer(s.Elem()) {
@@ -1352,6 +1405,20 @@ func PtrPrintMethod(t types.Type) *types.Func {
 	return nil
 }
 
+// PtrStructPrint reports whether fmt prints a pointer of type t, at the
+// top level of what it prints, as & and its struct's %v: a pointer to a
+// struct of the program with no String or Error method, whose fields
+// print. A nil one prints <nil>. Inside a slice or a struct fmt prints the
+// address instead, which is refused.
+func PtrStructPrint(t types.Type) bool {
+	p, ok := types.Unalias(t).(*types.Pointer)
+	if !ok || PtrPrintMethod(t) != nil {
+		return false
+	}
+	n, ok := types.Unalias(p.Elem()).(*types.Named)
+	return ok && isStruct(n) && structPrintProblem(n) == ""
+}
+
 // dynPointerPrintProblem says why a value of interface type t cannot be
 // printed in this program: a dynamic type it can hold is a pointer fmt
 // would print by its address, or prints through a method that may panic.
@@ -1360,7 +1427,7 @@ func (c *checker) dynPointerPrintProblem(t types.Type) string {
 		c.ifacePlan = Ifaces(c.pkg)
 	}
 	for _, d := range c.ifacePlan.Dyn {
-		if isPointer(d) && types.AssignableTo(d, t) { // a value of t can hold it
+		if isPointer(d) && types.AssignableTo(d, t) && !PtrStructPrint(d) { // a value of t can hold it
 			if what := c.ptrPrintProblem(d); what != "" {
 				return "printing an interface value in a program that converts " + d.String() + " to one: " + what
 			}
@@ -1551,10 +1618,16 @@ func (c *checker) verbProblem(v Verb, t types.Type, fn string) string {
 	switch v.Verb {
 	case 'v':
 		ok = c.printProblem(t) == "" && !v.Zero && v.Prec < 0
-		if isStruct(t) && (v.Width >= 0 || v.Plus || v.Minus || v.Sharp) {
-			// fmt pads each field, and %+v and %#v print names and Go syntax.
+		if (isStruct(t) || PtrStructPrint(t)) && (v.Width >= 0 || v.Minus || v.Sharp) {
+			// fmt pads each field, and %#v prints Go syntax; %+v names
+			// the fields, which the struct's show_..._plus does.
 			ok = false
 		}
+	case 'T':
+		// The static type's name, of a variable or a constant (Go
+		// evaluates the operand, which for these does nothing).
+		ok = v.Width < 0 && v.Prec < 0 && !v.Plus && !v.Minus && !v.Zero
+
 	case 'd':
 		ok = kind(types.IsInteger) && v.Prec < 0
 	case 'x', 'X':

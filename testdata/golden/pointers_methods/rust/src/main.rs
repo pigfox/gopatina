@@ -157,7 +157,7 @@ pub fn iface_type(x: &Iface) -> &'static str {
 pub fn iface_show(x: &Iface) -> String {
     match x.as_ref() {
         None => String::from("<nil>"),
-        Some(Dyn::PtrRect(v)) => unreachable!("fmt prints the address of a *main.Rect"),
+        Some(Dyn::PtrRect(v)) => rt::show_ptr(v, show_rect),
         Some(Dyn::PtrCount(v)) => unreachable!("fmt prints the address of a *main.Count"),
         Some(Dyn::PtrName(v)) => unreachable!("fmt prints the address of a *main.Name"),
     }
@@ -250,5 +250,16 @@ pub fn dyn_area(x: &Iface) -> i64 {
             "gopatina-user-panic:runtime error: invalid memory address or nil pointer dereference"
         ),
         _ => unreachable!("only values whose type has the method are converted"),
+    }
+}
+
+/// %v of a Rect: {f1 f2 ...}, each field by its %v.
+fn show_rect(s: &Rect) -> String {
+    format!("{{{} {}}}", s.w, s.h)
+}
+
+impl rt::PtrShow<Rect> for Rect {
+    fn shown(&self) -> Option<&Rect> {
+        Some(self)
     }
 }

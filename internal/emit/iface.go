@@ -869,6 +869,9 @@ func (g *gen) dynDisplay(t types.Type, p string, ref bool) (string, bool) {
 		// Only through its print method (RFC 0013): the checker rejects
 		// printing an interface type that can hold a pointer without one.
 		m := subset.PtrPrintMethod(t)
+		if subset.PtrStructPrint(t) {
+			return g.ptrStructShow(text(p), t, false).flat(), true // &{...}, or <nil>
+		}
 		if m == nil {
 			return "unreachable!(\"fmt prints the address of a " + goTypeName(t) + "\")", true
 		}
