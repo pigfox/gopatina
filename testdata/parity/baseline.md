@@ -4,10 +4,10 @@
 
 | of 137 tested | programs | rate |
 |---|---|---|
-| accepted by patina mode | 84 | 61.3% |
-| compiled to Rust | 84 | 61.3% |
-| output matches Go | 84 | 61.3% |
-| clippy clean (of 84 linted) | 82 | 97.6% |
+| accepted by patina mode | 86 | 62.8% |
+| compiled to Rust | 86 | 62.8% |
+| output matches Go | 86 | 62.8% |
+| clippy clean (of 86 linted) | 84 | 97.7% |
 
 ## Failure clusters, largest first
 
@@ -41,7 +41,6 @@
 | 2 | a generic type (Go N.N) is not supported in patina mode yet | gobyexample/generics, gotour/generics/list |
 | 2 | a map literal or make of a map other than the value of a local map variable where it is declared (step N of RFC N) is not supported in patina mode yet | gobyexample/text-templates, gotour/moretypes/maps |
 | 2 | a type declared inside a function is not supported in patina mode yet | gobyexample/struct-embedding, gobyexample/xml |
-| 2 | a value returned together with a non-nil error must be the zero value | gobyexample/custom-errors, gobyexample/errors |
 | 2 | an instantiated generic function (Go N.N) is not supported in patina mode yet | gobyexample/custom-errors, gobyexample/generics |
 | 2 | comparing a slice with nil is not supported in patina mode yet | gobyexample/slices, gotour/moretypes/nil-slices |
 | 2 | converting a pointer to a type other than a named type of the program to an interface is not supported in patina mode yet | gobyexample/line-filters, gobyexample/reading-files |
@@ -79,6 +78,7 @@
 | 1 | a renamed or dot import is not supported in patina mode yet | gobyexample/string-functions |
 | 1 | a slice expression (_[_:_]) is not supported in patina mode yet | gobyexample/slices |
 | 1 | a slice expression (_[_:j]) is not supported in patina mode yet | gobyexample/strings-and-runes |
+| 1 | a value returned together with a non-nil error must be the zero value, unless every call checks the error at once and reads the value only where it is nil | gobyexample/custom-errors |
 | 1 | a variadic function is not supported in patina mode yet | gobyexample/variadic-functions |
 | 1 | an embedded field is not supported in patina mode yet | gobyexample/struct-embedding |
 | 1 | calling a function value is not supported in patina mode yet | gobyexample/string-functions |
@@ -165,7 +165,6 @@
 | 1 | printing a value of type [][]int is not supported in patina mode yet | gobyexample/slices |
 | 1 | printing a value of type []struct{_ int; _ bool} is not supported in patina mode yet | gotour/moretypes/slice-literals |
 | 1 | printing a value whose String method may panic is not supported in patina mode yet | gotour/methods/images |
-| 1 | printing a value whose _ method may panic is not supported in patina mode yet | gobyexample/enums |
 | 1 | printing an interface value in a program that converts *strconv.NumError to one: printing a value whose Error method may panic is not supported in patina mode yet | gobyexample/number-parsing |
 | 1 | range over _ function (Go N.N) is not supported in patina mode yet | gobyexample/range-over-iterators |
 | 1 | slices.Collect is not supported in patina mode yet | gobyexample/range-over-iterators |

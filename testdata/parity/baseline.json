@@ -2,16 +2,16 @@
   "programs": 190,
   "skipped": 53,
   "tested": 137,
-  "accepted": 84,
-  "compiled": 84,
-  "matched": 84,
-  "linted": 84,
-  "lint_clean": 82,
+  "accepted": 86,
+  "compiled": 86,
+  "matched": 86,
+  "linted": 86,
+  "lint_clean": 84,
   "rates": {
-    "accepted": 61.3,
-    "compiled": 61.3,
-    "lint_clean": 97.6,
-    "matched": 61.3
+    "accepted": 62.8,
+    "compiled": 62.8,
+    "lint_clean": 97.7,
+    "matched": 62.8
   },
   "skips": {
     "does not build with Go": 6,
@@ -285,13 +285,6 @@
       ]
     },
     {
-      "fingerprint": "a value returned together with a non-nil error must be the zero value",
-      "programs": [
-        "gobyexample/custom-errors",
-        "gobyexample/errors"
-      ]
-    },
-    {
       "fingerprint": "an instantiated generic function (Go N.N) is not supported in patina mode yet",
       "programs": [
         "gobyexample/custom-errors",
@@ -522,6 +515,12 @@
       "fingerprint": "a slice expression (_[_:j]) is not supported in patina mode yet",
       "programs": [
         "gobyexample/strings-and-runes"
+      ]
+    },
+    {
+      "fingerprint": "a value returned together with a non-nil error must be the zero value, unless every call checks the error at once and reads the value only where it is nil",
+      "programs": [
+        "gobyexample/custom-errors"
       ]
     },
     {
@@ -1041,12 +1040,6 @@
       ]
     },
     {
-      "fingerprint": "printing a value whose _ method may panic is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/enums"
-      ]
-    },
-    {
       "fingerprint": "printing an interface value in a program that converts *strconv.NumError to one: printing a value whose Error method may panic is not supported in patina mode yet",
       "programs": [
         "gobyexample/number-parsing"
@@ -1468,7 +1461,7 @@
       "name": "gobyexample/custom-errors",
       "stage": "refused",
       "fingerprints": [
-        "a value returned together with a non-nil error must be the zero value",
+        "a value returned together with a non-nil error must be the zero value, unless every call checks the error at once and reads the value only where it is nil",
         "an instantiated generic function (Go N.N) is not supported in patina mode yet"
       ]
     },
@@ -1513,10 +1506,9 @@
     },
     {
       "name": "gobyexample/enums",
-      "stage": "refused",
-      "fingerprints": [
-        "printing a value whose _ method may panic is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/environment-variables",
@@ -1535,10 +1527,9 @@
     },
     {
       "name": "gobyexample/errors",
-      "stage": "refused",
-      "fingerprints": [
-        "a value returned together with a non-nil error must be the zero value"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/execing-processes",

@@ -47,3 +47,4 @@ failing with no diagnostic, a defect of its own.
 | 2026-11-28 | goroutines sharing a closure (RFC 0002 with RFC 0018): gobyexample mutexes now matches | 137 | 53 | 75 (54.7%) | 75 (54.7%) | 75 (54.7%) | 0 |
 | 2026-11-28 | more of fmt (pointers to structs, %+v, %T, several results) and runtime.GOOS: seven Go Tour programs now match | 137 | 53 | 82 (59.9%) | 82 (59.9%) | 82 (59.9%) | 0 |
 | 2026-11-28 | arrays as Rust arrays: gobyexample arrays and Go Tour array now match | 137 | 53 | 84 (61.3%) | 84 (61.3%) | 84 (61.3%) | 0 |
+| 2026-11-28 | errors as values (non-zero values with an unread error) and map reads in print methods: gobyexample errors and enums now match | 137 | 53 | 86 (62.8%) | 86 (62.8%) | 86 (62.8%) | 0 |

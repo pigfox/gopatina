@@ -1515,6 +1515,11 @@ func (c *checker) cannotPanic(n ast.Node) bool {
 		case *ast.BinaryExpr:
 			ok = n.Op != token.QUO && n.Op != token.REM && n.Op != token.SHL && n.Op != token.SHR
 			return ok
+		case *ast.IndexExpr:
+			// Reading a map cannot panic: a missing key, or a nil map,
+			// gives the zero value (RFC 0019).
+			ok = isMap(c.pkg.Info.Types[n.X].Type)
+			return ok
 		case *ast.SelectorExpr:
 			// Reading a field of a value cannot panic; through a pointer
 			// it could.

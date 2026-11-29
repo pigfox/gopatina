@@ -76,6 +76,10 @@ type errChecker struct {
 	// which becomes General if the error is used outside its check.
 	byErr map[*types.Var]*ErrCall
 	keys  map[*ErrCall]ast.Stmt // each call's key in plan.Calls
+	// nonZero holds, per function, its first return of a value other than
+	// the zero value with a non-nil error: allowed when no caller can read
+	// the value (valuesUnread).
+	nonZero map[*types.Func]ast.Expr
 }
 
 // Errors plans the lowering of every error value in pkg, and reports the
@@ -87,7 +91,7 @@ func Errors(pkg *load.Package) (*ErrPlan, []diag.Diagnostic) {
 		Checks:  map[*ast.IfStmt]bool{},
 		Returns: map[*ast.ReturnStmt]ReturnKind{},
 	}, allowed: map[ast.Node]bool{}, values: map[*types.Var]bool{},
-		byErr: map[*types.Var]*ErrCall{}, keys: map[*ErrCall]ast.Stmt{}}
+		byErr: map[*types.Var]*ErrCall{}, keys: map[*ErrCall]ast.Stmt{}, nonZero: map[*types.Func]ast.Expr{}}
 	for _, f := range pkg.Files {
 		for _, d := range f.Decls {
 			if fd, ok := d.(*ast.FuncDecl); ok {
@@ -124,7 +128,81 @@ func Errors(pkg *load.Package) (*ErrPlan, []diag.Diagnostic) {
 			return true
 		})
 	}
+	c.checkNonZero()
 	return c.plan, c.diags
+}
+
+// checkNonZero refuses a function that returns a value other than the zero
+// value together with a non-nil error, unless no caller can read that
+// value: the Result's Err carries only the error, so a caller that read
+// the value would see the zero value where Go has the one returned.
+func (c *errChecker) checkNonZero() {
+	for fn, at := range c.nonZero {
+		if !c.valuesUnread(fn) {
+			c.errorf(at, "a value returned together with a non-nil error must be the zero value, unless every call checks the error at once and reads the value only where it is nil")
+		}
+	}
+}
+
+// valuesUnread reports whether every call of fn reads its values only
+// where the error is nil: each call checks its error at once, and either
+// propagates it (?), or is if v, err := f(); err != nil { ... } with a
+// body that does not read v, or a check whose body ends the block, or
+// binds every value to _. A call kept as an interface value (General),
+// returned as it is (return fn(...)), or fn used as a value, may read
+// them.
+func (c *errChecker) valuesUnread(fn *types.Func) bool {
+	calls := 0
+	for _, ec := range c.plan.Calls {
+		if c.calledFunc(ec.Call) != fn {
+			continue
+		}
+		calls++
+		if ec.General {
+			return false
+		}
+		if blank(ec.Values) || ec.Propagate {
+			continue
+		}
+		if ec.Check == nil || !ec.Init && !endsBlock(ec.Check.Body) {
+			return false
+		}
+	}
+	uses := 0
+	for _, obj := range c.pkg.Info.Uses {
+		if obj == fn {
+			uses++
+		}
+	}
+	return uses == calls // every use is one of those calls
+}
+
+// blank reports whether every value is bound to _.
+func blank(values []ast.Expr) bool {
+	for _, v := range values {
+		if id, ok := v.(*ast.Ident); !ok || id.Name != "_" {
+			return false
+		}
+	}
+	return true
+}
+
+// endsBlock reports whether body's last statement leaves it: a return,
+// break, continue or goto, or a call of panic.
+func endsBlock(body *ast.BlockStmt) bool {
+	if len(body.List) == 0 {
+		return false
+	}
+	switch s := body.List[len(body.List)-1].(type) {
+	case *ast.ReturnStmt, *ast.BranchStmt:
+		return true
+	case *ast.ExprStmt:
+		if call, ok := ast.Unparen(s.X).(*ast.CallExpr); ok {
+			id, isID := ast.Unparen(call.Fun).(*ast.Ident)
+			return isID && id.Name == "panic"
+		}
+	}
+	return false
 }
 
 // general makes ec keep its error as an interface value: its check, if it
@@ -449,12 +527,14 @@ func (c *errChecker) ret(s *ast.ReturnStmt) {
 	}
 	for _, r := range s.Results[:n-1] {
 		if !c.isZero(r) {
-			if ok {
-				c.errorf(r, "a value returned together with a non-nil error must be the zero value")
-			} else {
+			if id, isID := last.(*ast.Ident); !ok && (!isID || Global(c.obj(id)) == nil || !c.sentinel(Global(c.obj(id)))) {
 				c.errorf(r, "a value returned together with an error that may be non-nil must be the zero value")
+				return
 			}
-			return
+			// Exact when no caller reads the value (checkNonZero).
+			if c.nonZero[c.fn] == nil {
+				c.nonZero[c.fn] = r
+			}
 		}
 	}
 	if !ok {
@@ -462,6 +542,40 @@ func (c *errChecker) ret(s *ast.ReturnStmt) {
 		return
 	}
 	c.plan.Returns[s] = ReturnErr
+}
+
+// sentinel reports whether g, a package-level variable, is an error made
+// by errors.New or fmt.Errorf where it is declared, which nothing changes:
+// never nil.
+func (c *errChecker) sentinel(g *types.Var) bool {
+	if Globals(c.pkg)[g] != GlobalStatic {
+		return false
+	}
+	for _, f := range c.pkg.Files {
+		for _, d := range f.Decls {
+			gd, ok := d.(*ast.GenDecl)
+			if !ok {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				vs, ok := spec.(*ast.ValueSpec)
+				if !ok || len(vs.Values) != len(vs.Names) {
+					continue
+				}
+				for i, n := range vs.Names {
+					if c.pkg.Info.Defs[n] == g {
+						call, isCall := ast.Unparen(vs.Values[i]).(*ast.CallExpr)
+						name := ""
+						if isCall {
+							name = c.stdName(call)
+						}
+						return name == "errors.New" || name == "fmt.Errorf"
+					}
+				}
+			}
+		}
+	}
+	return false
 }
 
 // isZero reports whether e is written as the zero value of its type.
