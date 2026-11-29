@@ -244,6 +244,15 @@ on a method of the program without results, of a local struct a
 value, as Go's gets `&c`, and the arguments are evaluated at the `go`
 statement.
 
+**Goroutines sharing a closure (RFC 0002 with RFC 0018).** A goroutine's
+literal may use a closure `f := func(...) {...}` of its function that
+changes nothing it uses, and uses only numbers, bools, strings and handles
+(channels, WaitGroups, atomic values, structs a `sync.Mutex` guards). The
+closure is a `move` closure owning clones of those handles, and each
+goroutine takes a clone of it, which uses the same handles, as Go's
+goroutines share the one closure. A closure that changes what it uses is
+refused, by name.
+
 Not supported yet, each with its own error: goroutines, channels and
 `select` (RFC 0002), maps beyond step 1 of RFC 0019 (below), closures and function values beyond step 1 of
 RFC 0018 (below), the interface

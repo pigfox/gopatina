@@ -100,11 +100,55 @@ func (g *gen) fnTrait(sig *types.Signature, mut bool) string {
 // closureLet writes let name = |...| {...}; for closure cl, whose body the
 // borrow checker checked as fn: mut when it changes what it captures.
 func (g *gen) closureLet(name string, cl *subset.Closure, fn *borrow.Func) {
+	if subset.SharedClosure(g.pkg, cl.Var) {
+		g.sharedClosureLet(name, cl, fn)
+		return
+	}
 	head := "let "
 	if len(cl.Writes) > 0 {
 		head += "mut "
 	}
 	g.closureExpr(head+name+" = ", fn, ";")
+}
+
+// clonedClosure reports whether v is a closure goroutines share that owns
+// a handle or a string, so a goroutine takes a clone of it; one that
+// captures only numbers and bools is Copy.
+func (g *gen) clonedClosure(v *types.Var) bool {
+	if !subset.SharedClosure(g.pkg, v) {
+		return false
+	}
+	for _, w := range subset.Closures(g.pkg)[v].Captures {
+		if borrow.KindOf(w.Type()) != borrow.Copy {
+			return true
+		}
+	}
+	return false
+}
+
+// sharedClosureLet writes closure cl, which goroutines use (RFC 0002 with
+// RFC 0018), as a move closure owning clones of the handles and strings it
+// uses: a value each goroutine can take a clone of, as Go's goroutines
+// share the closure.
+func (g *gen) sharedClosureLet(name string, cl *subset.Closure, fn *borrow.Func) {
+	var clones []string
+	for _, v := range cl.Captures {
+		if borrow.KindOf(v.Type()) != borrow.Copy {
+			clones = append(clones, "let "+g.varName(v)+" = "+g.varName(v)+".clone();")
+		}
+	}
+	if len(clones) == 0 {
+		g.closureExpr("let "+name+" = move ", fn, ";")
+		return
+	}
+	g.line("let " + name + " = {")
+	g.ind++
+	for _, c := range clones {
+		g.line(c)
+	}
+	g.closureExpr("move ", fn, "")
+	g.ind--
+	g.line("};")
 }
 
 // returnClosure writes return func(...) {...} of a function whose result is

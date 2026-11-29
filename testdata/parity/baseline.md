@@ -4,10 +4,10 @@
 
 | of 137 tested | programs | rate |
 |---|---|---|
-| accepted by patina mode | 74 | 54.0% |
-| compiled to Rust | 74 | 54.0% |
-| output matches Go | 74 | 54.0% |
-| clippy clean (of 74 linted) | 72 | 97.3% |
+| accepted by patina mode | 75 | 54.7% |
+| compiled to Rust | 75 | 54.7% |
+| output matches Go | 75 | 54.7% |
+| clippy clean (of 75 linted) | 73 | 97.3% |
 
 ## Failure clusters, largest first
 
@@ -72,7 +72,6 @@
 | 1 | a call with ... arguments is not supported in patina mode yet | gobyexample/variadic-functions |
 | 1 | a complex number is not supported in patina mode yet | gotour/basics/basic-types |
 | 1 | a function argument other than a function of the program, a closure, a function literal or a math function (RFC N) is not supported _ patina mode yet | gobyexample/regular-expressions |
-| 1 | a function literal that uses _, of type func(_ string, _ int), from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/mutexes |
 | 1 | a function literal with a parameter of type any (RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/switch |
 | 1 | a function literal with a result of type *text/template.Template (step N of RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/text-templates |
 | 1 | a function type is not supported in patina mode yet | gobyexample/string-functions |

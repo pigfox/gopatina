@@ -1,0 +1,3 @@
+./main.go:17:7: receiver t is a shared borrow: Add only reads it
+./main.go:17:21: parameter name is a shared borrow: Add only reads it
+./main.go:30:17: parameter name is a shared borrow: closure only reads it
