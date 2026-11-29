@@ -2169,6 +2169,94 @@ impl AtomicBool {
 `,
 	},
 	{
+		name: "Mutex",
+		deps: []string{"Chan"},
+		code: `/// Go's sync.Mutex owning the fields it guards (RFC 0002, step 3b,
+/// decision 5): a handle, a clone of which is the same mutex and fields,
+/// as goroutines share a Go struct through a pointer. Lock waits, asleep
+/// for the deadlock check, while another goroutine holds it, as Go's does;
+/// the fields are reached only through the guard Lock gives.
+pub struct Mutex<T>(std::sync::Arc<MutexState<T>>);
+
+pub struct MutexState<T> {
+    // Whether a goroutine holds it; changed only while SCHED is held.
+    locked: std::sync::Mutex<bool>,
+    fields: std::sync::Mutex<T>,
+}
+
+impl<T> Clone for Mutex<T> {
+    fn clone(&self) -> Self {
+        Mutex(self.0.clone())
+    }
+}
+
+impl<T: Default> Default for Mutex<T> {
+    fn default() -> Self {
+        Mutex::new(T::default())
+    }
+}
+
+impl<T> Mutex<T> {
+    /// The mutex, unlocked, guarding fields.
+    pub fn new(fields: T) -> Self {
+        Mutex(std::sync::Arc::new(MutexState {
+            locked: std::sync::Mutex::new(false),
+            fields: std::sync::Mutex::new(fields),
+        }))
+    }
+
+    fn locked(&self) -> std::sync::MutexGuard<'_, bool> {
+        self.0.locked.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// c.mu.Lock(): the guard, held until it is dropped, c.mu.Unlock().
+    pub fn lock(&self) -> Guard<'_, T> {
+        let mut g = sched();
+        while *self.locked() {
+            g = sleep_on(g, "sync.Mutex.Lock");
+        }
+        *self.locked() = true;
+        drop(g);
+        let fields = self.0.fields.lock().unwrap_or_else(|e| e.into_inner());
+        Guard {
+            mutex: self,
+            fields: Some(fields),
+        }
+    }
+}
+
+/// A held Mutex: its fields, until it is dropped, which unlocks it and
+/// wakes a goroutine waiting to Lock it.
+pub struct Guard<'a, T> {
+    mutex: &'a Mutex<T>,
+    fields: Option<std::sync::MutexGuard<'a, T>>,
+}
+
+impl<T> std::ops::Deref for Guard<'_, T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        self.fields.as_ref().expect("a held guard")
+    }
+}
+
+impl<T> std::ops::DerefMut for Guard<'_, T> {
+    fn deref_mut(&mut self) -> &mut T {
+        self.fields.as_mut().expect("a held guard")
+    }
+}
+
+impl<T> Drop for Guard<'_, T> {
+    fn drop(&mut self) {
+        self.fields = None;
+        let mut g = sched();
+        *self.mutex.locked() = false;
+        changed(&mut g);
+    }
+}
+`,
+	},
+	{
 		name: "WaitGroup",
 		deps: []string{"Chan"},
 		code: `/// Go's sync.WaitGroup (RFC 0002, step 1b): a handle, a clone of which is

@@ -10,6 +10,12 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **A Mutex owning the fields it guards, step 3b of RFC 0002.** A struct
+  with one `sync.Mutex` becomes `rt::Mutex<Fields>`; `Lock` and `Unlock`
+  (or `defer Unlock`) are a guard's scope, every guarded field is used
+  through it, and a `Lock` waits and counts toward deadlock as Go's does.
+  After a `wg.Wait()` that counted every goroutine, `main` may use the
+  fields without the lock (the amendment to decision 5).
 - **Atomic values, step 3a of RFC 0002.** A local `atomic.Int32`, `Int64`,
   `Uint32`, `Uint64` or `Bool`, with `Add`, `Load`, `Store`, `Swap` and
   `CompareAndSwap`, shared with goroutines over `std::sync::atomic`, every

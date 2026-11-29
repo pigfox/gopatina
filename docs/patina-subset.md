@@ -99,6 +99,29 @@ goroutines that use it, as a WaitGroup is: an `rt::Atomic*` over
 them. Atomics elsewhere (fields, globals, `atomic.Value`, `atomic.Pointer`,
 the `atomic.AddInt64` functions) are refused for now.
 
+**A Mutex owning the fields it guards (RFC 0002, step 3b).** A struct with
+one `sync.Mutex` field, `type C struct { mu sync.Mutex; n int }`, is
+guarded: its other fields (numbers, bools, strings and slices of them, for
+now) belong to the mutex, and in Rust the type is `rt::Mutex<CFields>`, a
+handle a clone of which is the same value, as goroutines share a Go struct
+through a pointer. Every use of a guarded field is between `c.mu.Lock()`
+and `c.mu.Unlock()` in one block, or after `c.mu.Lock()` with
+`defer c.mu.Unlock()` in a function's own body: in Rust a guard, taken and
+dropped exactly where Go locks and unlocks. A `Lock` waits as Go's does, and
+counts as asleep for the deadlock check, so a program Go reports as
+deadlocked is reported the same way. While the lock is held, a call of a
+function value or an interface's method, whose body the checker cannot see,
+is refused, as are a `return` or `break` that would leave the mutex locked
+in Go, and a call deferred after the `Unlock`.
+
+The one use without the lock: in `main`, after a `wg.Wait()` whose
+WaitGroup counted every goroutine the program starts (each by `wg.Go`, or
+by `go func() { defer wg.Done(); ... }()` right after `wg.Add(1)`), with no
+goroutine started after it. No other goroutine can be live then, and the
+simple statement that uses the field takes the lock for itself. A guarded
+struct is a local variable or a method's (pointer) receiver, used through
+its fields and methods.
+
 **select and timers (RFC 0002, step 2).** `select` takes a case that can go,
 one at random among several, as Go does, or `default` when none can; its
 cases receive (`<-ch`, `v := <-ch`, `v, ok := <-ch`) or send, and a select
