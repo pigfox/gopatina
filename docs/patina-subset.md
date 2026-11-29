@@ -441,7 +441,15 @@ A function whose last result is `error` returns `Result<T, Iface>`:
   values..., err` with an error that may be nil is `Ok` or `Err` by its
   value; `return f(...)` passes `f`'s `Result` on. A value returned with an
   error that is or may be non-nil must be the zero value, so a caller sees
-  exactly what Go's caller sees.
+  exactly what Go's caller sees, with one exception: a value other than the
+  zero value with a non-nil error (`return -1, errors.New(...)`, or a
+  package-level sentinel error that nothing changes) is allowed when no
+  caller can read it. Every call must check its error at once: it is
+  propagated (`?`); or it is `if v, err := f(); err != nil { ... }` with a
+  body that does not read `v`; or it is a check whose body ends with
+  `return`, `break`, `continue` or `panic`; or all its values are `_`. The
+  `Err` drops the value, which Go's caller never reads there either. A call
+  that keeps the error, `return f(...)`, or `f` used as a value is refused.
 - A call whose error is checked at once (`v, err := f()` followed by
   `if err != nil { ... }`, or `if v, err := f(); err != nil { ... }`) is a
   `match`, and `if err != nil { return ..., err }` is Rust's `?`.

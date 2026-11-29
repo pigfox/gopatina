@@ -323,7 +323,13 @@ rejected, since a static must be `Sync`.
   `iface_split(f(...), zero)` (or `iface_err` for a function returning only
   an error), and `return zero..., err` with an error that may be nil becomes
   `iface_result(zero, err)`. Both rely on the rule, still enforced, that a
-  function returns zero values with a non-nil error.
+  function returns zero values with a non-nil error. Since 2026-11-28 a
+  function may return other values with a non-nil error when every call of
+  it checks the error at once and reads the values only where the error is
+  nil (propagated, read only in the `else` of `if v, err := f(); err !=
+  nil`, after a check that ends the block, or bound to `_`): no caller can
+  see that the `Err` dropped them. A general call, `return f(...)` or `f`
+  as a value keeps the rule.
 - `%s` of a nil error prints `%!s(<nil>)` without padding, as Go does
   (`iface_s`); a precision on an error is rejected, since Go truncates an
   error's text but not `<nil>`.

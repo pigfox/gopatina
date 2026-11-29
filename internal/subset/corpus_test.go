@@ -118,10 +118,10 @@ func TestErrorPatterns(t *testing.T) {
 		}
 	}
 	rejected := map[string]string{
-		"func h() (int, error) { return 1, errors.New(\"x\") }\nfunc main() { h() }": "must be the zero value",
-		"func h() (int, error) { var e error; return 1, e }\nfunc main() { h() }":    "a value returned together with an error that may be non-nil must be the zero value",
-		"func h() (n int, err error) { return }\nfunc main() { h() }":                "a bare return in a function that returns an error",
-		"func k(int, error) {}\nfunc main() { k(f()) }":                              "the results of f used here other than as v..., err := f(...)",
+		"func h() (int, error) { return 1, errors.New(\"x\") }\nfunc main() { v, _ := h(); fmt.Println(v) }": "must be the zero value",
+		"func h() (int, error) { var e error; return 1, e }\nfunc main() { h() }":                            "a value returned together with an error that may be non-nil must be the zero value",
+		"func h() (n int, err error) { return }\nfunc main() { h() }":                                        "a bare return in a function that returns an error",
+		"func k(int, error) {}\nfunc main() { k(f()) }":                                                      "the results of f used here other than as v..., err := f(...)",
 	}
 	for src, want := range rejected {
 		if got := check(t, head+src+"\n"); !strings.Contains(got, want) {
