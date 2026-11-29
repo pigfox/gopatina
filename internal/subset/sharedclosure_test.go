@@ -45,3 +45,52 @@ func main() {
 		}
 	}
 }
+
+// TestSharedGlobals checks which package-level variables goroutines share
+// (RFC 0002, step 3c): a changed number or string a goroutine reaches,
+// through a literal, a function or a method; not one only main changes,
+// nor one nothing changes.
+func TestSharedGlobals(t *testing.T) {
+	src := `package main
+
+import "sync"
+
+var a, b, c, mainOnly int
+var s = "x"
+var fixed = 2
+
+type T struct{ n int }
+
+func (t *T) Bump() { c++ }
+
+func incA() { a++ }
+
+func setS() { s = "y" }
+
+func main() {
+	mainOnly = fixed
+	var wg sync.WaitGroup
+	wg.Go(func() { incA() })
+	wg.Wait()
+	done := make(chan bool)
+	go func() { b++; setS(); done <- true }()
+	<-done
+}
+`
+	pkg, err := load.Source("/sg", "main.go", src, "go1.25")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for v := range SharedGlobals(pkg) {
+		got[v.Name()] = true
+	}
+	for name, want := range map[string]bool{"a": true, "s": true, "mainOnly": false, "fixed": false, "c": false} {
+		if got[name] != want {
+			t.Errorf("SharedGlobals has %s = %v, want %v", name, got[name], want)
+		}
+	}
+	if len(SharedGlobals(pkg)) != len(got) {
+		t.Error("a second call gives another result") // the cached one
+	}
+}

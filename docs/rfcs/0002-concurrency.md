@@ -18,7 +18,9 @@
   3a is in place: local typed atomics of sync/atomic, SeqCst
   (testdata/golden/atomics). Step 3b is in place: a Mutex owning the
   fields it guards, with the amendment to decision 5 below
-  (testdata/golden/mutex*); 3c (shared globals) follows.
+  (testdata/golden/mutex*). Step 3c is in place: changed package-level
+  numbers, bools and strings a goroutine reaches are one static behind a
+  lock (testdata/golden/shared_globals).
 - **Author(s):** Peter Sjolin; revised by GoPatina contributors
 - **Created:** 2026-11-16
 - **Discussion:** this file's pull request, and issues labelled `rfc`
@@ -185,16 +187,20 @@ Each is written into the implementation and tested.
    Go and in Rust, and treats any run whose output, standard error or exit
    status differs as a defect, never a retry.
 
-## Known refusals until step 3
+## Package-level variables a goroutine reaches
 
-**Package-level variables a goroutine reaches.** A package-level variable
-the program changes is a thread-local cell (RFC 0010), and one holding an
-interface value a thread-local static (RFC 0012): each thread has its own.
-Go's goroutines share one, so a goroutine that reaches such a variable,
-through any function it calls, is refused, naming the variable
-(testdata/reject/goroutine_global). Step 3 gives shared globals one static
-behind a lock or atomics. A package-level variable nothing changes is a
-plain static every thread shares, and is allowed. The difftest's goroutine
+A package-level variable the program changes is a thread-local cell (RFC
+0010), and one holding an interface value a thread-local static (RFC 0012):
+each thread has its own. Go's goroutines share one. Step 3c makes a changed
+number, bool or string that a goroutine reaches, through any function or
+method it calls, an `rt::Shared` static: one value for every thread, behind
+a lock each read and write takes and releases within the call, with the
+thread-local cell's get, set and with_borrow, so the code that uses it is
+unchanged. Each variable has its own lock; for a race-free program, whose
+accesses channels or a WaitGroup order, that is the same as one lock, since
+every access is one locked step either way. An interface value a goroutine
+reaches is still refused, naming the variable. A package-level variable
+nothing changes is a plain static every thread shares, and is allowed. The difftest's goroutine
 check (every tenth batch run with its main in a goroutine, which must be
 refused for this reason or print Go's output) catches a goroutine that
 would see its own copy.

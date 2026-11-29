@@ -10,6 +10,10 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Package-level variables goroutines share, step 3c of RFC 0002.** A
+  changed package-level number, bool or string that a goroutine reaches is
+  one static behind a lock, where it was refused before. An interface value
+  a goroutine reaches is still refused.
 - **Goroutines sharing a closure (RFC 0002 with RFC 0018).** A goroutine
   may use a closure of its function that changes nothing and uses only
   numbers, bools, strings and handles: a move closure each goroutine

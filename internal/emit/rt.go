@@ -2169,6 +2169,47 @@ impl AtomicBool {
 `,
 	},
 	{
+		name: "Shared",
+		code: `/// A package-level variable goroutines share (RFC 0002, step 3c): one
+/// value for every thread, as Go's goroutines share the variable, behind a
+/// lock each read and write takes and releases within the call, so no
+/// lock is held while other code runs. A race-free Go program orders its
+/// accesses with channels or a WaitGroup; each one is then the same here.
+pub struct Shared<T>(std::sync::Mutex<T>);
+
+impl<T> Shared<T> {
+    /// The variable, holding v.
+    pub const fn new(v: T) -> Self {
+        Shared(std::sync::Mutex::new(v))
+    }
+
+    fn value(&self) -> std::sync::MutexGuard<'_, T> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// x = v.
+    pub fn set(&self, v: T) {
+        *self.value() = v;
+    }
+}
+
+impl<T: Copy> Shared<T> {
+    /// A read of x.
+    pub fn get(&self) -> T {
+        *self.value()
+    }
+}
+
+impl<T: Clone> Shared<T> {
+    /// f of a copy of x, read under the lock and used after it.
+    pub fn with_borrow<R>(&self, f: impl FnOnce(&T) -> R) -> R {
+        let v = self.value().clone();
+        f(&v)
+    }
+}
+`,
+	},
+	{
 		name: "Mutex",
 		deps: []string{"Chan"},
 		code: `/// Go's sync.Mutex owning the fields it guards (RFC 0002, step 3b,

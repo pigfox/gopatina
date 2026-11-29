@@ -166,6 +166,15 @@ func (g *gen) globalDecl(s *ast.ValueSpec) {
 			}
 			lazy := &call{head: "std::sync::LazyLock::new", open: "(", close: ")", args: []node{init}}
 			g.stmtLine(vis+"static "+name+": std::sync::LazyLock<"+rt+"> = ", lazy, ";")
+		case subset.SharedGlobals(g.pkg)[v]:
+			// Shared by goroutines (RFC 0002, step 3c): one value, behind
+			// a lock, with a thread-local cell's get, set and with_borrow.
+			g.rt["Shared"] = true
+			typ, zero := rt, g.constZero(v.Type())
+			if g.globals[v] == subset.GlobalString {
+				typ, zero = "String", "String::new()"
+			}
+			g.line(vis + "static " + name + ": rt::Shared<" + typ + "> = rt::Shared::new(" + zero + ");")
 		case g.globals[v] == subset.GlobalCell:
 			g.line("thread_local! {")
 			g.line("    " + vis + "static " + name + ": std::cell::Cell<" + rt + "> = const { std::cell::Cell::new(" + g.constZero(v.Type()) + ") };")
