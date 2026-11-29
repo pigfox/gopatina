@@ -70,8 +70,8 @@ func KindOf(t types.Type) Kind {
 		}
 		return PointerKind
 	case *types.Named:
-		if subset.IsWaitGroup(t) || subset.AtomicType(t) != "" {
-			return Value // a handle, as a channel is (RFC 0002, steps 1b and 3a)
+		if subset.IsWaitGroup(t) || subset.AtomicType(t) != "" || subset.Guarded(t) {
+			return Value // a handle, as a channel is (RFC 0002, steps 1b, 3a and 3b)
 		}
 		if t.Obj().Pkg() == nil {
 			return Value // error, an interface value (RFC 0012)

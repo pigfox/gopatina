@@ -69,6 +69,7 @@ func Check(pkg *load.Package) []diag.Diagnostic {
 		c.file(f)
 	}
 	c.checkGlobals()
+	c.checkGuards() // RFC 0002, step 3b
 	c.checkIfaces()
 	c.checkPtrs()
 	c.checkFusion()
@@ -254,6 +255,9 @@ func (c *checker) typeSpec(s *ast.TypeSpec, top bool) {
 		if isChan(t) {
 			c.unsupported(f, "a struct field of channel type (step 1 of RFC 0002)")
 			continue
+		}
+		if IsMutex(t) {
+			continue // a guarded struct's mutex (mutexes.go)
 		}
 		c.typ(f.Type, pointee(t), false) // a pointer field is a heap pointer (RFC 0013)
 	}
@@ -1621,6 +1625,9 @@ func (c *checker) localPath(path string) bool {
 func (c *checker) deferStmt(s *ast.DeferStmt) {
 	if WaitGroupCall(c.pkg.Info, s.Call) == "Done" {
 		return // defer wg.Done() (RFC 0002, step 1b)
+	}
+	if Guards(c.pkg).Deferred[s] {
+		return // defer c.mu.Unlock(): the guard is held to the function's end (RFC 0002, step 3b)
 	}
 	if lit, ok := ast.Unparen(s.Call.Fun).(*ast.FuncLit); ok {
 		if len(s.Call.Args) > 0 {

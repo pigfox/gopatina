@@ -16,8 +16,9 @@
   place: a local sync.WaitGroup (testdata/golden/waitgroup*). Step 2 is
   in place: select, time.After and timers (testdata/golden/select*). Step
   3a is in place: local typed atomics of sync/atomic, SeqCst
-  (testdata/golden/atomics); 3b (a Mutex owning the fields it guards) and
-  3c (shared globals) follow.
+  (testdata/golden/atomics). Step 3b is in place: a Mutex owning the
+  fields it guards, with the amendment to decision 5 below
+  (testdata/golden/mutex*); 3c (shared globals) follows.
 - **Author(s):** Peter Sjolin; revised by GoPatina contributors
 - **Created:** 2026-11-16
 - **Discussion:** this file's pull request, and issues labelled `rfc`
@@ -242,6 +243,19 @@ refused in patina mode.
    becomes `Mutex<CFields>`: the checker requires that every access to a
    guarded field is between `Lock` and `Unlock` (or after `defer Unlock`) in
    the same function, which is the pattern of all three corpus programs.
+
+   **Amendment (the coordinator, 2026-11-28):** "a guarded field may be
+   read or written without the lock only where the checker proves no other
+   goroutine can be live. Concretely: in main, after a wg.Wait() whose
+   WaitGroup counted every goroutine the program started; with no go
+   statement between that Wait and the access, or anywhere after it.
+   Anything it can't prove stays refused by name. That is Go's
+   happens-before for Wait." Go by Example's mutexes prints its counters
+   that way. The checker proves it when every goroutine of the program is
+   started in main before the Wait, by wg.Go on the same WaitGroup or by a
+   go statement of a literal whose first statement is defer wg.Done(),
+   right after wg.Add(1); the statement using the field is a simple one,
+   which takes the lock for itself and calls no function of the program.
 6. **Deadlock: detect it and print Go's message (recommended), or let the
    program hang.** A hang is worse in tests and in use, and Go's message is
    part of its behaviour.

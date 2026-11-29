@@ -147,6 +147,12 @@ func (w *walker) place(e ast.Expr) (ev event, ok bool) {
 			if w.info().Selections[x] == nil || w.info().Selections[x].Kind() != types.FieldVal {
 				return ev, false
 			}
+			if subset.MutexField(w.info().Selections[x].Recv()) != nil {
+				// A field a sync.Mutex guards is its guard's, not a place
+				// of the struct's variable (RFC 0002, step 3b): changing it
+				// through the guard leaves the handle unchanged.
+				return ev, false
+			}
 			ev.whole = false
 			if _, isPtr := w.info().Types[x.X].Type.(*types.Pointer); isPtr {
 				deref = true

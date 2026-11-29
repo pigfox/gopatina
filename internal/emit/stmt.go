@@ -199,7 +199,7 @@ func (g *gen) funcBody(fd *ast.FuncDecl, obj *types.Func, sig *types.Signature, 
 		g.recoveringBody(fd, sig)
 		return
 	}
-	if hasDefer(fd.Body) {
+	if g.hasDefer(fd.Body) {
 		g.rt["Defers"] = true
 		g.deferred = g.lnames.name("", func(string) string { return "deferred" })
 		g.line("let mut " + g.deferred + " = rt::Defers::default();")
@@ -207,15 +207,16 @@ func (g *gen) funcBody(fd *ast.FuncDecl, obj *types.Func, sig *types.Signature, 
 	g.bodyTo(fd.Body.List, true, fd.Body.Rbrace)
 }
 
-// hasDefer reports whether body defers a call.
-func hasDefer(body *ast.BlockStmt) bool {
+// hasDefer reports whether body defers a call, other than a sync.Mutex's
+// Unlock, which is its guard's end (RFC 0002, step 3b).
+func (g *gen) hasDefer(body *ast.BlockStmt) bool {
 	found := false
 	ast.Inspect(body, func(n ast.Node) bool {
 		if _, lit := n.(*ast.FuncLit); lit {
 			return false // a goroutine's defers are its own (RFC 0002, step 1b)
 		}
-		_, ok := n.(*ast.DeferStmt)
-		found = found || ok
+		d, ok := n.(*ast.DeferStmt)
+		found = found || ok && !subset.Guards(g.pkg).Deferred[d]
 		return !found
 	})
 	return found
@@ -754,6 +755,9 @@ func (g *gen) block(b *ast.BlockStmt) {
 func (g *gen) stmt(s ast.Stmt) {
 	if g.skip[s] {
 		return // a field set to nil just after its take (RFC 0017, step 6)
+	}
+	if g.mutexStmt(s) {
+		return // RFC 0002, step 3b
 	}
 	if ec := g.errs.Calls[s]; ec != nil && ec.General {
 		g.generalCall(ec) // an if statement's init (RFC 0012)

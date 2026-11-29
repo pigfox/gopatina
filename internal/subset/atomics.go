@@ -86,7 +86,7 @@ func methodsOnlyProblem(info *types.Info, v *types.Var, body *ast.BlockStmt, wha
 }
 
 // isHandle reports whether t is a value goroutines share by handle: a
-// channel, a WaitGroup or an atomic value.
+// channel, a WaitGroup, an atomic value or a struct a sync.Mutex guards.
 func isHandle(t types.Type) bool {
-	return isChan(t) || IsWaitGroup(t) || AtomicType(t) != ""
+	return isChan(t) || IsWaitGroup(t) || AtomicType(t) != "" || Guarded(t)
 }

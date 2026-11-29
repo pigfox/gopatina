@@ -165,6 +165,11 @@ func (g *gen) place(e ast.Expr) node {
 		}
 		return text(g.varName(g.localVar(x)))
 	case *ast.SelectorExpr:
+		if gd := subset.Guards(g.pkg).Access[x]; gd != nil {
+			// A field its sync.Mutex guards, through the guard held
+			// (RFC 0002, step 3b).
+			return atom{g.guardNames[gd] + "." + g.fields[g.info.Selections[x].Obj().(*types.Var)], precPostfix}
+		}
 		base := ast.Unparen(x.X)
 		if st, ok := base.(*ast.StarExpr); ok {
 			base = st.X
@@ -887,6 +892,18 @@ func (g *gen) compositeOf(e *ast.CompositeLit, t types.Type) node {
 	}
 	u := t.Underlying().(*types.Struct)
 	lit := &structLit{name: g.rustType(t)}
+	if subset.Guarded(t) {
+		// The fields, in the Mutex that owns them (RFC 0002, step 3b).
+		lit.name += "Fields"
+		lit = g.structFields(e, u, lit)
+		return &call{head: "rt::Mutex::new", open: "(", close: ")", args: []node{lit}}
+	}
+	return g.structFields(e, u, lit)
+}
+
+// structFields fills lit, the struct literal of e, of struct type u.
+func (g *gen) structFields(e *ast.CompositeLit, u *types.Struct, lit *structLit) *structLit {
+	t := g.typeOf(e)
 	set := map[int]bool{}
 	for i, el := range e.Elts {
 		idx := i
@@ -903,7 +920,11 @@ func (g *gen) compositeOf(e *ast.CompositeLit, t types.Type) node {
 		set[idx] = true
 		lit.fields = append(lit.fields, fieldInit{name: g.fields[u.Field(idx)], value: g.owned(val)})
 	}
-	if len(set) < u.NumFields() {
+	fields := u.NumFields()
+	if subset.Guarded(t) {
+		fields-- // its sync.Mutex is the struct
+	}
+	if len(set) < fields {
 		if n, ok := types.Unalias(t).(*types.Named); ok && len(g.dropFields(n.Obj())) > 0 {
 			// A type with a Drop has no ..Default::default() (E0509):
 			// every field, the others zero.

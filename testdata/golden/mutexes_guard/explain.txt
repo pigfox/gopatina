@@ -1,0 +1,4 @@
+./main.go:21:7: receiver c is a shared borrow: Inc only reads it
+./main.go:35:7: receiver c is a shared borrow: Value only reads it
+./main.go:42:7: receiver c is a shared borrow: Label only reads it
+./main.go:52:7: receiver c is a shared borrow: Big only reads it

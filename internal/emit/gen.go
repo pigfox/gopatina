@@ -60,6 +60,8 @@ type gen struct {
 	hoisting ast.Stmt
 	// deferred names the function's rt::Defers, when it defers a call.
 	deferred     string
+	guardNames   map[*subset.Guard]string // a held sync.Mutex's guard (RFC 0002, step 3b)
+	lockedWhole  map[ast.Stmt]bool        // a statement of main written inside its lock (mutexes.go)
 	inGlobalStmt bool
 	modules      []Module    // the other packages' Rust modules, once written
 	ifc          *ifaceState // interface values (RFC 0012, iface.go)
@@ -566,8 +568,15 @@ func (g *gen) typeDecl(d *ast.GenDecl, s *ast.TypeSpec) {
 		return
 	}
 	st := obj.Type().Underlying().(*types.Struct)
+	guarded := subset.MutexField(obj.Type()) != nil
+	name := g.types[obj]
+	if guarded {
+		name += "Fields" // the fields its sync.Mutex owns (RFC 0002, step 3b)
+	}
 	derives := "Clone, Default, PartialEq"
-	if borrow.KindOf(obj.Type()) == borrow.Copy {
+	if guarded {
+		derives = "Default"
+	} else if borrow.KindOf(obj.Type()) == borrow.Copy {
 		derives = "Clone, Copy, Default, PartialEq"
 	}
 	if g.api != nil && obj.Exported() && obj.Pkg() == g.pkg.Types && debuggable(obj.Type(), map[types.Type]bool{}) {
@@ -577,9 +586,9 @@ func (g *gen) typeDecl(d *ast.GenDecl, s *ast.TypeSpec) {
 	g.line("#[derive(" + derives + ")]")
 	vis := g.vis(obj.Exported())
 	if st.NumFields() == 0 {
-		g.line(vis + "struct " + g.types[obj] + " {}")
+		g.line(vis + "struct " + name + " {}")
 	} else {
-		g.line(vis + "struct " + g.types[obj] + " {")
+		g.line(vis + "struct " + name + " {")
 		g.ind++
 		fieldDocs := map[string]*ast.CommentGroup{}
 		fieldComments := map[string]*ast.CommentGroup{}
@@ -599,6 +608,9 @@ func (g *gen) typeDecl(d *ast.GenDecl, s *ast.TypeSpec) {
 		}
 		for i := 0; i < st.NumFields(); i++ {
 			f := st.Field(i)
+			if subset.IsMutex(f.Type()) {
+				continue // the Mutex that owns the others
+			}
 			fvis := g.vis(f.Exported())
 			field := fvis + g.fields[f] + ": " + g.rustType(f.Type()) + ","
 			if c := fieldComments[f.Name()]; c != nil && len(c.List) == 1 {
@@ -612,6 +624,11 @@ func (g *gen) typeDecl(d *ast.GenDecl, s *ast.TypeSpec) {
 		flush()
 		g.ind--
 		g.line("}")
+	}
+	if guarded {
+		g.rt["Mutex"] = true
+		g.line("")
+		g.line(vis + "type " + g.types[obj] + " = rt::Mutex<" + name + ">;")
 	}
 	g.chainDrop(obj, st)
 	g.methods(obj)
