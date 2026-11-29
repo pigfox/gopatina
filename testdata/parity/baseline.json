@@ -2,16 +2,16 @@
   "programs": 190,
   "skipped": 53,
   "tested": 137,
-  "accepted": 75,
-  "compiled": 75,
-  "matched": 75,
-  "linted": 75,
-  "lint_clean": 73,
+  "accepted": 82,
+  "compiled": 82,
+  "matched": 82,
+  "linted": 82,
+  "lint_clean": 80,
   "rates": {
-    "accepted": 54.7,
-    "compiled": 54.7,
-    "lint_clean": 97.3,
-    "matched": 54.7
+    "accepted": 59.9,
+    "compiled": 59.9,
+    "lint_clean": 97.6,
+    "matched": 59.9
   },
   "skips": {
     "does not build with Go": 6,
@@ -229,14 +229,6 @@
       ]
     },
     {
-      "fingerprint": "printing a pointer of type *main._, which has no String or Error method (fmt prints \u0026{...} for a pointer to a struct, and an address for any other or inside another value) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/structs",
-        "gotour/methods/indirection",
-        "gotour/moretypes/struct-literals"
-      ]
-    },
-    {
       "fingerprint": "the address of _ kept where its object would have more than one owner is not supported in patina mode yet",
       "programs": [
         "gobyexample/command-line-flags",
@@ -355,20 +347,6 @@
       "programs": [
         "gotour/moretypes/array",
         "gotour/moretypes/slices-pointers"
-      ]
-    },
-    {
-      "fingerprint": "printing a value of type (float64, error) is not supported in patina mode yet",
-      "programs": [
-        "gotour/methods/exercise-errors",
-        "gotour/solutions/errors"
-      ]
-    },
-    {
-      "fingerprint": "printing an interface value in a program that converts *main._ to one: printing a pointer of type *main._, which has no String or Error method (fmt prints \u0026{...} for a pointer to a struct, and an address for any other or inside another value) is not supported in patina mode yet",
-      "programs": [
-        "gotour/methods/interface-values",
-        "gotour/methods/interface-values-with-nil"
       ]
     },
     {
@@ -1050,12 +1028,6 @@
       ]
     },
     {
-      "fingerprint": "package runtime is not supported in patina mode yet",
-      "programs": [
-        "gotour/flowcontrol/switch"
-      ]
-    },
-    {
       "fingerprint": "panic with an error value: printing an interface value in a program that converts *strconv.NumError to one: printing a value whose Error method may panic is not supported in patina mode yet",
       "programs": [
         "gobyexample/xml"
@@ -1071,18 +1043,6 @@
       "fingerprint": "printing _ value of type []main._ is not supported in patina mode yet",
       "programs": [
         "gobyexample/sorting-by-functions"
-      ]
-    },
-    {
-      "fingerprint": "printing a value of type (_ int, _ int) is not supported in patina mode yet",
-      "programs": [
-        "gotour/basics/named-results"
-      ]
-    },
-    {
-      "fingerprint": "printing a value of type (r uint32, g uint32, b uint32, a uint32) is not supported in patina mode yet",
-      "programs": [
-        "gotour/methods/images"
       ]
     },
     {
@@ -1197,36 +1157,6 @@
       "fingerprint": "the copy built-in is not supported in patina mode yet",
       "programs": [
         "gobyexample/slices"
-      ]
-    },
-    {
-      "fingerprint": "the format %+_ with a value of type *main._ is not supported in patina mode yet",
-      "programs": [
-        "gotour/methods/methods-with-pointer-receivers"
-      ]
-    },
-    {
-      "fingerprint": "the format %T with a value of type bool is not supported in patina mode yet",
-      "programs": [
-        "gotour/basics/basic-types"
-      ]
-    },
-    {
-      "fingerprint": "the format %T with a value of type complex128 is not supported in patina mode yet",
-      "programs": [
-        "gotour/basics/basic-types"
-      ]
-    },
-    {
-      "fingerprint": "the format %T with a value of type int is not supported in patina mode yet",
-      "programs": [
-        "gotour/basics/type-inference"
-      ]
-    },
-    {
-      "fingerprint": "the format %T with a value of type uint64 is not supported in patina mode yet",
-      "programs": [
-        "gotour/basics/basic-types"
       ]
     },
     {
@@ -2021,7 +1951,6 @@
       "name": "gobyexample/structs",
       "stage": "refused",
       "fingerprints": [
-        "printing a pointer of type *main._, which has no String or Error method (fmt prints \u0026{...} for a pointer to a struct, and an address for any other or inside another value) is not supported in patina mode yet",
         "an anonymous struct type is not supported in patina mode yet"
       ]
     },
@@ -2179,9 +2108,6 @@
         "uses the standard package math/cmplx, which patina mode does not support yet",
         "type complex128 is not supported in patina mode yet",
         "a complex number is not supported in patina mode yet",
-        "the format %T with a value of type bool is not supported in patina mode yet",
-        "the format %T with a value of type uint64 is not supported in patina mode yet",
-        "the format %T with a value of type complex128 is not supported in patina mode yet",
         "the format %v with a value of type complex128 is not supported in patina mode yet"
       ]
     },
@@ -2222,10 +2148,9 @@
     },
     {
       "name": "gotour/basics/named-results",
-      "stage": "refused",
-      "fingerprints": [
-        "printing a value of type (_ int, _ int) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/basics/numeric-constants",
@@ -2252,10 +2177,9 @@
     },
     {
       "name": "gotour/basics/type-inference",
-      "stage": "refused",
-      "fingerprints": [
-        "the format %T with a value of type int is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/basics/variables",
@@ -2389,10 +2313,9 @@
     },
     {
       "name": "gotour/flowcontrol/switch",
-      "stage": "refused",
-      "fingerprints": [
-        "package runtime is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/flowcontrol/switch-evaluation-order",
@@ -2439,7 +2362,6 @@
       "name": "gotour/methods/exercise-errors",
       "stage": "refused",
       "fingerprints": [
-        "printing a value of type (float64, error) is not supported in patina mode yet",
         "the results of _ used here other than as v..., err := _(...) or return _(...)"
       ]
     },
@@ -2470,16 +2392,14 @@
         "uses the standard package image/color, which patina mode does not support yet",
         "uses the standard package image, which patina mode does not support yet",
         "uses the standard package internal/strconv, which patina mode does not support yet",
-        "printing a value whose String method may panic is not supported in patina mode yet",
-        "printing a value of type (r uint32, g uint32, b uint32, a uint32) is not supported in patina mode yet"
+        "printing a value whose String method may panic is not supported in patina mode yet"
       ]
     },
     {
       "name": "gotour/methods/indirection",
-      "stage": "refused",
-      "fingerprints": [
-        "printing a pointer of type *main._, which has no String or Error method (fmt prints \u0026{...} for a pointer to a struct, and an address for any other or inside another value) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/methods/indirection-values",
@@ -2489,17 +2409,15 @@
     },
     {
       "name": "gotour/methods/interface-values",
-      "stage": "refused",
-      "fingerprints": [
-        "printing an interface value in a program that converts *main._ to one: printing a pointer of type *main._, which has no String or Error method (fmt prints \u0026{...} for a pointer to a struct, and an address for any other or inside another value) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/methods/interface-values-with-nil",
-      "stage": "refused",
-      "fingerprints": [
-        "printing an interface value in a program that converts *main._ to one: printing a pointer of type *main._, which has no String or Error method (fmt prints \u0026{...} for a pointer to a struct, and an address for any other or inside another value) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/methods/interfaces",
@@ -2544,10 +2462,9 @@
     },
     {
       "name": "gotour/methods/methods-with-pointer-receivers",
-      "stage": "refused",
-      "fingerprints": [
-        "the format %+_ with a value of type *main._ is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/methods/nil-interface-values",
@@ -2750,8 +2667,7 @@
       "stage": "refused",
       "fingerprints": [
         "a *_ with more than one owner (a package-level variable holds it) is not supported in patina mode yet",
-        "a pointer here (RFC N supports pointers in variables, parameters, results and fields) is not supported in patina mode yet",
-        "printing a pointer of type *main._, which has no String or Error method (fmt prints \u0026{...} for a pointer to a struct, and an address for any other or inside another value) is not supported in patina mode yet"
+        "a pointer here (RFC N supports pointers in variables, parameters, results and fields) is not supported in patina mode yet"
       ]
     },
     {
@@ -2781,7 +2697,6 @@
       "stage": "refused",
       "fingerprints": [
         "converting to an interface a value whose _ method may panic is not supported in patina mode yet",
-        "printing a value of type (float64, error) is not supported in patina mode yet",
         "the results of _ used here other than as v..., err := _(...) or return _(...)"
       ]
     },

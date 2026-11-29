@@ -1,0 +1,4 @@
+./main.go:25:6: pointers of type *Square are never shared: each has one owner (RFC 0016)
+./main.go:29:7: receiver s is a shared borrow: Area only reads it
+./main.go:40:11: parameter p is an exclusive borrow: move changes it, and the caller sees the change
+./main.go:58:15: parameter s is a shared borrow: describe only reads it

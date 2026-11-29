@@ -345,11 +345,11 @@ pub fn iface_show(x: &Iface) -> String {
         None => String::from("<nil>"),
         Some(Dyn::PtrFail(v)) => rt::show_ref(v, Fail::error),
         Some(Dyn::PtrCode(v)) => rt::show_opt(v, |x| code_error(x.as_ref())),
-        Some(Dyn::PtrBox(v)) => unreachable!("fmt prints the address of a *main.Box"),
+        Some(Dyn::PtrBox(v)) => rt::show_ptr(v, show_box2),
         Some(Dyn::PtrTemp(v)) => unreachable!("fmt prints the address of a *main.Temp"),
         Some(Dyn::Pt(v)) => format!("{{{} {}}}", v.x, v.y),
-        Some(Dyn::PtrPair(v)) => unreachable!("fmt prints the address of a *main.Pair"),
-        Some(Dyn::PtrMaybe(v)) => unreachable!("fmt prints the address of a *main.Maybe"),
+        Some(Dyn::PtrPair(v)) => rt::show_ptr(v, show_pair),
+        Some(Dyn::PtrMaybe(v)) => rt::show_ptr(v, show_maybe),
         Some(Dyn::PtrNode(v)) => unreachable!("fmt prints the address of a *main.Node"),
         Some(Dyn::FmtWrapError(v)) => v.msg.clone(),
     }
@@ -523,4 +523,37 @@ pub fn dyn_grow(x: &mut Iface, a0: i64) {
 /// The error of a call that returns only an error.
 pub fn iface_err(r: Result<(), Iface>) -> Iface {
     r.err().unwrap_or_default()
+}
+
+/// %v of a Box: {f1 f2 ...}, each field by its %v.
+fn show_box2(s: &Box2) -> String {
+    format!("{{{} {}}}", s.w, s.h)
+}
+
+/// %v of a Maybe: {f1 f2 ...}, each field by its %v.
+fn show_maybe(s: &Maybe) -> String {
+    format!("{{{}}}", s.n)
+}
+
+/// %v of a Pair: {f1 f2 ...}, each field by its %v.
+fn show_pair(s: &Pair) -> String {
+    format!("{{{} {} {}}}", s.a, s.b, s.tag)
+}
+
+impl rt::PtrShow<Box2> for Box2 {
+    fn shown(&self) -> Option<&Box2> {
+        Some(self)
+    }
+}
+
+impl rt::PtrShow<Maybe> for Maybe {
+    fn shown(&self) -> Option<&Maybe> {
+        Some(self)
+    }
+}
+
+impl rt::PtrShow<Pair> for Pair {
+    fn shown(&self) -> Option<&Pair> {
+        Some(self)
+    }
 }

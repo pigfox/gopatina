@@ -695,6 +695,11 @@ func (g *gen) verb(v subset.Verb, e ast.Expr) (spec string, arg node, lit string
 	if isErrorType(t) {
 		return "{}", g.ifaceVerb('T', e), ""
 	}
+	if v.Verb == 'T' && !subset.IsIface(t) {
+		// The static type, Go's name for it; the checker takes only a
+		// variable or a constant, whose evaluation does nothing.
+		return "", nil, goTypeName(t)
+	}
 	plain := v.Width < 0 && v.Prec < 0 && !v.Plus && !v.Minus && !v.Zero
 	if v.Verb == 'q' {
 		// strconv.Quote of the string, or of the String or Error method's
@@ -875,10 +880,13 @@ func (g *gen) verb(v subset.Verb, e ast.Expr) (spec string, arg node, lit string
 	case isMapType(t):
 		flags(false)
 		arg = g.mapShow(t.Underlying().(*types.Map), g.ref(e))
+	case subset.PtrStructPrint(t):
+		// &{f1 f2 ...}, or <nil> (the checker allows plain %v and %+v).
+		arg = g.ptrStructShow(g.ref(e), t, v.Plus)
 	case isStruct(t):
-		// {f1 f2 ...}, each field by its %v (the checker allows plain %v
-		// only), through the struct's show_ function.
-		arg = &call{head: g.showFn(t), open: "(", close: ")", args: []node{g.ref(e)}}
+		// {f1 f2 ...}, each field by its %v, or {Name:f1 ...} for %+v (the
+		// checker allows only these), through the struct's show_ function.
+		arg = &call{head: g.showFnOf(t, v.Plus), open: "(", close: ")", args: []node{g.ref(e)}}
 	default: // strings, booleans, errors
 		flags(false)
 		arg = g.formatDisplay(e)

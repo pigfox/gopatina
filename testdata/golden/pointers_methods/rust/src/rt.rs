@@ -58,3 +58,61 @@ fn go_panic_message(msg: &str) -> String {
     }
     msg.to_string()
 }
+
+/// A pointer to a struct of the program, in any of the forms patina mode
+/// gives one (RFC 0013, RFC 0017): the struct it points to, or None for
+/// nil.
+pub trait PtrShow<T> {
+    fn shown(&self) -> Option<&T>;
+}
+
+impl<T> PtrShow<T> for &T {
+    fn shown(&self) -> Option<&T> {
+        Some(self)
+    }
+}
+
+impl<T> PtrShow<T> for &mut T {
+    fn shown(&self) -> Option<&T> {
+        Some(self)
+    }
+}
+
+impl<T> PtrShow<T> for Box<T> {
+    fn shown(&self) -> Option<&T> {
+        Some(self)
+    }
+}
+
+impl<T> PtrShow<T> for Option<Box<T>> {
+    fn shown(&self) -> Option<&T> {
+        self.as_deref()
+    }
+}
+
+impl<T> PtrShow<T> for Option<&T> {
+    fn shown(&self) -> Option<&T> {
+        self.as_deref()
+    }
+}
+
+impl<T> PtrShow<T> for Option<&mut T> {
+    fn shown(&self) -> Option<&T> {
+        self.as_deref()
+    }
+}
+
+impl<T> PtrShow<T> for Option<T> {
+    fn shown(&self) -> Option<&T> {
+        self.as_ref()
+    }
+}
+
+/// %v of a pointer to a struct with no String or Error method, at the top
+/// level of what fmt prints: & and the struct's %v, or <nil> for nil.
+pub fn show_ptr<T, P: PtrShow<T>>(p: &P, show: impl FnOnce(&T) -> String) -> String {
+    match p.shown() {
+        Some(v) => format!("&{}", show(v)),
+        None => String::from("<nil>"),
+    }
+}

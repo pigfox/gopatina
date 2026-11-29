@@ -221,7 +221,7 @@ pub fn iface_show(x: &Iface) -> String {
     match x.as_deref() {
         None => String::from("<nil>"),
         Some(Dyn::PtrNotFound(v)) => rt::show_ref(v, NotFound::error),
-        Some(Dyn::PtrRect(v)) => unreachable!("fmt prints the address of a *main.Rect"),
+        Some(Dyn::PtrRect(v)) => rt::show_ptr(v, show_rect),
         Some(Dyn::PtrSq(v)) => rt::show_ref(v, Sq::string),
         Some(Dyn::FmtWrapError(v)) => v.msg.clone(),
     }
@@ -338,4 +338,15 @@ pub fn dyn_area(x: &Iface) -> i64 {
 /// The error of a call that returns only an error.
 pub fn iface_err(r: Result<(), Iface>) -> Iface {
     r.err().unwrap_or_default()
+}
+
+/// %v of a Rect: {f1 f2 ...}, each field by its %v.
+fn show_rect(s: &Rect) -> String {
+    format!("{{{} {}}}", s.w, s.h)
+}
+
+impl rt::PtrShow<Rect> for Rect {
+    fn shown(&self) -> Option<&Rect> {
+        Some(self)
+    }
 }

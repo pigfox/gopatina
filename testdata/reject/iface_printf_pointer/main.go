@@ -1,21 +1,22 @@
 // %v of an interface value that can hold a pointer without a String or
-// Error method (found by gopatina-parity in the Go tour's
-// interface-values): Go's fmt prints &{Hello} for it, which patina mode
-// does not print yet, so it is refused as Println's operand is.
+// Error method to other than a struct: Go's fmt prints its address, which
+// patina mode cannot reproduce, so it is refused as Println's operand is.
+// (A pointer to a struct prints as &{...}, which patina mode prints.)
 package main
 
 import "fmt"
 
 type Shower interface{ Show() }
 
-type T struct{ S string }
+type N int
 
-func (t *T) Show() { fmt.Println(t.S) }
+func (n *N) Show() { fmt.Println(int(*n)) }
 
 func describe(s Shower) {
 	fmt.Printf("(%v, %T)\n", s, s)
 }
 
 func main() {
-	describe(&T{S: "Hello"})
+	n := N(3)
+	describe(&n)
 }

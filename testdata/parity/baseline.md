@@ -4,10 +4,10 @@
 
 | of 137 tested | programs | rate |
 |---|---|---|
-| accepted by patina mode | 75 | 54.7% |
-| compiled to Rust | 75 | 54.7% |
-| output matches Go | 75 | 54.7% |
-| clippy clean (of 75 linted) | 73 | 97.3% |
+| accepted by patina mode | 82 | 59.9% |
+| compiled to Rust | 82 | 59.9% |
+| output matches Go | 82 | 59.9% |
+| clippy clean (of 82 linted) | 80 | 97.6% |
 
 ## Failure clusters, largest first
 
@@ -33,7 +33,6 @@
 | 3 | converting a []byte to a string (patina strings must be valid UTF-N) is not supported in patina mode yet | gobyexample/base64-encoding, gobyexample/reading-files, gobyexample/xml |
 | 3 | defer of a call other than fmt.Print, Println and Printf is not supported in patina mode yet | gobyexample/defer, gobyexample/directories, gobyexample/writing-files |
 | 3 | os.Create is not supported in patina mode yet | gobyexample/defer, gobyexample/panic, gobyexample/writing-files |
-| 3 | printing a pointer of type *main._, which has no String or Error method (fmt prints &{...} for a pointer to a struct, and an address for any other or inside another value) is not supported in patina mode yet | gobyexample/structs, gotour/methods/indirection, gotour/moretypes/struct-literals |
 | 3 | the address of _ kept where its object would have more than one owner is not supported in patina mode yet | gobyexample/command-line-flags, gobyexample/xml, gotour/moretypes/pointers |
 | 3 | time.Now is not supported in patina mode yet | gobyexample/switch, gotour/flowcontrol/switch-evaluation-order, gotour/flowcontrol/switch-with-no-condition |
 | 2 | _ is converted to an interface while it is still used, so its object has two owners | gobyexample/reading-files, gobyexample/xml |
@@ -51,8 +50,6 @@
 | 2 | os.WriteFile is not supported in patina mode yet | gobyexample/directories, gobyexample/writing-files |
 | 2 | printing _ value of type [N]int is not supported in patina mode yet | gobyexample/arrays, gotour/moretypes/array |
 | 2 | printing _ value of type [N]string is not supported in patina mode yet | gotour/moretypes/array, gotour/moretypes/slices-pointers |
-| 2 | printing a value of type (float64, error) is not supported in patina mode yet | gotour/methods/exercise-errors, gotour/solutions/errors |
-| 2 | printing an interface value in a program that converts *main._ to one: printing a pointer of type *main._, which has no String or Error method (fmt prints &{...} for a pointer to a struct, and an address for any other or inside another value) is not supported in patina mode yet | gotour/methods/interface-values, gotour/methods/interface-values-with-nil |
 | 2 | strings.NewReader is not supported in patina mode yet | gotour/methods/reader, gotour/solutions/rot13 |
 | 2 | the results of _ used here other than as v..., err := _(...) or return _(...) | gotour/methods/exercise-errors, gotour/solutions/errors |
 | 2 | type strings.Reader is not supported in patina mode yet | gotour/methods/reader, gotour/solutions/rot13 |
@@ -165,12 +162,9 @@
 | 1 | os.Stdin is converted to an interface, so its object has two owners | gobyexample/line-filters |
 | 1 | os.Stdin is not supported in patina mode yet | gobyexample/line-filters |
 | 1 | package encoding/base64 is not supported in patina mode yet | gobyexample/base64-encoding |
-| 1 | package runtime is not supported in patina mode yet | gotour/flowcontrol/switch |
 | 1 | panic with an error value: printing an interface value in a program that converts *strconv.NumError to one: printing a value whose Error method may panic is not supported in patina mode yet | gobyexample/xml |
 | 1 | printing _ value of type [N][N]int is not supported in patina mode yet | gobyexample/arrays |
 | 1 | printing _ value of type []main._ is not supported in patina mode yet | gobyexample/sorting-by-functions |
-| 1 | printing a value of type (_ int, _ int) is not supported in patina mode yet | gotour/basics/named-results |
-| 1 | printing a value of type (r uint32, g uint32, b uint32, a uint32) is not supported in patina mode yet | gotour/methods/images |
 | 1 | printing a value of type [][]int is not supported _ patina mode yet | gobyexample/regular-expressions |
 | 1 | printing a value of type [][]int is not supported in patina mode yet | gobyexample/slices |
 | 1 | printing a value of type []struct{_ int; _ bool} is not supported in patina mode yet | gotour/moretypes/slice-literals |
@@ -190,11 +184,6 @@
 | 1 | the cap built-in of _ value other than _ channel is not supported in patina mode yet | gotour/moretypes/making-slices |
 | 1 | the clear built-in (Go N.N) is not supported in patina mode yet | gobyexample/maps |
 | 1 | the copy built-in is not supported in patina mode yet | gobyexample/slices |
-| 1 | the format %+_ with a value of type *main._ is not supported in patina mode yet | gotour/methods/methods-with-pointer-receivers |
-| 1 | the format %T with a value of type bool is not supported in patina mode yet | gotour/basics/basic-types |
-| 1 | the format %T with a value of type complex128 is not supported in patina mode yet | gotour/basics/basic-types |
-| 1 | the format %T with a value of type int is not supported in patina mode yet | gotour/basics/type-inference |
-| 1 | the format %T with a value of type uint64 is not supported in patina mode yet | gotour/basics/basic-types |
 | 1 | the format %q with a value of type []byte is not supported in patina mode yet | gotour/methods/reader |
 | 1 | the format %v with a value of type complex128 is not supported in patina mode yet | gotour/basics/basic-types |
 | 1 | the results of Parse used here other than as v..., _ := Parse(...) or return Parse(...) | gobyexample/text-templates |

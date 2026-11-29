@@ -29,11 +29,14 @@ type gen struct {
 	rt   map[string]bool // runtime support items used
 	// shows are the struct types printed with %v, each with its show_
 	// function (structShowItems).
-	shows  map[*types.TypeName]string
-	types  map[*types.TypeName]string
-	funcs  map[*types.Func]string
-	consts map[*types.Const]string
-	fields map[*types.Var]string
+	shows map[showKey]string
+	// ptrShows are the struct types printed through a pointer (&{...}),
+	// each with its rt::PtrShow impl for an owned pointer held unboxed.
+	ptrShows map[*types.TypeName]bool
+	types    map[*types.TypeName]string
+	funcs    map[*types.Func]string
+	consts   map[*types.Const]string
+	fields   map[*types.Var]string
 	// structOwner is the type declared with each struct literal; a named
 	// type with another type's struct (type B A) is an alias of it.
 	structOwner map[*types.Struct]*types.TypeName
