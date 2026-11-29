@@ -1,0 +1,7 @@
+./main.go:16:7: receiver c is a shared borrow: Inc only reads it
+./main.go:16:27: parameter key is a shared borrow: Inc only reads it
+./main.go:22:7: receiver c is a shared borrow: Value only reads it
+./main.go:22:29: parameter key is a shared borrow: Value only reads it
+./main.go:29:7: receiver c is a shared borrow: Bump only reads it
+./main.go:33:7: receiver c is a shared borrow: Forget only reads it
+./main.go:33:30: parameter key is a shared borrow: Forget only reads it

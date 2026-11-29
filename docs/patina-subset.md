@@ -206,8 +206,9 @@ value for a missing key, `v, ok := m[k]` says whether it is there, and
 Printing a map sorts its keys, as `fmt` does, so the output never depends on
 the order of the hash table. The variable has one owner: it is only indexed,
 passed to `delete` or `len`, or printed. Copying it, passing it to a
-function, a nil map (`var m map[K]V`), maps in fields, parameters, results
-and closures, and float keys are refused for now.
+function, a nil map (`var m map[K]V`), maps in parameters, results and
+closures, and float keys are refused for now (maps in fields come with step
+4, below).
 
 **Package-level maps and struct values (RFC 0019, step 2).** A package-level
 map variable made by a map literal where it is declared, which nothing
@@ -225,6 +226,23 @@ build, but may change with the Rust release, so its tests, like Go programs,
 only print what does not depend on it. A body that changes the map it
 ranges over (an element, or `delete`) is refused (RFC 0019, decision 5), as
 is a range over another package's map, for now.
+
+**Maps in struct fields (RFC 0019, step 4).** A named struct's field may be
+a map step 1 takes. Every literal of the struct makes it, by `make` or a map
+literal, so it is never nil: a struct with a map field has no zero value in
+patina mode (`var s S`, `new(S)`, `make([]S, n)`, an array of them, a field
+or a named result of that type are refused). The field is used as a local
+map is: indexed, written, ranged over (without changing it, through the
+field or a method of the struct), passed to `delete` or `len`, or printed;
+it is never copied or reassigned. Copying the struct moves it, as with a
+slice field, since Go's copy would share the map. A map field may be one a
+`sync.Mutex` guards (RFC 0002, step 3b).
+
+**go of a method (RFC 0002, step 3b).** `go c.M(args)` starts a goroutine
+on a method of the program without results, of a local struct a
+`sync.Mutex` guards: the goroutine gets a clone of its handle, the same
+value, as Go's gets `&c`, and the arguments are evaluated at the `go`
+statement.
 
 Not supported yet, each with its own error: goroutines, channels and
 `select` (RFC 0002), maps beyond step 1 of RFC 0019 (below), closures and function values beyond step 1 of

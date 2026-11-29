@@ -37,8 +37,8 @@ func (g *gen) mapKey(k ast.Expr) node {
 	tv := g.info.Types[k]
 	if isStringType(tv.Type) {
 		n := g.strRef(k)
-		if tv.Value != nil {
-			return n // a literal is a &str already
+		if tv.Value != nil || g.isRefVar(k) {
+			return n // a literal, or a borrowed parameter, is a &str already
 		}
 		return atom{"&" + paren(n, precUnary), precUnary}
 	}
@@ -101,7 +101,7 @@ func (g *gen) mapStmt(s ast.Stmt) bool {
 		return false
 	}
 	if as.Tok == token.ASSIGN {
-		g.stmtLine("", &call{recv: text(g.varName(g.rootVar(ix.X))), head: ".insert", open: "(", close: ")", args: []node{g.owned(ix.Index), g.owned(as.Rhs[0])}}, ";")
+		g.stmtLine("", &call{recv: g.place(ix.X), head: ".insert", open: "(", close: ")", args: []node{g.owned(ix.Index), g.owned(as.Rhs[0])}}, ";")
 		return true
 	}
 	g.mapUpdate(ix, as.Tok.String(), g.value(as.Rhs[0]))
@@ -111,7 +111,7 @@ func (g *gen) mapStmt(s ast.Stmt) bool {
 // mapUpdate writes m[k] op= v, which Go reads as the zero value for a
 // missing key: *m.entry(k).or_default() op= v.
 func (g *gen) mapUpdate(ix *ast.IndexExpr, op string, v node) {
-	entry := &call{recv: &call{recv: text(g.varName(g.rootVar(ix.X))), head: ".entry", open: "(", close: ")", args: []node{g.owned(ix.Index)}}, head: ".or_default", open: "(", close: ")"}
+	entry := &call{recv: &call{recv: g.place(ix.X), head: ".entry", open: "(", close: ")", args: []node{g.owned(ix.Index)}}, head: ".or_default", open: "(", close: ")"}
 	g.stmtLine("*", entry, " "+op+" "+v.flat()+";")
 }
 

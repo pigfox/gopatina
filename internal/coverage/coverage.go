@@ -159,7 +159,7 @@ var rules = func() []rule {
 		{Excluded, `\b(reflect|unsafe)\.[A-Za-z_]|^package (reflect|unsafe) is not supported|\bunsafe\.Pointer\b`},
 		{"arrays", `^range over (an array|a pointer to an array)`},
 		{"goroutines and channels", `go statement|^select|channel|\bchan\b|the <- operator`},
-		{"maps", `map type|range over (a )?map|make of map`},
+		{"maps", `map type|range over (a )?map|make of map|^a map with|map field|whose map field`},
 		// RFC 0012: a pointer as a dynamic type comes with pointers, an
 		// interface with a type set with generics.
 		{"pointers", `^converting a pointer to an interface`},

@@ -1,0 +1,4 @@
+./main.go:15:7: receiver inv is an exclusive borrow: Add changes it, and the caller sees the change
+./main.go:15:27: parameter item is a shared borrow: Add only reads it
+./main.go:21:7: receiver inv is a shared borrow: Total only reads it
+./main.go:42:11: moved inv into moved: inv is not used afterwards

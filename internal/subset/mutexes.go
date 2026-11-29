@@ -242,7 +242,7 @@ func (a *guardAnalysis) types(pkg *load.Package) {
 			for i := 0; i < st.NumFields(); i++ {
 				f := st.Field(i)
 				if !IsMutex(f.Type()) && !guardableType(f.Type()) {
-					a.refuse(id, "a field %s of type %s guarded by a sync.Mutex (step 3b of RFC 0002 takes numbers, bools, strings and slices of them)", f.Name(), f.Type())
+					a.refuse(id, "a field %s of type %s guarded by a sync.Mutex (step 3b of RFC 0002 takes numbers, bools, strings, slices of them, and maps)", f.Name(), f.Type())
 				}
 			}
 			for _, m := range methodsOf(pkg, obj) {
@@ -277,6 +277,9 @@ func (a *guardAnalysis) types(pkg *load.Package) {
 
 // guardableType reports whether t may be a guarded field's type.
 func guardableType(t types.Type) bool {
+	if m, ok := t.Underlying().(*types.Map); ok {
+		return mapTypeProblem(m) == "" // a map field (RFC 0019, step 4)
+	}
 	if s, ok := t.Underlying().(*types.Slice); ok {
 		t = s.Elem()
 	}

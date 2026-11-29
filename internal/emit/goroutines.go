@@ -101,11 +101,56 @@ func (g *gen) goStmt(s *ast.GoStmt) {
 		g.goLiteral(lit, "rt::go(move ")
 		return
 	}
+	if sel, ok := ast.Unparen(s.Call.Fun).(*ast.SelectorExpr); ok {
+		g.goMethod(s, sel)
+		return
+	}
 	// go f(a, b): the arguments evaluated now, into the goroutine's own
 	// locals, then passed as f takes them.
 	fn := g.res.Funcs[g.info.Uses[ast.Unparen(s.Call.Fun).(*ast.Ident)].(*types.Func)]
-	var names, vals, args []string
-	for i, a := range s.Call.Args {
+	names, vals, args := g.goArgs(s.Call.Args, fn)
+	name := g.qual(fn.Obj.Pkg(), g.funcs[fn.Obj])
+	if len(names) == 0 {
+		g.line("rt::go(" + name + ");") // the function itself (clippy's redundant_closure)
+		return
+	}
+	g.goBlock(nil, names, vals, name+"("+strings.Join(args, ", ")+")")
+}
+
+// goMethod writes go x.M(args) of a struct a sync.Mutex guards (RFC 0002,
+// step 3b): x's handle cloned into the goroutine, the arguments evaluated
+// now.
+func (g *gen) goMethod(s *ast.GoStmt, sel *ast.SelectorExpr) {
+	m := g.info.Selections[sel].Obj().(*types.Func)
+	names, vals, args := g.goArgs(s.Call.Args, g.res.Funcs[m])
+	x := g.varName(g.localVar(ast.Unparen(sel.X).(*ast.Ident)))
+	g.goBlock([]string{"let " + x + " = " + x + ".clone();"}, names, vals, x+"."+g.funcs[m]+"("+strings.Join(args, ", ")+")")
+}
+
+// goBlock writes the block that starts a goroutine calling callee, with
+// lets first, then names bound to vals.
+func (g *gen) goBlock(lets, names, vals []string, callee string) {
+	g.line("{")
+	g.ind++
+	for _, l := range lets {
+		g.line(l)
+	}
+	switch len(names) {
+	case 0:
+	case 1:
+		g.line("let " + names[0] + " = " + vals[0] + ";")
+	default:
+		g.line("let (" + strings.Join(names, ", ") + ") = (" + strings.Join(vals, ", ") + ");")
+	}
+	g.line("rt::go(move || " + callee + ");")
+	g.ind--
+	g.line("}")
+}
+
+// goArgs evaluates a go statement's arguments into the goroutine's own
+// locals: their names, values, and the arguments passed to fn.
+func (g *gen) goArgs(as []ast.Expr, fn *borrow.Func) (names, vals, args []string) {
+	for i, a := range as {
 		name := g.lnames.name("", func(string) string { return "arg" + itoa(i) })
 		names = append(names, name)
 		val := g.value(a).flat()
@@ -113,29 +158,15 @@ func (g *gen) goStmt(s *ast.GoStmt) {
 			val = g.varName(g.localVar(id)) + ".clone()"
 		}
 		vals = append(vals, val)
-		// A number, bool, string or channel (subset): by value or lent.
-		if fn.Params[i].Mode == borrow.Ref {
+		// A number, bool, string or channel (subset): by value or lent; a
+		// constant string is a &str already (clippy's needless_borrow).
+		if fn.Params[i].Mode == borrow.Ref && !(g.info.Types[a].Value != nil && isStringType(g.typeOf(a))) {
 			args = append(args, "&"+name)
 		} else {
 			args = append(args, name)
 		}
 	}
-	name := g.qual(fn.Obj.Pkg(), g.funcs[fn.Obj])
-	if len(names) == 0 {
-		g.line("rt::go(" + name + ");") // the function itself (clippy's redundant_closure)
-		return
-	}
-	callee := name + "(" + strings.Join(args, ", ") + ")"
-	g.line("{")
-	g.ind++
-	if len(names) == 1 {
-		g.line("let " + names[0] + " = " + vals[0] + ";")
-	} else {
-		g.line("let (" + strings.Join(names, ", ") + ") = (" + strings.Join(vals, ", ") + ");")
-	}
-	g.line("rt::go(move || " + callee + ");")
-	g.ind--
-	g.line("}")
+	return names, vals, args
 }
 
 // sleep renders time.Sleep(d): a negative or zero d returns at once, as
