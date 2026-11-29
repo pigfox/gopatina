@@ -14,7 +14,10 @@
   alternatives".) Step 1a is in place: goroutines, channels, close, range,
   len, cap and time.Sleep (testdata/golden/goroutines*). Step 1b is in
   place: a local sync.WaitGroup (testdata/golden/waitgroup*). Step 2 is
-  in place: select, time.After and timers (testdata/golden/select*).
+  in place: select, time.After and timers (testdata/golden/select*). Step
+  3a is in place: local typed atomics of sync/atomic, SeqCst
+  (testdata/golden/atomics); 3b (a Mutex owning the fields it guards) and
+  3c (shared globals) follow.
 - **Author(s):** Peter Sjolin; revised by GoPatina contributors
 - **Created:** 2026-11-16
 - **Discussion:** this file's pull request, and issues labelled `rfc`

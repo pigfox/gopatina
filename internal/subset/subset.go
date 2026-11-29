@@ -118,8 +118,9 @@ var (
 
 var allowedImports = map[string]bool{
 	"bytes": true, "errors": true, "fmt": true, "io": true, "os": true, "slices": true, "sort": true, "strings": true, "sync": true,
-	"time": true, // RFC 0011: Duration (ProvidedTypes)
-	"math": true, // RFC 0011: the functions exact by IEEE 754 (StdFuncs)
+	"sync/atomic": true, // RFC 0002, step 3a: its typed values
+	"time":        true, // RFC 0011: Duration (ProvidedTypes)
+	"math":        true, // RFC 0011: the functions exact by IEEE 754 (StdFuncs)
 }
 
 func (c *checker) file(f *ast.File) {
@@ -396,6 +397,9 @@ func unsupportedType(t types.Type, constOK bool) string {
 			// (localWaitGroup), and never reaches here.
 			return "a sync.WaitGroup other than a local variable (step 1b of RFC 0002)"
 		}
+		if AtomicType(t) != "" {
+			return "an atomic value other than a local variable (step 3a of RFC 0002)" // as a WaitGroup
+		}
 		if t.Obj().Pkg() == nil || !localPkgs[t.Obj().Pkg()] {
 			return fmt.Sprintf("type %s", t)
 		}
@@ -516,6 +520,10 @@ func (c *checker) localVars(d *ast.GenDecl) {
 				c.localWaitGroup(name, obj.(*types.Var), len(vs.Values) == 0)
 				continue
 			}
+			if obj := c.pkg.Info.Defs[name]; obj != nil && AtomicType(obj.Type()) != "" && c.body != nil {
+				c.localAtomic(name, obj.(*types.Var), len(vs.Values) == 0)
+				continue
+			}
 			if obj := c.pkg.Info.Defs[name]; obj != nil && isChan(obj.Type()) && len(vs.Values) == 0 {
 				// Go's nil channel blocks forever (RFC 0002, step 1).
 				c.unsupported(name, fmt.Sprintf("a channel variable %s not made by make where it is declared (a nil channel, which blocks forever; step 1 of RFC 0002)", name.Name))
@@ -549,6 +557,12 @@ func (c *checker) localType(n ast.Node, t types.Type) {
 	if IsWaitGroup(t) && c.body != nil {
 		if id, ok := n.(*ast.Ident); ok {
 			c.localWaitGroup(n, c.pkg.Info.Defs[id].(*types.Var), false) // wg := ...: a copy
+			return
+		}
+	}
+	if AtomicType(t) != "" && c.body != nil {
+		if id, ok := n.(*ast.Ident); ok {
+			c.localAtomic(n, c.pkg.Info.Defs[id].(*types.Var), false) // x := ...: a copy
 			return
 		}
 	}
@@ -943,6 +957,10 @@ func (c *checker) call(e *ast.CallExpr, standalone bool) {
 	case *ast.SelectorExpr:
 		if m := WaitGroupCall(info, e); m != "" {
 			c.waitGroupCall(e, m) // RFC 0002, step 1b
+			return
+		}
+		if m := AtomicCall(info, e); m != "" {
+			c.atomicCall(e, m) // RFC 0002, step 3a
 			return
 		}
 		if m := TimerCall(info, e); m != "" {

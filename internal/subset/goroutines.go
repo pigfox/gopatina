@@ -159,7 +159,7 @@ func goArgProblem(info *types.Info, a ast.Expr) string {
 func movedProblem(info *types.Info, vars []*types.Var, writes map[*types.Var]bool, s ast.Node, body *ast.BlockStmt) string {
 	used := map[*types.Var]bool{}
 	for _, v := range vars {
-		if writes[v] && !isChan(v.Type()) && !IsWaitGroup(v.Type()) {
+		if writes[v] && !isHandle(v.Type()) {
 			return fmt.Sprintf("a goroutine that changes %s, of the function that starts it (it has its own copy; RFC 0002, decision 3)", v.Name())
 		}
 		used[v] = true
@@ -180,7 +180,7 @@ func movedProblem(info *types.Info, vars []*types.Var, writes map[*types.Var]boo
 		if !ok || id.Pos() < s.End() && !inLoop {
 			return
 		}
-		if v, _ := info.Uses[id].(*types.Var); used[v] && !isChan(v.Type()) && !IsWaitGroup(v.Type()) && !inLoopPost(body, s, id, v) {
+		if v, _ := info.Uses[id].(*types.Var); used[v] && !isHandle(v.Type()) && !inLoopPost(body, s, id, v) {
 			problem = fmt.Sprintf("changing %s after starting a goroutine that uses it (the goroutine has its own copy; RFC 0002, decision 3)", v.Name())
 		}
 	}

@@ -4,10 +4,10 @@
 
 | of 137 tested | programs | rate |
 |---|---|---|
-| accepted by patina mode | 72 | 52.6% |
-| compiled to Rust | 72 | 52.6% |
-| output matches Go | 72 | 52.6% |
-| clippy clean (of 72 linted) | 70 | 97.2% |
+| accepted by patina mode | 73 | 53.3% |
+| compiled to Rust | 73 | 53.3% |
+| output matches Go | 73 | 53.3% |
+| clippy clean (of 73 linted) | 71 | 97.3% |
 
 ## Failure clusters, largest first
 
@@ -76,7 +76,6 @@
 | 1 | a function argument other than a function of the program, a closure, a function literal or a math function (RFC N) is not supported _ patina mode yet | gobyexample/regular-expressions |
 | 1 | a function literal that uses _, of type func(_ string, _ int), from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/mutexes |
 | 1 | a function literal that uses _, of type main._, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/mutexes |
-| 1 | a function literal that uses _, of type sync/atomic.Uint64, from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/atomic-counters |
 | 1 | a function literal with a parameter of type any (RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/switch |
 | 1 | a function literal with a result of type *text/template.Template (step N of RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/text-templates |
 | 1 | a function type is not supported in patina mode yet | gobyexample/string-functions |
@@ -171,7 +170,6 @@
 | 1 | os.Stdin is not supported in patina mode yet | gobyexample/line-filters |
 | 1 | package encoding/base64 is not supported in patina mode yet | gobyexample/base64-encoding |
 | 1 | package runtime is not supported in patina mode yet | gotour/flowcontrol/switch |
-| 1 | package sync/atomic is not supported in patina mode yet | gobyexample/atomic-counters |
 | 1 | panic with an error value: printing an interface value in a program that converts *strconv.NumError to one: printing a value whose Error method may panic is not supported in patina mode yet | gobyexample/xml |
 | 1 | printing _ value of type [N][N]int is not supported in patina mode yet | gobyexample/arrays |
 | 1 | printing _ value of type []main._ is not supported in patina mode yet | gobyexample/sorting-by-functions |
@@ -208,7 +206,6 @@
 | 1 | type _: an interface method with an error result is not supported in patina mode yet | gotour/concurrency/exercise-web-crawler |
 | 1 | type complex128 is not supported in patina mode yet | gotour/basics/basic-types |
 | 1 | type io.Reader is not supported in patina mode yet | gotour/solutions/rot13 |
-| 1 | type sync/atomic.Uint64 is not supported in patina mode yet | gobyexample/atomic-counters |
 | 1 | type time.Weekday is not supported in patina mode yet | gotour/flowcontrol/switch-evaluation-order |
 | 1 | uses the standard package crypto, which patina mode does not support yet | gobyexample/sha256-hashes |
 | 1 | uses the standard package crypto/fips140, which patina mode does not support yet | gobyexample/sha256-hashes |

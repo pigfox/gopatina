@@ -2096,6 +2096,79 @@ pub fn after(d: i64) -> Chan<()> {
 `,
 	},
 	{
+		name: "Atomic",
+		uses: []string{"sync::atomic::Ordering::SeqCst"},
+		code: `/// sync/atomic's typed values (RFC 0002, step 3a): handles, a clone of
+/// which is the same value, over std::sync::atomic. Every operation is
+/// SeqCst: Go's memory model makes its atomic operations sequentially
+/// consistent.
+macro_rules! atomic_int {
+    ($name:ident, $std:ident, $t:ty) => {
+        #[derive(Clone, Default)]
+        pub struct $name(std::sync::Arc<std::sync::atomic::$std>);
+
+        impl $name {
+            /// x.Add(d): the new value, wrapping as Go's integers do.
+            pub fn add(&self, d: $t) -> $t {
+                self.0.fetch_add(d, SeqCst).wrapping_add(d)
+            }
+
+            /// x.Load().
+            pub fn load(&self) -> $t {
+                self.0.load(SeqCst)
+            }
+
+            /// x.Store(v).
+            pub fn store(&self, v: $t) {
+                self.0.store(v, SeqCst)
+            }
+
+            /// x.Swap(v): the old value.
+            pub fn swap(&self, v: $t) -> $t {
+                self.0.swap(v, SeqCst)
+            }
+
+            /// x.CompareAndSwap(old, new).
+            pub fn compare_and_swap(&self, old: $t, new: $t) -> bool {
+                self.0.compare_exchange(old, new, SeqCst, SeqCst).is_ok()
+            }
+        }
+    };
+}
+
+atomic_int!(AtomicI32, AtomicI32, i32);
+atomic_int!(AtomicI64, AtomicI64, i64);
+atomic_int!(AtomicU32, AtomicU32, u32);
+atomic_int!(AtomicU64, AtomicU64, u64);
+
+/// atomic.Bool.
+#[derive(Clone, Default)]
+pub struct AtomicBool(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+impl AtomicBool {
+    /// x.Load().
+    pub fn load(&self) -> bool {
+        self.0.load(SeqCst)
+    }
+
+    /// x.Store(v).
+    pub fn store(&self, v: bool) {
+        self.0.store(v, SeqCst)
+    }
+
+    /// x.Swap(v): the old value.
+    pub fn swap(&self, v: bool) -> bool {
+        self.0.swap(v, SeqCst)
+    }
+
+    /// x.CompareAndSwap(old, new).
+    pub fn compare_and_swap(&self, old: bool, new: bool) -> bool {
+        self.0.compare_exchange(old, new, SeqCst, SeqCst).is_ok()
+    }
+}
+`,
+	},
+	{
 		name: "WaitGroup",
 		deps: []string{"Chan"},
 		code: `/// Go's sync.WaitGroup (RFC 0002, step 1b): a handle, a clone of which is

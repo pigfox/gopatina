@@ -51,24 +51,7 @@ func (c *checker) localWaitGroup(n ast.Node, v *types.Var, declared bool) {
 		c.unsupported(n, fmt.Sprintf("a WaitGroup %s other than var %s sync.WaitGroup (step 1b of RFC 0002)", v.Name(), v.Name()))
 		return
 	}
-	info := c.pkg.Info
-	ok := map[*ast.Ident]bool{}
-	ast.Inspect(c.body, func(n ast.Node) bool {
-		if sel, isSel := n.(*ast.SelectorExpr); isSel {
-			if id, isID := ast.Unparen(sel.X).(*ast.Ident); isID {
-				ok[id] = true
-			}
-		}
-		return true
-	})
-	problem := ""
-	ast.Inspect(c.body, func(n ast.Node) bool {
-		if id, isID := n.(*ast.Ident); isID && info.Uses[id] == v && !ok[id] {
-			problem = fmt.Sprintf("using the WaitGroup %s other than through its methods (a copy would be another group; step 1b of RFC 0002)", v.Name())
-		}
-		return problem == ""
-	})
-	if problem != "" {
+	if problem := methodsOnlyProblem(c.pkg.Info, v, c.body, "WaitGroup", "a copy would be another group; step 1b of RFC 0002"); problem != "" {
 		c.unsupported(n, problem)
 	}
 }

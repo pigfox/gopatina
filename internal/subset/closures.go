@@ -161,7 +161,7 @@ func closureBodyProblem(pkg *load.Package, cl *Closure) string {
 		return fmt.Sprintf("a function literal with a result of type %s (step 1 of RFC 0018 takes numbers, bools and strings)", r.At(0).Type())
 	}
 	for _, v := range cl.Captures {
-		if !isCopyBasic(v.Type()) && !isString(v.Type()) && !isChan(v.Type()) && !IsWaitGroup(v.Type()) && !IsTimer(v.Type()) {
+		if !isCopyBasic(v.Type()) && !isString(v.Type()) && !isHandle(v.Type()) && !IsTimer(v.Type()) {
 			return fmt.Sprintf("a function literal that uses %s, of type %s, from its enclosing function (RFC 0018 takes numbers, bools and strings)", v.Name(), v.Type())
 		}
 	}
