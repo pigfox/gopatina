@@ -161,6 +161,12 @@ func closureBodyProblem(pkg *load.Package, cl *Closure) string {
 		return fmt.Sprintf("a function literal with a result of type %s (step 1 of RFC 0018 takes numbers, bools and strings)", r.At(0).Type())
 	}
 	for _, v := range cl.Captures {
+		if Goroutines(pkg)[cl.Lit] != nil && Closures(pkg)[v] != nil {
+			if sharedClosure(pkg, v) {
+				continue // a closure the goroutine gets a clone of (RFC 0002, with RFC 0018)
+			}
+			return fmt.Sprintf("a goroutine that uses the closure %s, which is reassigned, changes what it uses, or uses other than numbers, bools, strings and handles (RFC 0002 with RFC 0018)", v.Name())
+		}
 		if !isCopyBasic(v.Type()) && !isString(v.Type()) && !isHandle(v.Type()) && !IsTimer(v.Type()) {
 			return fmt.Sprintf("a function literal that uses %s, of type %s, from its enclosing function (RFC 0018 takes numbers, bools and strings)", v.Name(), v.Type())
 		}
@@ -332,4 +338,40 @@ func writtenIdents(body *ast.BlockStmt) map[*ast.Ident]bool {
 func isCopyBasic(t types.Type) bool {
 	b, ok := t.Underlying().(*types.Basic)
 	return ok && b.Info()&(types.IsNumeric|types.IsBoolean) != 0 && b.Info()&types.IsComplex == 0
+}
+
+// sharedClosure reports whether v, a variable a goroutine's literal uses,
+// is a closure goroutines may share: bound once by f := func(...) {...}
+// (RFC 0018 refuses reassigning it), changing none of what it uses, which are all numbers,
+// bools, strings and handles (RFC 0002, with RFC 0018). Each goroutine
+// gets a clone of it, which captures the same handles, as Go's goroutines
+// share the one closure.
+func sharedClosure(pkg *load.Package, v *types.Var) bool {
+	cl := Closures(pkg)[v]
+	if cl == nil || len(cl.Writes) > 0 { // a reassigned one is refused as RFC 0018 refuses it
+		return false
+	}
+	for _, w := range cl.Captures {
+		if !isCopyBasic(w.Type()) && !isString(w.Type()) && !isHandle(w.Type()) {
+			return false
+		}
+	}
+	return true
+}
+
+// SharedClosure reports whether v is a closure a goroutine uses
+// (sharedClosure): written as a move closure owning clones of the handles
+// it uses, cloned into each goroutine.
+func SharedClosure(pkg *load.Package, v *types.Var) bool {
+	if !sharedClosure(pkg, v) {
+		return false
+	}
+	for _, g := range Goroutines(pkg) {
+		for _, w := range g.Captures {
+			if w == v {
+				return true
+			}
+		}
+	}
+	return false
 }

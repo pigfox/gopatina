@@ -188,7 +188,7 @@ func (g *gen) sleep(d ast.Expr) node {
 func (g *gen) goLiteral(lit *ast.FuncLit, head string) {
 	var clones []string
 	for _, v := range subset.Goroutines(g.pkg)[lit].Captures {
-		if borrow.KindOf(v.Type()) != borrow.Copy {
+		if borrow.KindOf(v.Type()) != borrow.Copy || g.clonedClosure(v) {
 			clones = append(clones, "let "+g.varName(v)+" = "+g.varName(v)+".clone();")
 		}
 	}

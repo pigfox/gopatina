@@ -10,6 +10,10 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Goroutines sharing a closure (RFC 0002 with RFC 0018).** A goroutine
+  may use a closure of its function that changes nothing and uses only
+  numbers, bools, strings and handles: a move closure each goroutine
+  clones. Go by Example's mutexes now matches.
 - **Maps in struct fields, step 4 of RFC 0019, and go of a method.** A
   struct's map field, made in every literal of the struct, is indexed,
   written, ranged over, deleted from and printed as a local map is; a struct

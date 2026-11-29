@@ -2,16 +2,16 @@
   "programs": 190,
   "skipped": 53,
   "tested": 137,
-  "accepted": 74,
-  "compiled": 74,
-  "matched": 74,
-  "linted": 74,
-  "lint_clean": 72,
+  "accepted": 75,
+  "compiled": 75,
+  "matched": 75,
+  "linted": 75,
+  "lint_clean": 73,
   "rates": {
-    "accepted": 54,
-    "compiled": 54,
+    "accepted": 54.7,
+    "compiled": 54.7,
     "lint_clean": 97.3,
-    "matched": 54
+    "matched": 54.7
   },
   "skips": {
     "does not build with Go": 6,
@@ -489,12 +489,6 @@
       "fingerprint": "a function argument other than a function of the program, a closure, a function literal or a math function (RFC N) is not supported _ patina mode yet",
       "programs": [
         "gobyexample/regular-expressions"
-      ]
-    },
-    {
-      "fingerprint": "a function literal that uses _, of type func(_ string, _ int), from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/mutexes"
       ]
     },
     {
@@ -1781,10 +1775,9 @@
     },
     {
       "name": "gobyexample/mutexes",
-      "stage": "refused",
-      "fingerprints": [
-        "a function literal that uses _, of type func(_ string, _ int), from its enclosing function (RFC N takes numbers, bools and strings) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/non-blocking-channel-operations",
