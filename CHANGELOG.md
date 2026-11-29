@@ -10,6 +10,18 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Capacity and nil slices, step 1 of RFC 0021.** A local slice or
+  parameter that the program calls `cap` on, compares with `nil` or
+  reslices into itself (`s = s[i:j]`) is an `rt::GoSlice`: Go's whole
+  backing array with the window of its slice header. `cap`, reslicing past
+  the length up to the capacity, nil, and `append`'s growth are Go's. The
+  growth follows the rule and size classes of the pinned release (Go
+  1.27.4), checked against Go for every element size the corpus uses. An
+  append whose slice gc keeps on the stack is refused, since its capacity
+  follows gc's stack buffers. gopatina asks gc's escape analysis
+  (`go build -gcflags=-m`), and without Go 1.27.4 it refuses those appends
+  by name. Every other slice is a `Vec`, as before. Go Tour's append,
+  nil-slices, slice-bounds and slice-len-cap now match.
 - **Arrays.** `[N]T` of numbers, bools, strings and arrays of them is a Rust
   array: copied whole, as Go copies it, with literals (keyed and `[...]`),
   indexing, `len`, `==`, `range` and printing. Go by Example's arrays and

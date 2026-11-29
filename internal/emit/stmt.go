@@ -66,6 +66,9 @@ func (g *gen) funcDecl(fd *ast.FuncDecl) {
 			name = "\x00" + name // mut if the body reborrows it (below)
 		}
 		t := g.paramType(p.Var.Type(), p.Mode)
+		if g.goSlice(p.Var) {
+			t = map[borrow.Mode]string{borrow.Ref: "&", borrow.RefMut: "&mut "}[p.Mode] + g.goSliceType(p.Var) // RFC 0021
+		}
 		if fp := subset.FuncParams(g.pkg)[p.Var]; fp != nil && fp.Mut {
 			t = g.fnTrait(p.Var.Type().Underlying().(*types.Signature), true)
 		}
@@ -350,6 +353,10 @@ func (g *gen) resultType(fn *types.Func) string {
 
 // letZero declares v with its zero value.
 func (g *gen) letZero(v *types.Var) {
+	if g.goSlice(v) {
+		g.line("let " + g.mutPrefix(v) + g.varName(v) + ": " + g.goSliceType(v) + " = rt::GoSlice::nil();") // RFC 0021
+		return
+	}
 	t := g.rustType(v.Type())
 	if g.isBorrow(v) {
 		t = "Option<&" + g.rustType(types.Unalias(v.Type()).(*types.Pointer).Elem()) + ">" // a temporary borrow, nil for now
@@ -990,6 +997,10 @@ func (g *gen) let(v *types.Var, e ast.Expr, typed bool) {
 		g.stmtLine(prefix+" = ", g.ptrAs(e, repOptRef), ";")
 		return
 	}
+	if g.goSlice(v) {
+		g.stmtLine(prefix+": "+g.goSliceType(v)+" = ", g.goSliceInit(e), ";") // RFC 0021
+		return
+	}
 	box := g.ownPtr(v.Type()) && g.ptrs.NonNilVar(v)
 	if box {
 		g.boxSlot[ast.Unparen(e)] = true // a Box<T>, never nil (RFC 0017, step 2)
@@ -1076,6 +1087,10 @@ func (g *gen) assign(s *ast.AssignStmt) {
 		l, r := s.Lhs[0], s.Rhs[0]
 		if g.isSelfAppend(l, r) {
 			g.appendStmt(l, r.(*ast.CallExpr))
+			return
+		}
+		if x, ok := ast.Unparen(r).(*ast.SliceExpr); ok && subset.GoSlices(g.pkg).Reslices[x] {
+			g.reslice(l, x) // RFC 0021
 			return
 		}
 		if id, ok := l.(*ast.Ident); ok {
@@ -1269,6 +1284,19 @@ func (g *gen) isSelfAppend(l, r ast.Expr) bool {
 // appendStmt writes s = append(s, ...) as pushes.
 func (g *gen) appendStmt(l ast.Expr, c *ast.CallExpr) {
 	target := paren(g.lhsPlace(l), precPostfix)
+	if subset.GoSlices(g.pkg).Appends[c] {
+		// Every element at once, as Go grows the slice once (RFC 0021).
+		var xs []node
+		for _, a := range c.Args[1:] {
+			xs = append(xs, g.owned(a))
+		}
+		list := node(&call{open: "[", close: "]", args: xs})
+		if isByteSliceType(g.typeOf(c.Args[0])) {
+			list = &call{head: "vec!", open: "[", close: "]", args: xs} // clippy reads [b'x'] as a byte string
+		}
+		g.stmtLine(target+".append(", list, ");")
+		return
+	}
 	if c.Ellipsis.IsValid() {
 		x := c.Args[1]
 		if isStringType(g.typeOf(x)) {

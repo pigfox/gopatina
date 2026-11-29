@@ -25,6 +25,7 @@ import (
 
 	"github.com/pigfox/gopatina/internal/diag"
 	"github.com/pigfox/gopatina/internal/fma"
+	"github.com/pigfox/gopatina/internal/goescape"
 )
 
 // BuildTag is the build tag both patina flags set, so a package can carry a
@@ -78,6 +79,13 @@ type Package struct {
 	// Target is what the build is for (package fma), which runtime items
 	// such as math.Exp's FMA choice depend on; zero when unknown.
 	Target fma.Target
+
+	// Escapes is gc's escape analysis of the package's appends (package
+	// goescape), asked for when one grows a slice whose capacity the
+	// program observes (RFC 0021, decision 6); EscapesErr says why it is
+	// unknown. Both are nil when it was not asked for.
+	Escapes    *goescape.Report
+	EscapesErr error
 }
 
 // stdImporter imports standard-library packages from export data. It is

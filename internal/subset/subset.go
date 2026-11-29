@@ -76,6 +76,7 @@ func Check(pkg *load.Package) []diag.Diagnostic {
 	c.checkPtrs()
 	c.checkFusion()
 	c.checkNaNBits()
+	c.checkGoSlices() // RFC 0021, step 1
 	if Library(pkg) {
 		c.checkLibrary() // RFC 0014
 	}
@@ -793,6 +794,13 @@ func (c *checker) expr(e ast.Expr) {
 		// One inside a closure was refused with its closure (closureProblem).
 		c.unsupported(e, "a function literal (closure) other than f := func(...) {...}, an argument or a returned value (RFC 0018)")
 	case *ast.SliceExpr:
+		if GoSlices(c.pkg).Reslices[e] {
+			c.exprs([]ast.Expr{e.Low, e.High}) // s = s[i:j] (RFC 0021, step 1)
+			return
+		}
+		if GoSlices(c.pkg).Of(c.pkg.Info, e.X) {
+			return // refused by checkGoSlices
+		}
 		c.unsupported(e, "a slice expression (s[i:j])")
 	case *ast.TypeAssertExpr:
 		c.typeAssert(e) // RFC 0012
@@ -934,6 +942,9 @@ func (c *checker) binary(e *ast.BinaryExpr) {
 		xt, yt := c.pkg.Info.Types[e.X].Type, c.pkg.Info.Types[e.Y].Type
 		for _, t := range []types.Type{xt, yt} {
 			if _, ok := t.Underlying().(*types.Slice); ok {
+				if GoSlices(c.pkg).Nils[e] {
+					return // a GoSlice's nil bit (RFC 0021, step 1)
+				}
 				c.unsupported(e, "comparing a slice with nil")
 				return
 			}
@@ -1169,6 +1180,9 @@ func (c *checker) builtin(e *ast.CallExpr, name string) {
 	case "close":
 		c.exprs(e.Args) // of a channel (RFC 0002, step 1)
 	case "cap":
+		if GoSlices(c.pkg).Of(info, e.Args[0]) {
+			return // of a GoSlice (RFC 0021, step 1)
+		}
 		if !isChan(info.Types[e.Args[0]].Type) {
 			c.unsupported(e, "the cap built-in of a value other than a channel")
 			return

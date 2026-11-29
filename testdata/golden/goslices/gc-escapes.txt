@@ -1,0 +1,9 @@
+# gc's escape analysis of this package's appends (RFC 0021, decision 6)
+# go1.27.4 d44eb3fb99d5ca38860f7d0fd84876858ecafdebc9d00dfda36e7541ae12445f
+main.go:32:12: append escapes to heap
+main.go:34:12: append escapes to heap
+main.go:36:12: append escapes to heap
+main.go:39:13: append escapes to heap
+main.go:61:12: append escapes to heap
+main.go:69:16: append escapes to heap
+main.go:75:12: append escapes to heap
