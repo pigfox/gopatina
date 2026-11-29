@@ -860,6 +860,12 @@ func (g *gen) verb(v subset.Verb, e ast.Expr) (spec string, arg node, lit string
 			printer = atom{"|e| " + g.ptrShow(text("e"), elem, m).flat(), precAtom}
 		}
 		arg = &call{head: "rt::SliceMap", open: "(", close: ")", args: []node{g.ref(e), printer}}
+	case isArray(t):
+		// [e1 e2 ...], each element by its %v; an array of arrays nests.
+		g.rt["Slice"] = true
+		g.rt["show_array"] = true
+		flags(false)
+		arg = &call{head: "rt::Slice", open: "(", close: ")", args: []node{g.ref(e)}}
 	case isSlice(t):
 		g.rt["Slice"] = true
 		switch g.rustType(t.Underlying().(*types.Slice).Elem()) {

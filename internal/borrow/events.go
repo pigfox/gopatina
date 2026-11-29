@@ -160,7 +160,7 @@ func (w *walker) place(e ast.Expr) (ev event, ok bool) {
 			parts = append(parts, "."+x.Sel.Name)
 			e = x.X
 		case *ast.IndexExpr:
-			if t := w.info().Types[x.X].Type; !isSliceType(t) && !isMapType(t) {
+			if t := w.info().Types[x.X].Type; !isSliceType(t) && !isMapType(t) && !isArrayType(t) {
 				return ev, false // a byte of a string is a value
 			}
 			ev.whole = false
@@ -571,4 +571,11 @@ func isGlobal(pkg *load.Package, e ast.Expr) bool {
 	}
 	v, ok := pkg.Info.Uses[id].(*types.Var)
 	return ok && !v.IsField() && pkg.Local[v.Pkg()] && v.Parent() == v.Pkg().Scope()
+}
+
+// isArrayType reports whether t is an array type: setting an element
+// changes the array, which is a value of its variable.
+func isArrayType(t types.Type) bool {
+	_, ok := t.Underlying().(*types.Array)
+	return ok
 }

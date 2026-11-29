@@ -55,6 +55,10 @@ func KindOf(t types.Type) Kind {
 	switch t := types.Unalias(t).(type) {
 	case *types.Slice:
 		return Shared
+	case *types.Array:
+		// A value, copied whole as Go copies it: Copy for numbers and
+		// bools, cloned for strings (arrays hold no slices).
+		return KindOf(t.Elem())
 	case *types.Chan:
 		// A channel (RFC 0002): a handle a copy of which is the same
 		// channel, as in Go, so a copy is always safe.

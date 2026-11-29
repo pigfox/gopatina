@@ -1790,7 +1790,7 @@ func (g *gen) rangeVar(e ast.Expr) string {
 // slice, and the lines that start its body.
 func (g *gen) sliceRange(s *ast.RangeStmt, key, value string) (string, node, []string) {
 	t := g.typeOf(s.X)
-	elem := t.Underlying().(*types.Slice).Elem()
+	elem := seqElem(t)
 	copyElem := borrow.KindOf(elem) == borrow.Copy
 	isPlace := g.isPlace(s.X)
 	var x node
@@ -1818,7 +1818,18 @@ func (g *gen) sliceRange(s *ast.RangeStmt, key, value string) (string, node, []s
 		}
 		var first []string
 		if value != "_" {
-			el := xs + "[" + idx + " as usize]"
+			src := xs
+			if isArray(t) {
+				// Go ranges over a copy of an array, taken once: the body's
+				// changes do not reach the values (arrays.go).
+				src = g.lnames.name("", func(string) string { return "snapshot" })
+				copied := xs
+				if !copyElem {
+					copied += ".clone()"
+				}
+				g.line("let " + src + " = " + copied + ";")
+			}
+			el := src + "[" + idx + " as usize]"
 			if !copyElem {
 				el += ".clone()"
 			}
@@ -2319,7 +2330,7 @@ func (g *gen) hoistIndexes(lhs []ast.Expr, all bool) {
 	for _, l := range lhs {
 		ast.Inspect(l, func(n ast.Node) bool {
 			ix, ok := n.(*ast.IndexExpr)
-			if !ok || g.info.Types[ix.Index].Value != nil || !isSlice(g.typeOf(ix.X)) {
+			if !ok || g.info.Types[ix.Index].Value != nil || !isSeq(g.typeOf(ix.X)) {
 				return true
 			}
 			root := g.rootVar(ix.X)

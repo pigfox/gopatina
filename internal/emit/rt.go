@@ -2610,6 +2610,24 @@ impl Show for f64 {
 `,
 	},
 	{
+		name: "show_array",
+		deps: []string{"Show"},
+		code: `/// An array printed with Go's %v: [e1 e2 ...], each element by its %v.
+impl<T: Show, const N: usize> Show for [T; N] {
+    fn show(&self, out: &mut String) {
+        out.push('[');
+        for (i, x) in self.iter().enumerate() {
+            if i > 0 {
+                out.push(' ');
+            }
+            x.show(out);
+        }
+        out.push(']');
+    }
+}
+`,
+	},
+	{
 		name: "show_slice",
 		code: `/// %v of a slice inside another value (a struct's field, an interface's
 /// dynamic value): its elements' %v, in brackets.

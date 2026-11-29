@@ -882,6 +882,8 @@ func (g *gen) rustType(t types.Type) string {
 		return "String"
 	case *types.Slice:
 		return "Vec<" + g.rustType(t.Elem()) + ">"
+	case *types.Array:
+		return "[" + g.rustType(t.Elem()) + "; " + itoa(int(t.Len())) + "]" // arrays.go
 	case *types.Map:
 		return g.mapType(t) // RFC 0019
 	case *types.Chan:
@@ -973,6 +975,16 @@ func isSlice(t types.Type) bool {
 	_, ok := t.Underlying().(*types.Slice)
 	return ok
 }
+
+// isArray reports whether t is an array type, [N]T.
+func isArray(t types.Type) bool {
+	_, ok := t.Underlying().(*types.Array)
+	return ok
+}
+
+// isSeq reports whether t is a slice or an array: indexed and ranged over
+// alike.
+func isSeq(t types.Type) bool { return isSlice(t) || isArray(t) }
 
 func isFloat(t types.Type) bool {
 	b, ok := t.Underlying().(*types.Basic)

@@ -10,6 +10,10 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Arrays.** `[N]T` of numbers, bools, strings and arrays of them is a Rust
+  array: copied whole, as Go copies it, with literals (keyed and `[...]`),
+  indexing, `len`, `==`, `range` and printing. Go by Example's arrays and
+  Go Tour's array now match.
 - **Package-level variables goroutines share, step 3c of RFC 0002.** A
   changed package-level number, bool or string that a goroutine reaches is
   one static behind a lock, where it was refused before. An interface value

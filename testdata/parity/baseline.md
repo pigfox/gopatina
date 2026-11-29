@@ -4,10 +4,10 @@
 
 | of 137 tested | programs | rate |
 |---|---|---|
-| accepted by patina mode | 82 | 59.9% |
-| compiled to Rust | 82 | 59.9% |
-| output matches Go | 82 | 59.9% |
-| clippy clean (of 82 linted) | 80 | 97.6% |
+| accepted by patina mode | 84 | 61.3% |
+| compiled to Rust | 84 | 61.3% |
+| output matches Go | 84 | 61.3% |
+| clippy clean (of 84 linted) | 82 | 97.6% |
 
 ## Failure clusters, largest first
 
@@ -22,7 +22,6 @@
 | 5 | uses the standard package unicode, which patina mode does not support yet | gobyexample/command-line-flags, gobyexample/command-line-subcommands, gobyexample/regular-expressions |
 | 4 | _ is copied and kept, so its object has two owners | gobyexample/defer, gobyexample/reading-files, gobyexample/text-templates |
 | 4 | a slice expression (s[i:j]) is not supported in patina mode yet | gobyexample/command-line-arguments, gobyexample/command-line-subcommands, gobyexample/reading-files |
-| 4 | an array type is not supported in patina mode yet | gobyexample/arrays, gotour/moretypes/array, gotour/moretypes/slices |
 | 4 | os.TempDir is not supported in patina mode yet | gobyexample/defer, gobyexample/panic, gobyexample/reading-files |
 | 4 | the cap built-in of a value other than a channel is not supported in patina mode yet | gobyexample/slices, gotour/moretypes/append, gotour/moretypes/nil-slices |
 | 4 | type os.File is not supported in patina mode yet | gobyexample/defer, gobyexample/panic, gobyexample/reading-files |
@@ -48,8 +47,6 @@
 | 2 | converting a pointer to a type other than a named type of the program to an interface is not supported in patina mode yet | gobyexample/line-filters, gobyexample/reading-files |
 | 2 | os.Args is not supported in patina mode yet | gobyexample/command-line-arguments, gobyexample/command-line-subcommands |
 | 2 | os.WriteFile is not supported in patina mode yet | gobyexample/directories, gobyexample/writing-files |
-| 2 | printing _ value of type [N]int is not supported in patina mode yet | gobyexample/arrays, gotour/moretypes/array |
-| 2 | printing _ value of type [N]string is not supported in patina mode yet | gotour/moretypes/array, gotour/moretypes/slices-pointers |
 | 2 | strings.NewReader is not supported in patina mode yet | gotour/methods/reader, gotour/solutions/rot13 |
 | 2 | the results of _ used here other than as v..., err := _(...) or return _(...) | gotour/methods/exercise-errors, gotour/solutions/errors |
 | 2 | type strings.Reader is not supported in patina mode yet | gotour/methods/reader, gotour/solutions/rot13 |
@@ -163,7 +160,6 @@
 | 1 | os.Stdin is not supported in patina mode yet | gobyexample/line-filters |
 | 1 | package encoding/base64 is not supported in patina mode yet | gobyexample/base64-encoding |
 | 1 | panic with an error value: printing an interface value in a program that converts *strconv.NumError to one: printing a value whose Error method may panic is not supported in patina mode yet | gobyexample/xml |
-| 1 | printing _ value of type [N][N]int is not supported in patina mode yet | gobyexample/arrays |
 | 1 | printing _ value of type []main._ is not supported in patina mode yet | gobyexample/sorting-by-functions |
 | 1 | printing a value of type [][]int is not supported _ patina mode yet | gobyexample/regular-expressions |
 | 1 | printing a value of type [][]int is not supported in patina mode yet | gobyexample/slices |
