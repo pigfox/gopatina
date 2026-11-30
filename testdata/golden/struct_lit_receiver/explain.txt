@@ -1,0 +1,2 @@
+./main.go:13:7: receiver b is a shared borrow: Get only reads it
+./main.go:15:7: receiver b is a shared borrow: Put only reads it
