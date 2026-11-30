@@ -501,6 +501,12 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- **Two shapes clippy refused.** A `for { ...; break }` with no other
+  break or continue runs once, and is now a block, not a loop that never
+  loops (`never_loop`). A range whose integer or bool element is only
+  printed now matches it by reference, `for &x in s.iter()`, instead of
+  copying it (`unnecessary_to_owned`). gobyexample/for and Go Tour's
+  moretypes/range-continued now match.
 - A goroutine (`go f()`) that reaches, through the functions it calls, a
   package-level variable the program changes, or one holding an interface
   value, is refused: patina mode keeps those per thread, so each goroutine

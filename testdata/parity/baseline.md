@@ -7,7 +7,7 @@
 | accepted by patina mode | 96 | 70.1% |
 | compiled to Rust | 96 | 70.1% |
 | output matches Go | 96 | 70.1% |
-| clippy clean (of 96 linted) | 94 | 97.9% |
+| clippy clean (of 96 linted) | 96 | 100.0% |
 
 ## Failure clusters, largest first
 
@@ -78,8 +78,6 @@
 | 1 | calls iter.Seq, whose standard-library code patina mode does not support yet | gobyexample/range-over-iterators |
 | 1 | calls maps.Equal, whose standard-library code patina mode does not support yet | gobyexample/maps |
 | 1 | calls utf8.DecodeRuneInString, whose standard-library code patina mode does not support yet | gobyexample/strings-and-runes |
-| 1 | clippy: error: this loop never actually loops | gobyexample/for |
-| 1 | clippy: error: unnecessary use of `_` | gotour/moretypes/range-continued |
 | 1 | converting _ pointer to _ type other than _ named type of the program to an interface is not supported in patina mode yet | gotour/solutions/rot13 |
 | 1 | converting a []byte to a string (patina strings must be valid UTF-N) is not supported in patina mode yet | gobyexample/reading-files |
 | 1 | converting to an interface a value whose _ method may panic is not supported in patina mode yet | gotour/solutions/errors |

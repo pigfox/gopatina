@@ -6,11 +6,11 @@
   "compiled": 96,
   "matched": 96,
   "linted": 96,
-  "lint_clean": 94,
+  "lint_clean": 96,
   "rates": {
     "accepted": 70.1,
     "compiled": 70.1,
-    "lint_clean": 97.9,
+    "lint_clean": 100,
     "matched": 70.1
   },
   "skips": {
@@ -485,18 +485,6 @@
       ]
     },
     {
-      "fingerprint": "clippy: error: this loop never actually loops",
-      "programs": [
-        "gobyexample/for"
-      ]
-    },
-    {
-      "fingerprint": "clippy: error: unnecessary use of `_`",
-      "programs": [
-        "gotour/moretypes/range-continued"
-      ]
-    },
-    {
       "fingerprint": "converting _ pointer to _ type other than _ named type of the program to an interface is not supported in patina mode yet",
       "programs": [
         "gotour/solutions/rot13"
@@ -934,10 +922,8 @@
     {
       "name": "gobyexample/for",
       "stage": "matched",
-      "fingerprints": [
-        "clippy: error: this loop never actually loops"
-      ],
-      "linted": true
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/functions",
@@ -1841,10 +1827,8 @@
     {
       "name": "gotour/moretypes/range-continued",
       "stage": "matched",
-      "fingerprints": [
-        "clippy: error: unnecessary use of `_`"
-      ],
-      "linted": true
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/moretypes/slice-bounds",

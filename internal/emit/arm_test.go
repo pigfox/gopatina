@@ -20,7 +20,9 @@ func TestBareArms(t *testing.T) {
 	case 1:
 		for {
 			n++
-			break
+			if n > 2 {
+				break
+			}
 		}
 	case 2:
 		// a comment keeps the block
