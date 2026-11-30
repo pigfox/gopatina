@@ -10,6 +10,15 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Generic code nothing reaches, step 1 of RFC 0023.** In a package other
+  than main, the expansion of generic functions (RFC 0022) now finds the
+  declarations the package's roots reach: its exported functions and
+  types, its init functions and its variables. The search is
+  deterministic. An instantiation in a declaration nothing reaches is no
+  longer refused: it and every other unreached declaration are blanked
+  out, as the reach from main would leave them out. A type argument that
+  is an alias declared inside a function, such as `type F = float32` in
+  internal/strconv's ftoa32, is written as the type it stands for.
 - **The standard library's generic functions, step 3 of RFC 0022.**
   `slices.Index`, `Contains`, `Reverse`, `Max` and `Min` (of integers and
   strings), `cmp.Compare` and `errors.AsType` are written out for each

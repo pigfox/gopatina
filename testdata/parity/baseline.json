@@ -37,20 +37,6 @@
   },
   "clusters": [
     {
-      "fingerprint": "uses the standard package internal/strconv, which patina mode does not support yet",
-      "programs": [
-        "gobyexample/base64-encoding",
-        "gobyexample/command-line-flags",
-        "gobyexample/command-line-subcommands",
-        "gobyexample/number-parsing",
-        "gobyexample/regular-expressions",
-        "gobyexample/sha256-hashes",
-        "gobyexample/text-templates",
-        "gobyexample/xml",
-        "gotour/methods/images"
-      ]
-    },
-    {
       "fingerprint": "panic with an error value: printing an interface value in a program that converts *io/fs.PathError to one: printing a value whose Error method may panic is not supported in patina mode yet",
       "programs": [
         "gobyexample/defer",
@@ -58,6 +44,7 @@
         "gobyexample/file-paths",
         "gobyexample/panic",
         "gobyexample/reading-files",
+        "gobyexample/text-templates",
         "gobyexample/writing-files"
       ]
     },
@@ -69,7 +56,20 @@
         "gobyexample/file-paths",
         "gobyexample/panic",
         "gobyexample/reading-files",
+        "gobyexample/text-templates",
         "gobyexample/writing-files"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package iter, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/command-line-flags",
+        "gobyexample/command-line-subcommands",
+        "gobyexample/maps",
+        "gobyexample/range-over-iterators",
+        "gobyexample/regular-expressions",
+        "gobyexample/text-templates",
+        "gobyexample/xml"
       ]
     },
     {
@@ -80,6 +80,7 @@
         "gobyexample/file-paths",
         "gobyexample/panic",
         "gobyexample/reading-files",
+        "gobyexample/text-templates",
         "gobyexample/writing-files"
       ]
     },
@@ -91,7 +92,8 @@
         "gobyexample/file-paths",
         "gobyexample/panic",
         "gobyexample/reading-files",
-        "gobyexample/writing-files"
+        "gobyexample/writing-files",
+        "gobyexample/xml"
       ]
     },
     {
@@ -102,6 +104,34 @@
         "gobyexample/panic",
         "gobyexample/reading-files",
         "gobyexample/writing-files"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package unicode, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/command-line-flags",
+        "gobyexample/command-line-subcommands",
+        "gobyexample/regular-expressions",
+        "gobyexample/text-templates",
+        "gobyexample/xml"
+      ]
+    },
+    {
+      "fingerprint": "_ is copied and kept, so its object has two owners",
+      "programs": [
+        "gobyexample/defer",
+        "gobyexample/reading-files",
+        "gobyexample/text-templates",
+        "gotour/methods/reader"
+      ]
+    },
+    {
+      "fingerprint": "a slice expression (s[i:j]) is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/command-line-arguments",
+        "gobyexample/command-line-subcommands",
+        "gobyexample/reading-files",
+        "gotour/methods/reader"
       ]
     },
     {
@@ -123,19 +153,37 @@
       ]
     },
     {
-      "fingerprint": "_ is copied and kept, so its object has two owners",
+      "fingerprint": "uses the standard package internal/strconv, which patina mode does not support yet",
       "programs": [
-        "gobyexample/defer",
-        "gobyexample/reading-files",
-        "gotour/methods/reader"
+        "gobyexample/sha256-hashes",
+        "gobyexample/text-templates",
+        "gobyexample/xml",
+        "gotour/methods/images"
       ]
     },
     {
-      "fingerprint": "a slice expression (s[i:j]) is not supported in patina mode yet",
+      "fingerprint": "uses the standard package reflect, which patina mode does not support yet",
       "programs": [
-        "gobyexample/command-line-arguments",
+        "gobyexample/command-line-flags",
+        "gobyexample/command-line-subcommands",
+        "gobyexample/text-templates",
+        "gobyexample/xml"
+      ]
+    },
+    {
+      "fingerprint": "an anonymous struct type is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/structs",
+        "gobyexample/text-templates",
+        "gotour/moretypes/slice-literals"
+      ]
+    },
+    {
+      "fingerprint": "converting a []byte to a string (patina strings must be valid UTF-N) is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/base64-encoding",
         "gobyexample/reading-files",
-        "gotour/methods/reader"
+        "gobyexample/xml"
       ]
     },
     {
@@ -155,11 +203,26 @@
       ]
     },
     {
+      "fingerprint": "the address of _ kept where its object would have more than one owner is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/command-line-flags",
+        "gobyexample/xml",
+        "gotour/moretypes/pointers"
+      ]
+    },
+    {
       "fingerprint": "time.Now is not supported in patina mode yet",
       "programs": [
         "gobyexample/switch",
         "gotour/flowcontrol/switch-evaluation-order",
         "gotour/flowcontrol/switch-with-no-condition"
+      ]
+    },
+    {
+      "fingerprint": "_ is converted to an interface while it is still used, so its object has two owners",
+      "programs": [
+        "gobyexample/reading-files",
+        "gobyexample/xml"
       ]
     },
     {
@@ -177,10 +240,17 @@
       ]
     },
     {
-      "fingerprint": "an anonymous struct type is not supported in patina mode yet",
+      "fingerprint": "a map literal or make of a map other than the value of a local map variable where it is declared (step N of RFC N) is not supported in patina mode yet",
       "programs": [
-        "gobyexample/structs",
-        "gotour/moretypes/slice-literals"
+        "gobyexample/text-templates",
+        "gotour/moretypes/maps"
+      ]
+    },
+    {
+      "fingerprint": "a type declared inside a function is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/struct-embedding",
+        "gobyexample/xml"
       ]
     },
     {
@@ -188,6 +258,13 @@
       "programs": [
         "gobyexample/line-filters",
         "gobyexample/reading-files"
+      ]
+    },
+    {
+      "fingerprint": "os.Args is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/command-line-arguments",
+        "gobyexample/command-line-subcommands"
       ]
     },
     {
@@ -226,10 +303,17 @@
       ]
     },
     {
-      "fingerprint": "uses the standard package iter, which patina mode does not support yet",
+      "fingerprint": "uses the standard package flag, which patina mode does not support yet",
       "programs": [
-        "gobyexample/maps",
-        "gobyexample/range-over-iterators"
+        "gobyexample/command-line-flags",
+        "gobyexample/command-line-subcommands"
+      ]
+    },
+    {
+      "fingerprint": "using the package-level variable Args this way (a copy of a slice or a map shares its elements) is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/command-line-arguments",
+        "gobyexample/command-line-subcommands"
       ]
     },
     {
@@ -242,12 +326,6 @@
       "fingerprint": "_ function literal (closure) other than f := func(...) {...}, an argument or _ returned value (RFC N) is not supported in patina mode yet",
       "programs": [
         "gobyexample/sorting-by-functions"
-      ]
-    },
-    {
-      "fingerprint": "_ is converted to an interface while it is still used, so its object has two owners",
-      "programs": [
-        "gobyexample/reading-files"
       ]
     },
     {
@@ -293,9 +371,27 @@
       ]
     },
     {
+      "fingerprint": "a declaration other than var s []T, a literal or make of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported _ patina mode yet",
+      "programs": [
+        "gobyexample/regular-expressions"
+      ]
+    },
+    {
+      "fingerprint": "a function argument other than a function of the program, a closure, a function literal or a math function (RFC N) is not supported _ patina mode yet",
+      "programs": [
+        "gobyexample/regular-expressions"
+      ]
+    },
+    {
       "fingerprint": "a function literal with a parameter of type any (RFC N takes numbers, bools and strings) is not supported in patina mode yet",
       "programs": [
         "gobyexample/switch"
+      ]
+    },
+    {
+      "fingerprint": "a function literal with a result of type *text/template.Template (step N of RFC N takes numbers, bools and strings) is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/text-templates"
       ]
     },
     {
@@ -305,9 +401,9 @@
       ]
     },
     {
-      "fingerprint": "a map literal or make of a map other than the value of a local map variable where it is declared (step N of RFC N) is not supported in patina mode yet",
+      "fingerprint": "a map type other than a variable's (RFC N) is not supported in patina mode yet",
       "programs": [
-        "gotour/moretypes/maps"
+        "gobyexample/text-templates"
       ]
     },
     {
@@ -353,12 +449,6 @@
       ]
     },
     {
-      "fingerprint": "a type declared inside a function is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/struct-embedding"
-      ]
-    },
-    {
       "fingerprint": "a variadic function is not supported in patina mode yet",
       "programs": [
         "gobyexample/variadic-functions"
@@ -374,6 +464,36 @@
       "fingerprint": "calling a function value is not supported in patina mode yet",
       "programs": [
         "gobyexample/string-functions"
+      ]
+    },
+    {
+      "fingerprint": "calling a pointer-receiver method on a package-level variable is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/base64-encoding"
+      ]
+    },
+    {
+      "fingerprint": "calls base64.Encoding.DecodeString, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/base64-encoding"
+      ]
+    },
+    {
+      "fingerprint": "calls base64.Encoding.EncodeToString, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/base64-encoding"
+      ]
+    },
+    {
+      "fingerprint": "calls base64.StdEncoding, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/base64-encoding"
+      ]
+    },
+    {
+      "fingerprint": "calls base64.URLEncoding, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/base64-encoding"
       ]
     },
     {
@@ -461,6 +581,72 @@
       ]
     },
     {
+      "fingerprint": "calls flag.Args, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/command-line-flags"
+      ]
+    },
+    {
+      "fingerprint": "calls flag.Bool, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/command-line-flags"
+      ]
+    },
+    {
+      "fingerprint": "calls flag.FlagSet.Args, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/command-line-subcommands"
+      ]
+    },
+    {
+      "fingerprint": "calls flag.FlagSet.Bool, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/command-line-subcommands"
+      ]
+    },
+    {
+      "fingerprint": "calls flag.FlagSet.Int, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/command-line-subcommands"
+      ]
+    },
+    {
+      "fingerprint": "calls flag.FlagSet.Parse, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/command-line-subcommands"
+      ]
+    },
+    {
+      "fingerprint": "calls flag.Int, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/command-line-flags"
+      ]
+    },
+    {
+      "fingerprint": "calls flag.NewFlagSet, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/command-line-subcommands"
+      ]
+    },
+    {
+      "fingerprint": "calls flag.Parse, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/command-line-flags"
+      ]
+    },
+    {
+      "fingerprint": "calls flag.String, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/command-line-flags"
+      ]
+    },
+    {
+      "fingerprint": "calls flag.StringVar, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/command-line-flags"
+      ]
+    },
+    {
       "fingerprint": "calls fs.DirEntry, whose standard-library code patina mode does not support yet",
       "programs": [
         "gobyexample/directories"
@@ -479,9 +665,135 @@
       ]
     },
     {
+      "fingerprint": "calls regexp.Compile, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/regular-expressions"
+      ]
+    },
+    {
+      "fingerprint": "calls regexp.MustCompile, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/regular-expressions"
+      ]
+    },
+    {
+      "fingerprint": "calls regexp.Regexp.FindAllString, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/regular-expressions"
+      ]
+    },
+    {
+      "fingerprint": "calls regexp.Regexp.FindAllStringSubmatchIndex, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/regular-expressions"
+      ]
+    },
+    {
+      "fingerprint": "calls regexp.Regexp.FindString, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/regular-expressions"
+      ]
+    },
+    {
+      "fingerprint": "calls regexp.Regexp.FindStringIndex, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/regular-expressions"
+      ]
+    },
+    {
+      "fingerprint": "calls regexp.Regexp.FindStringSubmatch, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/regular-expressions"
+      ]
+    },
+    {
+      "fingerprint": "calls regexp.Regexp.Match, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/regular-expressions"
+      ]
+    },
+    {
+      "fingerprint": "calls regexp.Regexp.ReplaceAllFunc, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/regular-expressions"
+      ]
+    },
+    {
+      "fingerprint": "calls regexp.Regexp.ReplaceAllString, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/regular-expressions"
+      ]
+    },
+    {
+      "fingerprint": "calls sha256.New, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "calls strconv.Atoi, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/number-parsing"
+      ]
+    },
+    {
+      "fingerprint": "calls strconv.ParseFloat, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/number-parsing"
+      ]
+    },
+    {
+      "fingerprint": "calls strconv.ParseInt, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/number-parsing"
+      ]
+    },
+    {
+      "fingerprint": "calls strconv.ParseUint, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/number-parsing"
+      ]
+    },
+    {
+      "fingerprint": "calls template.Must, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/text-templates"
+      ]
+    },
+    {
+      "fingerprint": "calls template.Template, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/text-templates"
+      ]
+    },
+    {
+      "fingerprint": "calls template.Template.Execute, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/text-templates"
+      ]
+    },
+    {
+      "fingerprint": "calls template.Template.Parse, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/text-templates"
+      ]
+    },
+    {
       "fingerprint": "calls utf8.DecodeRuneInString, whose standard-library code patina mode does not support yet",
       "programs": [
         "gobyexample/strings-and-runes"
+      ]
+    },
+    {
+      "fingerprint": "calls xml.MarshalIndent, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/xml"
+      ]
+    },
+    {
+      "fingerprint": "calls xml.Unmarshal, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/xml"
       ]
     },
     {
@@ -491,9 +803,9 @@
       ]
     },
     {
-      "fingerprint": "converting a []byte to a string (patina strings must be valid UTF-N) is not supported in patina mode yet",
+      "fingerprint": "converting a []byte to a string (patina strings must be valid UTF-N) is not supported _ patina mode yet",
       "programs": [
-        "gobyexample/reading-files"
+        "gobyexample/regular-expressions"
       ]
     },
     {
@@ -524,12 +836,6 @@
       "fingerprint": "io.ReadAtLeast is not supported in patina mode yet",
       "programs": [
         "gobyexample/reading-files"
-      ]
-    },
-    {
-      "fingerprint": "os.Args is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/command-line-arguments"
       ]
     },
     {
@@ -599,6 +905,18 @@
       ]
     },
     {
+      "fingerprint": "package encoding/base64 is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/base64-encoding"
+      ]
+    },
+    {
+      "fingerprint": "panic with an error value: printing an interface value in a program that converts *strconv.NumError to one: printing a value whose Error method may panic is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/xml"
+      ]
+    },
+    {
       "fingerprint": "printing _ value of type []main._ is not supported in patina mode yet",
       "programs": [
         "gobyexample/sorting-by-functions"
@@ -608,6 +926,18 @@
       "fingerprint": "printing a value of type []struct{_ int; _ bool} is not supported in patina mode yet",
       "programs": [
         "gotour/moretypes/slice-literals"
+      ]
+    },
+    {
+      "fingerprint": "printing a value whose String method may panic is not supported in patina mode yet",
+      "programs": [
+        "gotour/methods/images"
+      ]
+    },
+    {
+      "fingerprint": "printing an interface value in a program that converts *strconv.NumError to one: printing a value whose Error method may panic is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/number-parsing"
       ]
     },
     {
@@ -647,13 +977,19 @@
       ]
     },
     {
-      "fingerprint": "the address of _ is kept while _ is still used by name, so the object has two owners",
+      "fingerprint": "template.Must(_.Parse(\"S\")) lends back a pointer its caller owns, and it is kept in _, so the object has two owners",
       "programs": [
-        "gotour/moretypes/pointers"
+        "gobyexample/text-templates"
       ]
     },
     {
-      "fingerprint": "the address of _ kept where its object would have more than one owner is not supported in patina mode yet",
+      "fingerprint": "template.Must(template.New(_).Parse(_)) lends back a pointer its caller owns, and it is kept, so the object has two owners",
+      "programs": [
+        "gobyexample/text-templates"
+      ]
+    },
+    {
+      "fingerprint": "the address of _ is kept while _ is still used by name, so the object has two owners",
       "programs": [
         "gotour/moretypes/pointers"
       ]
@@ -674,6 +1010,12 @@
       "fingerprint": "the format %v with a value of type complex128 is not supported in patina mode yet",
       "programs": [
         "gotour/basics/basic-types"
+      ]
+    },
+    {
+      "fingerprint": "the results of Parse used here other than as v..., _ := Parse(...) or return Parse(...)",
+      "programs": [
+        "gobyexample/text-templates"
       ]
     },
     {
@@ -707,9 +1049,159 @@
       ]
     },
     {
+      "fingerprint": "uses the standard package crypto, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/fips140, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/fips140, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/fips140/aes, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/fips140/aes/gcm, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/fips140/alias, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/fips140/check, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/fips140/drbg, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/fips140/hmac, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/fips140/sha256, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/fips140/sha3, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/fips140/sha512, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/fips140/subtle, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/fips140deps/cpu, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/fips140deps/godebug, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package crypto/internal/impl, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/sha256-hashes"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package encoding/base64, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/base64-encoding"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package image, which patina mode does not support yet",
+      "programs": [
+        "gotour/methods/images"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package image/color, which patina mode does not support yet",
+      "programs": [
+        "gotour/methods/images"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package internal/unsafeheader, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/xml"
+      ]
+    },
+    {
       "fingerprint": "uses the standard package math/cmplx, which patina mode does not support yet",
       "programs": [
         "gotour/basics/basic-types"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package net/netip, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/text-templates"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package net/url, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/text-templates"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package regexp, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/regular-expressions"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package strconv, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/xml"
+      ]
+    },
+    {
+      "fingerprint": "uses the standard package unique, which patina mode does not support yet",
+      "programs": [
+        "gobyexample/text-templates"
       ]
     },
     {
@@ -722,12 +1214,6 @@
       "fingerprint": "using the map _ other than by indexing it, passing it to delete or len, or printing it (it would be copied; step N of RFC N) is not supported in patina mode yet",
       "programs": [
         "gobyexample/maps"
-      ]
-    },
-    {
-      "fingerprint": "using the package-level variable Args this way (a copy of a slice or a map shares its elements) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/command-line-arguments"
       ]
     }
   ],
@@ -748,7 +1234,14 @@
       "name": "gobyexample/base64-encoding",
       "stage": "refused",
       "fingerprints": [
-        "uses the standard package internal/strconv, which patina mode does not support yet"
+        "calls base64.URLEncoding, whose standard-library code patina mode does not support yet",
+        "uses the standard package encoding/base64, which patina mode does not support yet",
+        "calls base64.StdEncoding, whose standard-library code patina mode does not support yet",
+        "calls base64.Encoding.EncodeToString, whose standard-library code patina mode does not support yet",
+        "calls base64.Encoding.DecodeString, whose standard-library code patina mode does not support yet",
+        "package encoding/base64 is not supported in patina mode yet",
+        "calling a pointer-receiver method on a package-level variable is not supported in patina mode yet",
+        "converting a []byte to a string (patina strings must be valid UTF-N) is not supported in patina mode yet"
       ]
     },
     {
@@ -799,14 +1292,35 @@
       "name": "gobyexample/command-line-flags",
       "stage": "refused",
       "fingerprints": [
-        "uses the standard package internal/strconv, which patina mode does not support yet"
+        "calls flag.Bool, whose standard-library code patina mode does not support yet",
+        "calls flag.Parse, whose standard-library code patina mode does not support yet",
+        "calls flag.Int, whose standard-library code patina mode does not support yet",
+        "calls flag.Args, whose standard-library code patina mode does not support yet",
+        "uses the standard package flag, which patina mode does not support yet",
+        "calls flag.StringVar, whose standard-library code patina mode does not support yet",
+        "calls flag.String, whose standard-library code patina mode does not support yet",
+        "uses the standard package iter, which patina mode does not support yet",
+        "uses the standard package reflect, which patina mode does not support yet",
+        "uses the standard package unicode, which patina mode does not support yet",
+        "the address of _ kept where its object would have more than one owner is not supported in patina mode yet"
       ]
     },
     {
       "name": "gobyexample/command-line-subcommands",
       "stage": "refused",
       "fingerprints": [
-        "uses the standard package internal/strconv, which patina mode does not support yet"
+        "calls flag.FlagSet.Bool, whose standard-library code patina mode does not support yet",
+        "calls flag.FlagSet.Parse, whose standard-library code patina mode does not support yet",
+        "calls flag.FlagSet.Int, whose standard-library code patina mode does not support yet",
+        "calls flag.FlagSet.Args, whose standard-library code patina mode does not support yet",
+        "uses the standard package flag, which patina mode does not support yet",
+        "calls flag.NewFlagSet, whose standard-library code patina mode does not support yet",
+        "uses the standard package iter, which patina mode does not support yet",
+        "uses the standard package reflect, which patina mode does not support yet",
+        "uses the standard package unicode, which patina mode does not support yet",
+        "os.Args is not supported in patina mode yet",
+        "a slice expression (s[i:j]) is not supported in patina mode yet",
+        "using the package-level variable Args this way (a copy of a slice or a map shares its elements) is not supported in patina mode yet"
       ]
     },
     {
@@ -1033,7 +1547,11 @@
       "name": "gobyexample/number-parsing",
       "stage": "refused",
       "fingerprints": [
-        "uses the standard package internal/strconv, which patina mode does not support yet"
+        "calls strconv.ParseFloat, whose standard-library code patina mode does not support yet",
+        "calls strconv.Atoi, whose standard-library code patina mode does not support yet",
+        "calls strconv.ParseUint, whose standard-library code patina mode does not support yet",
+        "calls strconv.ParseInt, whose standard-library code patina mode does not support yet",
+        "printing an interface value in a program that converts *strconv.NumError to one: printing a value whose Error method may panic is not supported in patina mode yet"
       ]
     },
     {
@@ -1129,7 +1647,22 @@
       "name": "gobyexample/regular-expressions",
       "stage": "refused",
       "fingerprints": [
-        "uses the standard package internal/strconv, which patina mode does not support yet"
+        "calls regexp.Regexp.ReplaceAllFunc, whose standard-library code patina mode does not support yet",
+        "calls regexp.Regexp.FindAllStringSubmatchIndex, whose standard-library code patina mode does not support yet",
+        "uses the standard package iter, which patina mode does not support yet",
+        "calls regexp.Regexp.Match, whose standard-library code patina mode does not support yet",
+        "calls regexp.Compile, whose standard-library code patina mode does not support yet",
+        "calls regexp.Regexp.ReplaceAllString, whose standard-library code patina mode does not support yet",
+        "uses the standard package regexp, which patina mode does not support yet",
+        "calls regexp.Regexp.FindString, whose standard-library code patina mode does not support yet",
+        "calls regexp.Regexp.FindStringIndex, whose standard-library code patina mode does not support yet",
+        "calls regexp.Regexp.FindStringSubmatch, whose standard-library code patina mode does not support yet",
+        "calls regexp.Regexp.FindAllString, whose standard-library code patina mode does not support yet",
+        "calls regexp.MustCompile, whose standard-library code patina mode does not support yet",
+        "uses the standard package unicode, which patina mode does not support yet",
+        "a declaration other than var s []T, a literal or make of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported _ patina mode yet",
+        "a function argument other than a function of the program, a closure, a function literal or a math function (RFC N) is not supported _ patina mode yet",
+        "converting a []byte to a string (patina strings must be valid UTF-N) is not supported _ patina mode yet"
       ]
     },
     {
@@ -1142,6 +1675,23 @@
       "name": "gobyexample/sha256-hashes",
       "stage": "refused",
       "fingerprints": [
+        "uses the standard package crypto, which patina mode does not support yet",
+        "uses the standard package crypto/fips140, which patina mode does not support yet",
+        "uses the standard package crypto/internal/fips140/aes, which patina mode does not support yet",
+        "uses the standard package crypto/internal/fips140/aes/gcm, which patina mode does not support yet",
+        "uses the standard package crypto/internal/fips140/alias, which patina mode does not support yet",
+        "uses the standard package crypto/internal/fips140, which patina mode does not support yet",
+        "uses the standard package crypto/internal/fips140/check, which patina mode does not support yet",
+        "uses the standard package crypto/internal/fips140/drbg, which patina mode does not support yet",
+        "uses the standard package crypto/internal/fips140/hmac, which patina mode does not support yet",
+        "calls sha256.New, whose standard-library code patina mode does not support yet",
+        "uses the standard package crypto/internal/fips140/sha256, which patina mode does not support yet",
+        "uses the standard package crypto/internal/fips140/sha3, which patina mode does not support yet",
+        "uses the standard package crypto/internal/fips140/sha512, which patina mode does not support yet",
+        "uses the standard package crypto/internal/fips140/subtle, which patina mode does not support yet",
+        "uses the standard package crypto/internal/fips140deps/cpu, which patina mode does not support yet",
+        "uses the standard package crypto/internal/fips140deps/godebug, which patina mode does not support yet",
+        "uses the standard package crypto/internal/impl, which patina mode does not support yet",
         "uses the standard package internal/strconv, which patina mode does not support yet"
       ]
     },
@@ -1246,7 +1796,28 @@
       "name": "gobyexample/text-templates",
       "stage": "refused",
       "fingerprints": [
-        "uses the standard package internal/strconv, which patina mode does not support yet"
+        "calls template.Template.Execute, whose standard-library code patina mode does not support yet",
+        "calls template.Template.Parse, whose standard-library code patina mode does not support yet",
+        "uses the standard package internal/strconv, which patina mode does not support yet",
+        "calls template.Template, whose standard-library code patina mode does not support yet",
+        "uses the standard package io/fs, which patina mode does not support yet",
+        "uses the standard package iter, which patina mode does not support yet",
+        "uses the standard package net/netip, which patina mode does not support yet",
+        "uses the standard package net/url, which patina mode does not support yet",
+        "uses the standard package path, which patina mode does not support yet",
+        "uses the standard package reflect, which patina mode does not support yet",
+        "calls template.Must, whose standard-library code patina mode does not support yet",
+        "uses the standard package unicode, which patina mode does not support yet",
+        "uses the standard package unique, which patina mode does not support yet",
+        "_ is copied and kept, so its object has two owners",
+        "panic with an error value: printing an interface value in a program that converts *io/fs.PathError to one: printing a value whose Error method may panic is not supported in patina mode yet",
+        "template.Must(_.Parse(\"S\")) lends back a pointer its caller owns, and it is kept in _, so the object has two owners",
+        "the results of Parse used here other than as v..., _ := Parse(...) or return Parse(...)",
+        "a function literal with a result of type *text/template.Template (step N of RFC N takes numbers, bools and strings) is not supported in patina mode yet",
+        "template.Must(template.New(_).Parse(_)) lends back a pointer its caller owns, and it is kept, so the object has two owners",
+        "an anonymous struct type is not supported in patina mode yet",
+        "a map literal or make of a map other than the value of a local map variable where it is declared (step N of RFC N) is not supported in patina mode yet",
+        "a map type other than a variable's (RFC N) is not supported in patina mode yet"
       ]
     },
     {
@@ -1333,7 +1904,20 @@
       "name": "gobyexample/xml",
       "stage": "refused",
       "fingerprints": [
-        "uses the standard package internal/strconv, which patina mode does not support yet"
+        "calls xml.Unmarshal, whose standard-library code patina mode does not support yet",
+        "calls xml.MarshalIndent, whose standard-library code patina mode does not support yet",
+        "uses the standard package internal/strconv, which patina mode does not support yet",
+        "uses the standard package internal/unsafeheader, which patina mode does not support yet",
+        "uses the standard package iter, which patina mode does not support yet",
+        "uses the standard package reflect, which patina mode does not support yet",
+        "uses the standard package strconv, which patina mode does not support yet",
+        "uses the standard package unicode, which patina mode does not support yet",
+        "uses the standard package unicode/utf8, which patina mode does not support yet",
+        "_ is converted to an interface while it is still used, so its object has two owners",
+        "converting a []byte to a string (patina strings must be valid UTF-N) is not supported in patina mode yet",
+        "the address of _ kept where its object would have more than one owner is not supported in patina mode yet",
+        "panic with an error value: printing an interface value in a program that converts *strconv.NumError to one: printing a value whose Error method may panic is not supported in patina mode yet",
+        "a type declared inside a function is not supported in patina mode yet"
       ]
     },
     {
@@ -1622,7 +2206,10 @@
       "name": "gotour/methods/images",
       "stage": "refused",
       "fingerprints": [
-        "uses the standard package internal/strconv, which patina mode does not support yet"
+        "uses the standard package image/color, which patina mode does not support yet",
+        "uses the standard package image, which patina mode does not support yet",
+        "uses the standard package internal/strconv, which patina mode does not support yet",
+        "printing a value whose String method may panic is not supported in patina mode yet"
       ]
     },
     {
