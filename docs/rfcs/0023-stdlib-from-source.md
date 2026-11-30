@@ -1,0 +1,219 @@
+# RFC 0023: Standard packages from their Go source
+
+- **Status:** Draft
+- **Author(s):** GoPatina contributors
+- **Created:** 2026-11-30
+- **Discussion:** the pull request that adds this file
+- **Supersedes / superseded by:** extends [RFC 0009](0009-packages.md)
+  (every package translated from source) and
+  [RFC 0011](0011-provided-packages.md) (provided packages)
+
+## Summary
+
+Patina mode already translates a standard package from its Go source when
+it does not provide the package (RFC 0009). This RFC is about making that
+work for chosen packages: strconv first, then encoding/base64. It does not
+add a new mechanism. It audits what in each package's source, and in the
+packages it reaches, the subset still refuses, and turns those gaps into
+subset steps that every program benefits from. Two packages whose source
+closure cannot be translated within reason are provided in Rust instead, as
+fmt is: flag and crypto/sha256. A rule refuses, by name, any package whose
+closure the program reaches but patina mode cannot translate.
+
+## Motivation
+
+Nine refused programs in the parity corpus fail in one cluster, "uses the
+standard package internal/strconv". Reading their imports shows that only
+one of them, gobyexample/number-parsing, calls strconv. The other eight
+reach internal/strconv through another package:
+
+| program | imports | package that blocks it |
+| --- | --- | --- |
+| gobyexample/number-parsing | fmt, strconv | strconv |
+| gobyexample/base64-encoding | encoding/base64, fmt | encoding/base64 (and strconv under it) |
+| gobyexample/command-line-flags | flag, fmt | flag |
+| gobyexample/command-line-subcommands | flag, fmt, os | flag, os.Args |
+| gobyexample/sha256-hashes | crypto/sha256, fmt | crypto/sha256 |
+| gobyexample/regular-expressions | bytes, fmt, regexp | regexp |
+| gobyexample/text-templates | os, text/template | text/template |
+| gobyexample/xml | encoding/xml, fmt | encoding/xml |
+| gotour/methods/images | fmt, image | image |
+
+The cluster's first refusal is in fact mono's (RFC 0022). internal/strconv's
+`ftoa32` and `ftoa64` instantiate `shortFloat[F]` with `type F = float32`,
+an alias declared inside the function, which mono refused. With that fixed
+(step 1), each program meets the refusals of the packages it really uses.
+They are audited below.
+
+## The audit
+
+Measured with go1.27.4 and the gopatina at this RFC, with mono's alias fix
+applied. For each candidate, a program calls its main functions; the table
+lists the packages translated from source for it, and what the subset
+refuses in them. Provided packages, such as fmt, errors, sync and runtime,
+end the closure.
+
+**strconv** (Atoi, Itoa, FormatInt, ParseInt, ParseFloat, FormatFloat,
+Quote). The closure is 6,554 lines:
+
+| package | lines | unsafe | assembly | linkname |
+| --- | --- | --- | --- | --- |
+| math/bits | 693 | yes | 0 | 2 |
+| internal/strconv | 3,442 | yes | 0 | 0 |
+| internal/stringslite | 122 | yes | 0 | 0 |
+| unicode/utf8 | 578 | no | 0 | 0 |
+| strconv | 1,719 | no | 0 | 0 |
+
+Its `unsafe` is a handful of conversions on hot paths. Where math/bits
+uses it, the calls patina mode makes are intrinsics already (RFC 0009).
+The program gives 181 diagnostics, 49 distinct. The ones that occur most:
+- 38: a slice expression (`s[i:j]`) in internal/strconv, mostly a buffer
+  read up to its length. This is RFC 0021's remaining step: slice
+  expressions passed to functions and returned.
+- 25: a value returned together with an error that may be non-nil. The
+  parse functions return their partial results with a `*NumError`. This
+  needs RFC 0012's error lowering to keep a value beside the error.
+- 22: an `append(s, t...)` into a slice whose capacity is observed, and
+  appends gc keeps on the stack (RFC 0021, decision 6).
+- 15: an append whose result is not assigned back to its first operand
+  (`return append(dst, ...)`).
+- 9: a labeled statement (labeled `break` and `continue`).
+- 6: converting a `[]byte` to a string. Patina strings are valid UTF-8, and
+  these buffers are ASCII digits; Quote's are any UTF-8.
+- 5: taking the address of a package-level variable (internal/strconv's
+  tables).
+
+**encoding/base64** (StdEncoding, URLEncoding, EncodeToString,
+DecodeString). The closure is strconv's and 809 more lines
+(encoding/base64 and internal/byteorder), with no `unsafe`, assembly or
+linkname. It gives 41 diagnostics, 17 distinct: strconv's slice
+expressions and byte strings, and its own:
+- a `*Encoding` that the package-level encodings share (`StdEncoding`,
+  `URLEncoding`, each a value its methods take by pointer);
+- `copy` of slice expressions;
+- a string constant that is not valid UTF-8 (the decode map);
+- `new`.
+
+**flag**. The closure is 28,287 lines, because flag uses reflect to find a
+value's zero for its usage text. It pulls in reflect, which has `unsafe`,
+assembly and 44 linknames, and unicode's tables. The program gives 2,980
+diagnostics. Translating flag from source is not within reach.
+
+**crypto/sha256**. The closure is 14,689 lines: the FIPS 140 module, its
+AES, GCM and DRBG, the self-test and entropy source, with assembly in five
+packages. Its generic Go path, `crypto/internal/fips140/sha256`'s
+`blockGeneric`, is exact and small, but the package that calls it cannot be
+reached without the rest. It gives 486 diagnostics.
+
+## Decisions
+
+1. **Per package: from source (recommended for strconv and
+   encoding/base64), or provided in Rust (recommended for flag and
+   crypto/sha256).**
+   - From source is exact by construction: it is gc's own code, and each
+     gap closed is a subset feature that programs use too.
+   - Provided means a Rust implementation per function, as fmt and
+     strings are (RFC 0011), checked against gc. That is the way for a
+     package whose closure cannot be translated.
+2. **The closure rule (recommended): a package is translated only when its
+   whole closure the program reaches is.** Patina mode refuses, by name,
+   the first function in the reach chain that leads to a refusal. The
+   parity tool already reports it so (`calls strconv.Atoi, whose
+   standard-library code patina mode does not support yet`). The rule
+   keeps that, and stops mono from refusing generic code the program does
+   not reach (step 1).
+3. **Exactness against gc (recommended): a differential test per package.**
+   For each package, a Go program calls its functions with a table of
+   inputs, including:
+   - edge values: empty, the integer limits, overflow, every base,
+     invalid syntax;
+   - floats from the difftest generator and from Go's own strconv tests,
+     with every format, precision and bit size;
+   - for Quote, invalid UTF-8.
+
+   The program prints each result and each error with `%v`. Patina mode
+   must print the same bytes as gc, the error values included:
+   `*NumError`, its `Func`, `Num` and `Err`, `ErrSyntax` and `ErrRange`,
+   and messages such as `strconv.ParseInt: parsing "x": invalid syntax`.
+   From source, that is a test of the translation. Provided, it is the
+   implementation's test. The generator gains strconv calls, as it gained
+   the other provided packages.
+4. **crypto/sha256's generic path (recommended: provided, the hash
+   itself).** SHA-256 is fully specified, so a Rust implementation of
+   `New`, `Write`, `Sum` and `Sum256` is exact by the standard. FIPS 180-4's
+   test vectors and gc's output on the corpus's inputs check it.
+   Translating `blockGeneric` from source alone would need its package's
+   closure, which the audit rules out.
+
+## Steps
+
+1. **mono's alias fix, and generic code nothing reaches.** A type argument
+   that is an alias declared in a function is written as the type it
+   stands for. mono expands only generic code a translated package's
+   reached declarations use, so a refusal in unreached generic code no
+   longer refuses the program.
+2. **strconv from source.** Close its gaps, each as a subset feature with
+   goldens of its own:
+   - slice expressions passed to functions and returned (RFC 0021's
+     remaining step);
+   - a value returned beside a non-nil error (RFC 0012);
+   - `append(s, t...)`, and an append assigned elsewhere;
+   - labeled `break` and `continue`;
+   - `[]byte` to string, where the bytes are checked valid UTF-8 or
+     refused;
+   - the address of a package-level table.
+
+   Corpus: gobyexample/number-parsing. Each gap is a run of its own, in
+   this order, the largest first.
+3. **encoding/base64 from source.** Its own gaps: the shared package-level
+   `*Encoding`, `copy` of slice expressions, and a byte table that is not
+   UTF-8 (a `[256]uint8` in Rust). Corpus: gobyexample/base64-encoding.
+4. **crypto/sha256, provided.** Corpus: gobyexample/sha256-hashes.
+5. **flag, provided**, with `os.Args` (a provided `Vec<String>`): `String`,
+   `Int`, `Bool`, `Parse`, `Args`, `NewFlagSet` and its methods, and Go's
+   exact usage and error text. Corpus: gobyexample/command-line-flags and
+   command-line-subcommands.
+
+The programs that need regexp, text/template, encoding/xml or image are
+out of this RFC's scope.
+
+## Testing
+
+- A golden per subset feature of step 2, checked against Go.
+- Decision 3's differential test per package, run by the gates, with the
+  inputs above.
+- For crypto/sha256, the FIPS 180-4 vectors.
+- For flag, every flag kind, `-h`, and each error's text and exit status.
+- No existing golden changes, and difftest stays at 0 defects.
+
+## Compatibility
+
+Default mode is unchanged. No program patina mode accepts today changes:
+each package is refused today.
+
+## Drawbacks
+
+- Step 2 is several runs before strconv works at all, since every gap in
+  its closure must close first.
+- Provided packages are Rust code to maintain beside Go's, and to check
+  again at each Go release (RFC 0003). Flag's usage text, in particular,
+  follows gc's.
+
+## Alternatives
+
+- **Provide strconv in Rust too.** It would be faster than step 2, but the
+  floats would have to match gc's `ftoa` and `atof` exactly. That is the
+  code with the most edge cases, and translating gc's own avoids it. The
+  subset features step 2 needs are wanted by programs anyway.
+- **Translate flag from source** after growing the subset to reflect and
+  unicode's tables. That is not within reach, and it would bring reflect,
+  which RFC 0001 excludes.
+
+## Unresolved questions
+
+- Whether `[]byte` to string, in step 2, checks the bytes at run time and
+  panics or refuses on invalid UTF-8. Go has no such failure. A string
+  that is not UTF-8 is a Go string, and patina strings cannot hold one.
+  The recommendation is to refuse the conversion where the bytes may not
+  be valid UTF-8, and accept it where they are only digits or are checked
+  (strconv's), case by case.
