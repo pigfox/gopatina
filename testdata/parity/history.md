@@ -48,7 +48,8 @@ failing with no diagnostic, a defect of its own.
 | 2026-11-28 | more of fmt (pointers to structs, %+v, %T, several results) and runtime.GOOS: seven Go Tour programs now match | 137 | 53 | 82 (59.9%) | 82 (59.9%) | 82 (59.9%) | 0 |
 | 2026-11-28 | arrays as Rust arrays: gobyexample arrays and Go Tour array now match | 137 | 53 | 84 (61.3%) | 84 (61.3%) | 84 (61.3%) | 0 |
 | 2026-11-28 | errors as values (non-zero values with an unread error) and map reads in print methods: gobyexample errors and enums now match | 137 | 53 | 86 (62.8%) | 86 (62.8%) | 86 (62.8%) | 0 |
-| 2026-11-29 | capacity and nil slices (RFC 0021 step 1): gobyexample slices and Go Tour append, nil-slices, slice-bounds and slice-len-cap now match | 137 | 53 | 90 (65.7%) | 90 (65.7%) | 90 (65.7%) | 0 |
+| 2026-11-29 | capacity and nil slices (RFC 0021 step 1): Go Tour append, nil-slices, slice-bounds and slice-len-cap now match (corrected: gobyexample slices did not) | 137 | 53 | 90 (65.7%) | 90 (65.7%) | 90 (65.7%) | 0 |
 | 2026-11-29 | views of a slice's array (RFC 0021 step 2): Go Tour making-slices now matches | 137 | 53 | 91 (66.4%) | 91 (66.4%) | 91 (66.4%) | 0 |
 | 2026-11-29 | generic functions (RFC 0022 step 1): Go Tour generics/index and generics/list now match | 137 | 53 | 93 (67.9%) | 93 (67.9%) | 93 (67.9%) | 0 |
 | 2026-11-29 | generic types and aliases (RFC 0022 step 2): gobyexample/generics now stops at RFC 0017 instead of generics | 137 | 53 | 93 (67.9%) | 93 (67.9%) | 93 (67.9%) | 0 |
+| 2026-11-29 | three-index slices and views written through (RFC 0021 step 3a): no program newly matches | 137 | 53 | 93 (67.9%) | 93 (67.9%) | 93 (67.9%) | 0 |

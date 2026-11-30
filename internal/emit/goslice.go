@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"strings"
 
 	"github.com/pigfox/gopatina/internal/subset"
 )
@@ -26,11 +27,15 @@ var goSliceRs string
 //go:embed view.rs
 var viewRs string
 
+//go:embed slice3.rs
+var slice3Rs string
+
 func init() {
 	rtItems = append(rtItems,
 		rtItem{name: "grow_cap", code: sizeClassesRs + "\n" + growCapRs},
 		rtItem{name: "GoSlice", deps: []string{"grow_cap", "make_check"}, code: goSliceRs},
 		rtItem{name: "View", deps: []string{"GoSlice"}, code: viewRs},
+		rtItem{name: "ViewMut", deps: []string{"View"}, code: slice3Rs},
 	)
 }
 
@@ -44,6 +49,10 @@ func (g *gen) sliceView(v *types.Var) bool { return v != nil && subset.GoSlices(
 func (g *gen) goSliceType(v *types.Var) string {
 	g.rt["GoSlice"] = true
 	elem := g.rustType(v.Type().Underlying().(*types.Slice).Elem())
+	if subset.GoSlices(g.pkg).ViewMuts[v] {
+		g.rt["ViewMut"] = true
+		return "rt::ViewMut<'_, " + elem + ">" // written through (step 3)
+	}
 	if g.sliceView(v) {
 		g.rt["View"] = true
 		return "rt::View<'_, " + elem + ">"
@@ -55,7 +64,8 @@ func (g *gen) goSliceType(v *types.Var) string {
 // itself, or a GoSlice lent as one.
 func (g *gen) viewArg(a ast.Expr) node {
 	id := ast.Unparen(a).(*ast.Ident)
-	if v, _ := g.info.Uses[id].(*types.Var); g.sliceView(v) {
+	v, _ := g.info.Uses[id].(*types.Var)
+	if g.sliceView(v) && !subset.GoSlices(g.pkg).ViewMuts[v] {
 		return text(g.varName(v))
 	}
 	return &call{recv: g.value(a), head: ".as_view", open: "(", close: ")"}
@@ -68,6 +78,9 @@ func (g *gen) window(x *ast.SliceExpr) []node {
 	if x.Low != nil {
 		low = g.int64Arg(x.Low)
 	}
+	if x.Slice3 {
+		return []node{low, g.int64Arg(x.High), g.int64Arg(x.Max)} // s[i:j:k], step 3: both given
+	}
 	high := node(text("None"))
 	if x.High != nil {
 		high = &call{head: "Some", open: "(", close: ")", args: []node{g.int64Arg(x.High)}}
@@ -77,9 +90,17 @@ func (g *gen) window(x *ast.SliceExpr) []node {
 
 // goSliceInit renders e, the value a GoSlice is declared with: a literal
 // or make, or the s[i:j] of a view.
-func (g *gen) goSliceInit(e ast.Expr) node {
+func (g *gen) goSliceInit(v *types.Var, e ast.Expr) node {
 	if x, ok := ast.Unparen(e).(*ast.SliceExpr); ok {
-		return &call{recv: g.value(x.X), head: ".view", open: "(", close: ")", args: g.window(x)} // RFC 0021, step 2
+		head := ".view" // RFC 0021, step 2
+		if subset.GoSlices(g.pkg).ViewMuts[v] {
+			head = ".view_mut" // step 3
+		}
+		if x.Slice3 {
+			g.rt["ViewMut"] = true
+			head = strings.Replace(head, "view", "view3", 1)
+		}
+		return &call{recv: g.value(x.X), head: head, open: "(", close: ")", args: g.window(x)}
 	}
 	if c, ok := ast.Unparen(e).(*ast.CallExpr); ok && len(c.Args) == 3 {
 		// make([]T, len, cap): the capacity's elements exist, zero.
@@ -90,7 +111,24 @@ func (g *gen) goSliceInit(e ast.Expr) node {
 
 // reslice writes s = s[i:j] into a GoSlice: its window moves.
 func (g *gen) reslice(l ast.Expr, x *ast.SliceExpr) {
-	g.stmtLine(paren(g.lhsPlace(l), precPostfix)+".reslice(", &call{open: "", close: "", args: g.window(x)}, ");")
+	m := ".reslice("
+	if x.Slice3 {
+		g.rt["ViewMut"] = true
+		m = ".reslice3(" // step 3
+	}
+	g.stmtLine(paren(g.lhsPlace(l), precPostfix)+m, &call{open: "", close: "", args: g.window(x)}, ");")
+}
+
+// viewMutSource reports whether GoSlice v is the slice of a view written
+// through, which borrows it mutably (step 3).
+func (g *gen) viewMutSource(v *types.Var) bool {
+	p := subset.GoSlices(g.pkg)
+	for t := range p.ViewMuts {
+		if g.info.Uses[ast.Unparen(p.ViewOf[t].X).(*ast.Ident)] == v { // a view slices a variable
+			return true
+		}
+	}
+	return false
 }
 
 // goSliceNil renders s == nil or s != nil of a GoSlice.

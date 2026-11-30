@@ -10,6 +10,14 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Three-index slices and views written through, step 3a of RFC 0021.**
+  `s = s[i:j:k]` and `t := s[i:j:k]` end a slice's capacity at `k`, with
+  Go's panics. A view written through while nothing else uses the
+  array, `t := s[1:3]; t[0] = 9`, is an `rt::ViewMut`, a mutable borrow
+  whose writes the slice sees afterwards, as in Go. A use of the slice,
+  or of another view of its array, while it is live is refused by name.
+  The program generator now makes three-index views and reslices and a
+  view written through.
 - **Generic types, step 2 of RFC 0022.** Each instance of a program's
   generic type is written out as a type of its own, `List[int]` as
   `List_int`. Each of the type's methods is written out for it, so it has

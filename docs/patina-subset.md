@@ -312,15 +312,26 @@ function. A function that takes a view takes views, and a slice passed to
 it is lent as one. The slice may not change while a view of its array is
 still used: between the view's declaration and its last use, or in a loop
 that uses the view without declaring it. Such a change is refused, by name.
-So are writing through a view, appending to one or reslicing it (step 3),
-returning one, passing one to a goroutine, and keeping one in a struct.
+So are appending to a view or reslicing it, returning one, passing one to
+a goroutine, and keeping one in a struct.
+
+**Three indexes and views written through (RFC 0021, step 3a).**
+`s = s[i:j:k]` ends the slice's capacity at `k`, so the next append that
+needs room reallocates, as in Go, and `t := s[i:j:k]` is a view whose
+capacity ends there. Go's panics for bounds out of range are kept,
+in Go's order. A view written through, `t[i] = x` or `t[i]++`, is an
+`rt::ViewMut`, a mutable borrow of the array: its writes are the array's.
+Nothing else may use the array while it is still used: neither the slice
+nor another view of its array. It may be read and passed to a function
+that takes views, lent as one. A view of a view, or a parameter, written
+through is refused (step 3b), as is a view of a view written through.
 
 Not supported yet, each with its own error: goroutines, channels and
 `select` beyond the steps of RFC 0002 below, maps beyond step 1 of RFC 0019 (below), closures and function values beyond step 1 of
 RFC 0018 (below), the interface
 cases listed under [Interfaces](#interfaces), generics other than RFC 0022's step 1 (below), `defer` other than of a print or a function literal (below), labels and `goto`,
 `fallthrough`, a `break` that leaves a `switch` before the end of its case,
-slicing (`s[i:j]`) other than the self-reslice and the views of RFC 0021, steps 1 and 2 (below), arrays other than those below, package-level variables of slice type
+slicing (`s[i:j]`) other than the self-reslices and the views of RFC 0021, steps 1 to 3a (below), arrays other than those below, package-level variables of slice type
 that the program changes (and the other cases RFC 0010 lists), embedded fields,
 variadic functions, the other built-ins
 (`copy`, `new`, `clear`, ..., and `cap` other than of a channel or of a slice RFC 0021, step 1 takes), `min`/`max` with float arguments, functions without

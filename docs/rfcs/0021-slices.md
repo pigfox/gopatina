@@ -2,8 +2,9 @@
 
 - **Status:** Accepted (2026-11-28), with the recommended option on each of
   the six decisions below and the conditions recorded under them. The
-  coordinator decided for the project lead. Steps 1 and 2 are built (see
-  "Step 1 as built" and "Step 2 as built" below).
+  coordinator decided for the project lead. Steps 1 and 2 are built, and
+  step 3 in part (see "Step 1 as built", "Step 2 as built" and "Step 3a
+  as built" below).
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-28
 - **Discussion:** the pull request that adds this file
@@ -289,6 +290,44 @@ unlock more programs than generics.
 - **Byte-identical.** No golden before step 2 changed.
   `TestGoSlicesSelective` allows GoSlices only in `goslices` and the new
   `goslice_views`.
+
+### Step 3a as built
+
+Step 3 is built in two runs. 3a, here, takes three-index slices and
+exclusive views. 3b takes slice expressions passed to functions generally
+(extending RFC 0004), views of arrays, and writing through a parameter.
+
+- **Three indexes.** `s = s[i:j:k]` into a GoSlice and `t := s[i:j:k]`, a
+  view, check their bounds in Go's order and panic with Go's messages
+  (`[::k] with capacity c`, `[:j:k]`, `[i:j:]`, and each negative
+  bound). These are measured against gc. The reslice drops the array
+  past `k`. Nothing else holds it: a view would be live, and the checker
+  refuses that. So the next append that needs room reallocates, as in
+  Go, and the old elements past `k` are untouched. A three-index view
+  holds the array only up to `k`. The runtime items are new (`slice3.rs`,
+  item `ViewMut`), so step 1's and step 2's goldens are unchanged.
+- **Views written through** (`ViewMuts`, `internal/subset/goslices.go`).
+  A view `t := s[i:j]` (or three-index) with an element changed,
+  `t[i] = x`, `t[i] op= x` or `t[i]++`, is an `rt::ViewMut`, a mutable
+  borrow of the array, so its writes are the array's. It is read like any
+  view, and lent as a view (`as_view`) to a function that takes views.
+  While it is used, nothing else may use the array. A use of the slice is
+  refused, between the view's declaration and its last use, or in a loop
+  that uses the view without declaring it. So is another view of the
+  array whose life overlaps it. These are the places where Rust's borrow
+  checker rejects a mutable borrow beside another.
+- **Refused by name** (`testdata/reject/view_mut_*`):
+  - the slice used while its view written through is still used;
+  - another view of the array live beside it;
+  - a view of a view, or a parameter, written through (3b);
+  - a view of a view written through.
+- **Generated programs.** Each progen program now takes a three-index view
+  and a three-index reslice, and writes through a view, then prints the
+  slice, which sees the writes. It still makes no append, so no escape
+  analysis is needed.
+- **Byte-identical.** No golden before this step changed. The golden
+  `goslice_step3` ends in a three-index panic, matched with Go's
+  message and exit status.
 
 ## Testing
 

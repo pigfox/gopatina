@@ -383,7 +383,7 @@ func (g *gen) isBorrow(v *types.Var) bool {
 }
 
 func (g *gen) mutPrefix(v *types.Var) string {
-	if g.res.Mut[v] {
+	if g.res.Mut[v] || g.viewMutSource(v) || subset.GoSlices(g.pkg).ViewMuts[v] {
 		return "mut "
 	}
 	return ""
@@ -1004,7 +1004,7 @@ func (g *gen) let(v *types.Var, e ast.Expr, typed bool) {
 		return
 	}
 	if g.goSlice(v) {
-		g.stmtLine(prefix+": "+g.goSliceType(v)+" = ", g.goSliceInit(e), ";") // RFC 0021
+		g.stmtLine(prefix+": "+g.goSliceType(v)+" = ", g.goSliceInit(v, e), ";") // RFC 0021
 		return
 	}
 	box := g.ownPtr(v.Type()) && g.ptrs.NonNilVar(v)

@@ -1,0 +1,2 @@
+./main.go:11:2: a change through a view of a view or of a parameter (step 3 writes through a view of the slice itself) of u, a slice whose capacity or nil-ness the program observes (RFC 0021, step 2), is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports

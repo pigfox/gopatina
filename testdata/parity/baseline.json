@@ -359,7 +359,7 @@
       ]
     },
     {
-      "fingerprint": "a slice expression other than _ = _[_:_] and _ := _[_:_] (step N) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
+      "fingerprint": "a slice expression other than _ = _[_:_], _ = _[_:_:k] and _ := _[_:_] (step 3b) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
       "programs": [
         "gobyexample/slices"
       ]
@@ -1240,7 +1240,7 @@
         "the copy built-in is not supported in patina mode yet",
         "a use other than len, cap, indexing, range, printing, _ = _[_:_], _ = append(_, x, ...), comparing with nil or passing to a parameter of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
         "an assignment to a view of an array of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
-        "a slice expression other than _ = _[_:_] and _ := _[_:_] (step N) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
+        "a slice expression other than _ = _[_:_], _ = _[_:_:k] and _ := _[_:_] (step 3b) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
         "slices.Equal is not supported in patina mode yet",
         "printing a value of type [][]int is not supported in patina mode yet"
       ]
