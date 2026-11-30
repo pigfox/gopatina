@@ -443,12 +443,6 @@
       ]
     },
     {
-      "fingerprint": "a slice expression (_[_:j]) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/strings-and-runes"
-      ]
-    },
-    {
       "fingerprint": "a variadic function is not supported in patina mode yet",
       "programs": [
         "gobyexample/variadic-functions"
@@ -542,30 +536,6 @@
       "fingerprint": "calls bufio.Writer.WriteString, whose standard-library code patina mode does not support yet",
       "programs": [
         "gobyexample/writing-files"
-      ]
-    },
-    {
-      "fingerprint": "calls filepath.Base, whose standard-library code patina mode does not support yet",
-      "programs": [
-        "gobyexample/file-paths"
-      ]
-    },
-    {
-      "fingerprint": "calls filepath.Dir, whose standard-library code patina mode does not support yet",
-      "programs": [
-        "gobyexample/file-paths"
-      ]
-    },
-    {
-      "fingerprint": "calls filepath.Ext, whose standard-library code patina mode does not support yet",
-      "programs": [
-        "gobyexample/file-paths"
-      ]
-    },
-    {
-      "fingerprint": "calls filepath.IsAbs, whose standard-library code patina mode does not support yet",
-      "programs": [
-        "gobyexample/file-paths"
       ]
     },
     {
@@ -666,12 +636,6 @@
     },
     {
       "fingerprint": "calls regexp.Compile, whose standard-library code patina mode does not support yet",
-      "programs": [
-        "gobyexample/regular-expressions"
-      ]
-    },
-    {
-      "fingerprint": "calls regexp.MustCompile, whose standard-library code patina mode does not support yet",
       "programs": [
         "gobyexample/regular-expressions"
       ]
@@ -1422,10 +1386,6 @@
       "stage": "refused",
       "fingerprints": [
         "calls filepath.Rel, whose standard-library code patina mode does not support yet",
-        "calls filepath.Ext, whose standard-library code patina mode does not support yet",
-        "calls filepath.Base, whose standard-library code patina mode does not support yet",
-        "calls filepath.Dir, whose standard-library code patina mode does not support yet",
-        "calls filepath.IsAbs, whose standard-library code patina mode does not support yet",
         "uses the standard package io/fs, which patina mode does not support yet",
         "calls filepath.Join, whose standard-library code patina mode does not support yet",
         "uses the standard package path, which patina mode does not support yet",
@@ -1658,7 +1618,6 @@
         "calls regexp.Regexp.FindStringIndex, whose standard-library code patina mode does not support yet",
         "calls regexp.Regexp.FindStringSubmatch, whose standard-library code patina mode does not support yet",
         "calls regexp.Regexp.FindAllString, whose standard-library code patina mode does not support yet",
-        "calls regexp.MustCompile, whose standard-library code patina mode does not support yet",
         "uses the standard package unicode, which patina mode does not support yet",
         "a declaration other than var s []T, a literal or make of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported _ patina mode yet",
         "a function argument other than a function of the program, a closure, a function literal or a math function (RFC N) is not supported _ patina mode yet",
@@ -1753,8 +1712,7 @@
       "stage": "refused",
       "fingerprints": [
         "calls utf8.DecodeRuneInString, whose standard-library code patina mode does not support yet",
-        "format string: \"S\": the verb %#U is not supported in patina mode yet",
-        "a slice expression (_[_:j]) is not supported in patina mode yet"
+        "format string: \"S\": the verb %#U is not supported in patina mode yet"
       ]
     },
     {

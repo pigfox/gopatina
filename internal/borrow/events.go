@@ -440,7 +440,7 @@ func (w *walker) receiver(ops *operands, x ast.Expr, callee *Func) {
 
 // args walks the arguments of a call to a function in the package.
 func (w *walker) args(ops *operands, e *ast.CallExpr, callee *Func, name string) {
-	if s := suffixArg(e); s != nil {
+	if s := suffixArg(w.a.pkg, e); s != nil {
 		// The subset permits this only as the sole argument of a standalone
 		// call. Read both operands even before we know whether it is safe.
 		w.read(s.X)
@@ -462,16 +462,31 @@ func (w *walker) args(ops *operands, e *ast.CallExpr, callee *Func, name string)
 		start := len(w.evs)
 		addr, isAddr := ast.Unparen(a).(*ast.UnaryExpr)
 		isAddr = isAddr && addr.Op == token.AND
+		sl, isSlice := ast.Unparen(a).(*ast.SliceExpr)
+		isSlice = isSlice && subset.GoSlices(w.a.pkg).ArgSlices[sl]
 		switch p.Mode {
 		case RefMut:
 			ops.add(a, true, true, true, func() {
-				if isAddr {
+				switch {
+				case isAddr:
 					w.addressOf(addr, nil, true)
-				} else {
+				case isSlice:
+					// f(s[i:j]) writing through it: s's array changes
+					// (RFC 0023, step 2).
+					w.expr(sl.X, evMut)
+					for _, bound := range []ast.Expr{sl.Low, sl.High, sl.Max} {
+						if bound != nil {
+							w.read(bound)
+						}
+					}
+				default:
 					w.expr(a, evMut)
 				}
 			})
 		case Owned:
+			if isSlice && w.a.final {
+				w.a.report(a.Pos(), w.a.errorf(a.Pos(), "%s keeps or changes its argument, a slice expression, which shares its slice's array (patina mode lends one only to a function that reads it or writes its elements)", name))
+			}
 			ops.add(a, false, false, false, func() { w.consume(a, name, p) })
 		case Ref:
 			ops.add(a, true, false, false, func() {
@@ -486,7 +501,7 @@ func (w *walker) args(ops *operands, e *ast.CallExpr, callee *Func, name string)
 		}
 		for j := start; j < len(w.evs); j++ {
 			ev := &w.evs[j]
-			if ev.kind == evMut && ev.e == ast.Unparen(a) && p.Mode == RefMut && isSliceType(p.Var.Type()) {
+			if ev.kind == evMut && (ev.e == ast.Unparen(a) || isSlice && ev.e == ast.Unparen(sl.X)) && p.Mode == RefMut && isSliceType(p.Var.Type()) {
 				// A callee borrowing a slice mutably can write its backing
 				// array, not replace the caller's slice header.
 				ev.indirect = true

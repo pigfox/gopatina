@@ -335,6 +335,19 @@ that takes views, lent as one. A view of a view, or a parameter, written
 through is refused, as is a view of a view written through. A view, read
 or written through, lasts to the end of the statement of its last use.
 
+**Strings sliced, and slice expressions passed to functions (RFC 0023,
+step 2a).** `s[i:j]` of a string checks its bounds as Go does, the high
+bound first, and panics with Go's messages. Where it is read (an
+argument, a print, a comparison) it is a `&str` of `s`, and where it is
+kept it is an owned copy, which Go's sharing of the bytes cannot tell
+apart. A bound inside a UTF-8 sequence, which Go allows, gives bytes a
+patina string cannot hold: the program panics, saying so. `f(s[i:j])` of a
+slice, a view or a local array lends `f` a view of the array for the call.
+A parameter that only reads takes it as `&[T]`, one that writes its
+elements as `&mut [T]`, and `j` may reach the capacity, as in Go. A
+function that keeps or replaces its argument, or observes its capacity,
+cannot be given one, and is refused by name.
+
 **Arrays, copy and more (RFC 0021, step 3b).** A view may be of a local
 array of numbers, bools or strings, `t := primes[1:4]`: the array's
 elements are its backing array, under the same rules. A view may be

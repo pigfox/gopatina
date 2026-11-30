@@ -67,7 +67,6 @@
 | 1 | a pointer here (RFC N supports pointers in variables, parameters, results and fields) is not supported in patina mode yet | gotour/moretypes/struct-literals |
 | 1 | a promoted field is not supported in patina mode yet | gobyexample/struct-embedding |
 | 1 | a renamed or dot import is not supported in patina mode yet | gobyexample/string-functions |
-| 1 | a slice expression (_[_:j]) is not supported in patina mode yet | gobyexample/strings-and-runes |
 | 1 | a variadic function is not supported in patina mode yet | gobyexample/variadic-functions |
 | 1 | an embedded field is not supported in patina mode yet | gobyexample/struct-embedding |
 | 1 | calling a function value is not supported in patina mode yet | gobyexample/string-functions |
@@ -84,10 +83,6 @@
 | 1 | calls bufio.Scanner.Text, whose standard-library code patina mode does not support yet | gobyexample/line-filters |
 | 1 | calls bufio.Writer.Flush, whose standard-library code patina mode does not support yet | gobyexample/writing-files |
 | 1 | calls bufio.Writer.WriteString, whose standard-library code patina mode does not support yet | gobyexample/writing-files |
-| 1 | calls filepath.Base, whose standard-library code patina mode does not support yet | gobyexample/file-paths |
-| 1 | calls filepath.Dir, whose standard-library code patina mode does not support yet | gobyexample/file-paths |
-| 1 | calls filepath.Ext, whose standard-library code patina mode does not support yet | gobyexample/file-paths |
-| 1 | calls filepath.IsAbs, whose standard-library code patina mode does not support yet | gobyexample/file-paths |
 | 1 | calls filepath.Rel, whose standard-library code patina mode does not support yet | gobyexample/file-paths |
 | 1 | calls filepath.WalkDir, whose standard-library code patina mode does not support yet | gobyexample/directories |
 | 1 | calls flag.Args, whose standard-library code patina mode does not support yet | gobyexample/command-line-flags |
@@ -105,7 +100,6 @@
 | 1 | calls iter.Seq, whose standard-library code patina mode does not support yet | gobyexample/range-over-iterators |
 | 1 | calls maps.Equal, whose standard-library code patina mode does not support yet | gobyexample/maps |
 | 1 | calls regexp.Compile, whose standard-library code patina mode does not support yet | gobyexample/regular-expressions |
-| 1 | calls regexp.MustCompile, whose standard-library code patina mode does not support yet | gobyexample/regular-expressions |
 | 1 | calls regexp.Regexp.FindAllString, whose standard-library code patina mode does not support yet | gobyexample/regular-expressions |
 | 1 | calls regexp.Regexp.FindAllStringSubmatchIndex, whose standard-library code patina mode does not support yet | gobyexample/regular-expressions |
 | 1 | calls regexp.Regexp.FindString, whose standard-library code patina mode does not support yet | gobyexample/regular-expressions |

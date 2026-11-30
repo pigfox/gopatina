@@ -2,8 +2,8 @@
 
 - **Status:** Accepted (2026-11-30), with the recommended option on each of
   the four decisions below and the conditions recorded under them. The
-  coordinator decided for the project lead. Step 1 is built (see "Step 1
-  as built" below).
+  coordinator decided for the project lead. Step 1 is built, and step 2 in
+  part (see "Step 1 as built" and "Step 2a as built" below).
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-30
 - **Discussion:** the pull request that adds this file
@@ -245,6 +245,46 @@ out of this RFC's scope.
   lists, instead of mono's. No program newly matches yet; step 2 begins
   on strconv's.
 - **Byte-identical.** No golden changed.
+
+### Step 2a as built
+
+The first of step 2's runs takes the largest gap: slice expressions, which
+in strconv are mostly strings sliced, and arrays and slices passed to the
+functions that fill or read them.
+
+- **Strings.** `s[i:j]` of a string is `rt::substr`. It checks the high
+  bound, then the low, with Go's messages (`[:5] with length 3`,
+  `[2:1]`, `[-1:]`). It is a `&str` where the string is read: an
+  argument, a print, a comparison, or `len`. It is an owned `String` where
+  it is kept, which Go's sharing of the bytes cannot tell apart, since
+  strings do not change. A bound inside a UTF-8 sequence is allowed in Go
+  and gives bytes a Rust `str` cannot hold. `rt::substr` panics there with
+  a message saying so, where Go would carry the bytes on. This is a
+  deviation, named at run time; strconv slices only at ASCII or at rune
+  boundaries it decoded. RFC 0004's suffix arguments no longer take
+  strings, which the substring covers.
+- **Slice expressions passed to functions** (`ArgSlices`). `f(s[i:j])`
+  (two or three indexes) of a slice variable, a view or a local array,
+  passed to a parameter of a function of the program, is a view of the
+  array lent for the call:
+  - `&s.view(i, j)`, or `&mut s.view_mut(i, j)` for a parameter that
+    writes its elements;
+  - for an array, `rt::array_view` and its kin.
+
+  The parameter, a `&[T]` or `&mut [T]`, takes the view by deref, so the
+  callee is unchanged. A slice passed so is a GoSlice, since `j` may
+  reach past its length up to its capacity, as in Go. RFC 0004's
+  suffix, `f(s[i:])` of an `[]int` that stays a `Vec`, is planned by the
+  borrow checker as before. The borrow checker records a write through
+  such an argument as a change of the slice. Its conflict check refuses
+  another argument reading the same slice. A parameter that keeps or
+  replaces its argument (one owned), or whose capacity the callee
+  observes, is refused by name (`slice_arg_kept`, `slice_arg_cap`).
+- **What remains of strconv's slice expressions:** `string(a[i:j])` (bytes
+  to a string, a later run), `append(dst, s[i:m]...)`, a range over
+  `s[:m]`, and slices of a field's array (`d.d[:]`).
+- **Byte-identical.** No golden before this step changed. The goldens are
+  `goslice_args` and `substr_panic`.
 
 ## Testing
 

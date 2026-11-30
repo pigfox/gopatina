@@ -256,6 +256,9 @@ func (g *gen) arg(a ast.Expr, p *borrow.Param) node {
 	if g.sliceView(p.Var) {
 		return g.viewArg(a) // RFC 0021, step 2
 	}
+	if x, ok := ast.Unparen(a).(*ast.SliceExpr); ok && subset.GoSlices(g.pkg).ArgSlices[x] {
+		return g.argView(x, p.Mode == borrow.RefMut) // RFC 0023, step 2
+	}
 	if g.ownPtr(p.Var.Type()) && (p.Mode == borrow.Ref || p.Mode == borrow.RefMut) {
 		return g.ptrAs(a, g.paramRep(p.Var)) // RFC 0017, step 2; a call made first is its local
 	}
@@ -998,6 +1001,9 @@ func (g *gen) formatDisplay(e ast.Expr) node {
 func (g *gen) display(e ast.Expr) node {
 	if tv := g.info.Types[e]; tv.Value != nil {
 		return g.constant(tv.Value, tv.Type)
+	}
+	if x, ok := ast.Unparen(e).(*ast.SliceExpr); ok {
+		return g.substr(x) // a substring printed: the &str (RFC 0023, step 2)
 	}
 	if g.isPlace(e) {
 		return g.place(e)

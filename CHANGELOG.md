@@ -10,6 +10,15 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Strings sliced, and slice expressions passed to functions, step 2a of
+  RFC 0023.** `s[i:j]` of a string works with Go's bounds panics. It is a
+  borrowed `&str` where read and an owned copy where kept. A bound inside
+  a UTF-8 sequence panics, naming it, since a patina string cannot hold
+  the bytes Go would. `f(s[i:j])` of a slice or a local array lends `f` a
+  view of the array for the call, read or written through, its bound
+  reaching the capacity. A function that keeps the argument, or observes
+  its capacity, is refused by name. Most of strconv's slice expressions
+  now translate.
 - **Generic code nothing reaches, step 1 of RFC 0023.** In a package other
   than main, the expansion of generic functions (RFC 0022) now finds the
   declarations the package's roots reach: its exported functions and
