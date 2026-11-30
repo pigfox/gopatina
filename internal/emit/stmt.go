@@ -849,6 +849,16 @@ func (g *gen) stmt(s ast.Stmt) {
 	case *ast.IfStmt:
 		g.ifStmt(s)
 	case *ast.ForStmt:
+		if onceLoop(s) {
+			// for { ...; break } runs its body once: a block, as clippy
+			// refuses a loop that never loops (never_loop).
+			g.line("{")
+			g.ind++
+			g.bodyTo(s.Body.List[:len(s.Body.List)-1], false, s.Body.Rbrace)
+			g.ind--
+			g.line("}")
+			return
+		}
 		g.forStmt(s)
 	case *ast.RangeStmt:
 		g.rangeStmt(s)
@@ -1893,6 +1903,11 @@ func (g *gen) sliceRange(s *ast.RangeStmt, key, value string) (string, node, []s
 		if key != "_" {
 			iter = &call{recv: x, head: ".into_iter", open: "(", close: ")"}
 		}
+	case copyElem && key == "_" && g.printedOnly(s):
+		// An element only printed, with no index: matched by reference,
+		// &v, as clippy prefers to a copy that is the loop's iterator
+		// (unnecessary_to_owned; with .enumerate() it does not ask).
+		iter = &call{recv: x, head: ".iter", open: "(", close: ")"}
 	case copyElem:
 		iter = &call{recv: &call{recv: x, head: ".iter", open: "(", close: ")"}, head: ".copied", open: "(", close: ")"}
 	case g.res.RangeMut[s]:
@@ -1904,6 +1919,9 @@ func (g *gen) sliceRange(s *ast.RangeStmt, key, value string) (string, node, []s
 	}
 	var first []string
 	valPat := value
+	if copyElem && isPlace && key == "_" && g.printedOnly(s) {
+		valPat = "&" + value
+	}
 	if g.res.RangeMut[s] {
 		valPat = valueName // a &mut borrow of the element, itself not rebound
 	}
@@ -2454,4 +2472,63 @@ func (g *gen) foldTailLetReturn(s ast.Stmt, r *ast.ReturnStmt) (node, *ast.Retur
 		g.boxSlot[ast.Unparen(as.Rhs[0])] = true // returned as the Box it is
 	}
 	return g.owned(as.Rhs[0]), r, true
+}
+
+// onceLoop reports whether s is for { ...; break }: no condition, its body
+// ending in a break and holding no other break, continue, goto or label,
+// so it runs once.
+func onceLoop(s *ast.ForStmt) bool {
+	n := len(s.Body.List)
+	if s.Init != nil || s.Cond != nil || s.Post != nil || n == 0 {
+		return false
+	}
+	if b, ok := s.Body.List[n-1].(*ast.BranchStmt); !ok || b.Tok != token.BREAK || b.Label != nil {
+		return false
+	}
+	once := true
+	for _, st := range s.Body.List[:n-1] {
+		ast.Inspect(st, func(x ast.Node) bool {
+			switch x.(type) {
+			case *ast.BranchStmt, *ast.LabeledStmt:
+				once = false
+			}
+			return once
+		})
+	}
+	return once
+}
+
+// printedOnly reports whether the value of range s, an integer or a bool, is
+// only ever an argument of fmt.Print, Println or Printf in its body.
+func (g *gen) printedOnly(s *ast.RangeStmt) bool {
+	v := g.info.Defs[s.Value.(*ast.Ident)].(*types.Var) // declared by the range: patina mode refuses assigning ones
+	if b, ok := v.Type().(*types.Basic); !ok || b.Info()&(types.IsInteger|types.IsBoolean) == 0 {
+		return false // a float prints through rt::Float, which takes it by value
+	}
+	only, uses := true, 0
+	var stack []ast.Node
+	ast.Inspect(s.Body, func(n ast.Node) bool {
+		if n == nil {
+			stack = stack[:len(stack)-1]
+			return true
+		}
+		stack = append(stack, n)
+		if x, ok := n.(*ast.Ident); ok && g.info.Uses[x] == v {
+			uses++
+			call, ok := stack[len(stack)-2].(*ast.CallExpr)
+			only = only && ok && isPrintCall(g.info, call) && call.Fun != x
+		}
+		return true
+	})
+	return only && uses > 0
+}
+
+// isPrintCall reports whether call is of fmt.Print, Println or Printf.
+func isPrintCall(info *types.Info, call *ast.CallExpr) bool {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	fn, ok := info.Uses[sel.Sel].(*types.Func)
+	return ok && fn.Pkg() != nil && fn.Pkg().Path() == "fmt" && (fn.Name() == "Print" || fn.Name() == "Println" || fn.Name() == "Printf")
 }
