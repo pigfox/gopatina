@@ -10,11 +10,19 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Strings that may not be valid UTF-8, step 1 of RFC 0024.** A Go
+  string holds any bytes. `string(b)` of a `[]byte`, and a slice that may
+  cut a UTF-8 sequence, are now `rt::GoStr`, the bytes as Go has them,
+  where they were refused or panicked. So are the variables and
+  parameters they reach. Every other string stays a `String`. A GoStr can
+  be stored, passed to a function, measured, indexed, sliced, compared
+  bytewise and printed by `fmt.Println`, byte for byte as gc does.
+  Concatenation, returning one, `range` and the other `fmt` functions are
+  refused by name until step 2. `-explain` lists each GoStr and why.
+  Step 2a's panic on a string sliced inside a UTF-8 sequence is gone.
 - **Strings sliced, and slice expressions passed to functions, step 2a of
   RFC 0023.** `s[i:j]` of a string works with Go's bounds panics. It is a
-  borrowed `&str` where read and an owned copy where kept. A bound inside
-  a UTF-8 sequence panics, naming it, since a patina string cannot hold
-  the bytes Go would. `f(s[i:j])` of a slice or a local array lends `f` a
+  borrowed `&str` where read and an owned copy where kept. `f(s[i:j])` of a slice or a local array lends `f` a
   view of the array for the call, read or written through, its bound
   reaching the capacity. A function that keeps the argument, or observes
   its capacity, is refused by name. Most of strconv's slice expressions

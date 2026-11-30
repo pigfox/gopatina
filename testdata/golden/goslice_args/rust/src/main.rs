@@ -138,9 +138,17 @@ fn main() {
             eq += 1;
         }
         let (key, value) = (
-            rt::substr(&part, 0, Some(eq)).to_string(),
-            rt::substr(&part, eq + 1, None).to_string(),
+            rt::GoStr::slice(part.as_bytes(), 0, Some(eq)),
+            rt::GoStr::slice(part.as_bytes(), eq + 1, None),
         );
-        println!("{} {}", key, value);
+        rt::write_bytes(
+            &mut std::io::stdout(),
+            &[
+                key.as_bytes(),
+                " ".as_bytes(),
+                value.as_bytes(),
+                "\n".as_bytes(),
+            ],
+        );
     }
 }

@@ -543,7 +543,7 @@ func TestRejected(t *testing.T) {
 		{"call value", "package main\ntype T struct{ f func() }\nfunc main() { T{}.f() }\n", "a function type is not supported"},
 		{"ellipsis", "package main\nfunc f(xs ...int) {}\nfunc main() { f([]int{}...) }\n", "a call with ... arguments is not supported"},
 		{"instantiate", "package main\nimport \"slices\"\nfunc main() { _ = slices.Clone[[]int] }\n", "an instantiated generic function (Go 1.18) is not supported"},
-		{"conversion string", "package main\nfunc main() { b := []byte(\"x\"); _ = string(b) }\n", "converting a []byte to a string (patina strings must be valid UTF-8) is not supported"},
+		{"conversion string", "package main\nfunc main() { b := []byte(\"x\"); _ = string(b) }\n", "a string that may not be valid UTF-8 (RFC 0024), used other than stored in a local variable"},
 		{"conversion rune", "package main\nfunc main() { n := 65; _ = string(rune(n)) }\n", "converting an integer to a string is not supported"},
 		{"conversion other", "package main\nfunc main() { _ = []rune(\"x\") }\n", "converting string to []rune is not supported"},
 		{"make map", "package main\nfunc main() { _ = make(map[int]int) }\n", "a map literal or make of a map other than the value of a local map variable where it is declared (step 1 of RFC 0019) is not supported"},

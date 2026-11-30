@@ -211,6 +211,9 @@ func layWith(n node, col, ind, suffix int) string {
 			return structChainBroken(lit, links, ind, suffix) // issue #254
 		}
 	}
+	if c, ok := n.(*call); ok && macroLink(c, col) {
+		return layBroken(n, col, ind, suffix)
+	}
 	if c, ok := n.(*call); fits(n, f, col, suffix) || (ok && len(c.args) == 0 && !longChain(c)) {
 		return f // a call without arguments has nothing to break
 	}
@@ -236,6 +239,12 @@ func layBroken(n node, col, ind, suffix int) string {
 		}
 		if root, links := chainOf(n); len(links) >= 2 {
 			return chainBroken(root, links, ind)
+		}
+		if macroLink(n, col) {
+			m := n.recv.(*call)
+			// format!(..).as_bytes() whose macro breaks: rustfmt puts the
+			// link on its own line, under the macro.
+			return layBroken(m, col, ind, 0) + "\n" + strings.Repeat(" ", ind) + n.head + n.open + joinFlat(n.args) + n.close
 		}
 		return n.broken(col, ind, suffix)
 	case *structLit:
@@ -548,4 +557,11 @@ func loneArray(c *call) (*call, bool) {
 func isTuple(n node) bool {
 	c, ok := n.(*call)
 	return ok && c.head == "" && c.recv == nil && c.open == "(" && !c.array
+}
+
+// macroLink reports whether c is one link after a macro call too wide for
+// the line, format!(..).as_bytes(), which rustfmt breaks.
+func macroLink(c *call, col int) bool {
+	m, ok := c.recv.(*call)
+	return ok && m.recv == nil && strings.HasSuffix(m.head, "!") && !fits(m, m.flat(), col, 0)
 }

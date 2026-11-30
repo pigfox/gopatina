@@ -258,11 +258,11 @@ functions that fill or read them.
   argument, a print, a comparison, or `len`. It is an owned `String` where
   it is kept, which Go's sharing of the bytes cannot tell apart, since
   strings do not change. A bound inside a UTF-8 sequence is allowed in Go
-  and gives bytes a Rust `str` cannot hold. `rt::substr` panics there with
-  a message saying so, where Go would carry the bytes on. This is a
-  deviation, named at run time; strconv slices only at ASCII or at rune
-  boundaries it decoded. RFC 0004's suffix arguments no longer take
-  strings, which the substring covers.
+  and gives bytes a Rust `str` cannot hold. As built, `rt::substr`
+  panicked there, a deviation; [RFC 0024](0024-strings.md) step 1
+  removed it. `rt::substr` now takes only strings proven ASCII, and any
+  other slice is an `rt::GoStr`, Go's bytes. RFC 0004's suffix arguments
+  no longer take strings, which the substring covers.
 - **Slice expressions passed to functions** (`ArgSlices`). `f(s[i:j])`
   (two or three indexes) of a slice variable, a view or a local array,
   passed to a parameter of a function of the program, is a view of the

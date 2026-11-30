@@ -58,3 +58,4 @@ failing with no diagnostic, a defect of its own.
 | 2026-11-30 | a loop that runs once and a range that only prints (clippy): gobyexample/for and gotour/moretypes/range-continued now clippy clean | 137 | 53 | 96 (70.1%) | 96 (70.1%) | 96 (70.1%) | 0 |
 | 2026-11-30 | generic code nothing reaches and function-local aliases (RFC 0023 step 1): no program newly matches; the internal/strconv cluster now names the calls that block it | 137 | 53 | 96 (70.1%) | 96 (70.1%) | 96 (70.1%) | 0 |
 | 2026-11-30 | strings sliced and slice expressions passed to functions (RFC 0023 step 2a): no program newly matches | 137 | 53 | 96 (70.1%) | 96 (70.1%) | 96 (70.1%) | 0 |
+| 2026-11-30 | rt::GoStr for strings that may not be valid UTF-8 (RFC 0024 step 1): no program newly matches | 137 | 53 | 96 (70.1%) | 96 (70.1%) | 96 (70.1%) | 0 |

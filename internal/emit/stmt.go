@@ -72,6 +72,9 @@ func (g *gen) funcDecl(fd *ast.FuncDecl) {
 				t = g.goSliceType(p.Var) // a view, passed by value (step 2)
 			}
 		}
+		if g.goStr(p.Var) {
+			t = g.goStrType(p.Mode) // RFC 0024
+		}
 		if fp := subset.FuncParams(g.pkg)[p.Var]; fp != nil && fp.Mut {
 			t = g.fnTrait(p.Var.Type().Underlying().(*types.Signature), true)
 		}
@@ -359,6 +362,10 @@ func (g *gen) resultType(fn *types.Func) string {
 
 // letZero declares v with its zero value.
 func (g *gen) letZero(v *types.Var) {
+	if g.goStr(v) {
+		g.line("let " + g.mutPrefix(v) + g.varName(v) + ": " + g.goStrType(borrow.Owned) + " = rt::GoStr::default();") // RFC 0024
+		return
+	}
 	if g.goSlice(v) {
 		g.line("let " + g.mutPrefix(v) + g.varName(v) + ": " + g.goSliceType(v) + " = rt::GoSlice::nil();") // RFC 0021
 		return
@@ -1017,6 +1024,10 @@ func (g *gen) let(v *types.Var, e ast.Expr, typed bool) {
 		g.stmtLine(prefix+": "+g.goSliceType(v)+" = ", g.goSliceInit(v, e), ";") // RFC 0021
 		return
 	}
+	if g.goStr(v) {
+		g.stmtLine(prefix+" = ", g.goStrOwned(e), ";") // RFC 0024
+		return
+	}
 	box := g.ownPtr(v.Type()) && g.ptrs.NonNilVar(v)
 	if box {
 		g.boxSlot[ast.Unparen(e)] = true // a Box<T>, never nil (RFC 0017, step 2)
@@ -1129,7 +1140,7 @@ func (g *gen) assign(s *ast.AssignStmt) {
 			g.stmtLine(g.varName(g.localVar(id))+" = ", g.ptrAs(r, repOptRef), ";") // a borrow lent anew
 			return
 		}
-		g.stmtLine(g.lhsPlace(l).flat()+" = ", g.owned(r), ";")
+		g.stmtLine(g.lhsPlace(l).flat()+" = ", tuple(g.ownedTo(s.Lhs, s.Rhs)), ";")
 		return
 	}
 	if len(s.Rhs) == 1 {
@@ -1145,7 +1156,7 @@ func (g *gen) assign(s *ast.AssignStmt) {
 	for _, l := range s.Lhs {
 		ls = append(ls, g.lhs(l))
 	}
-	g.stmtLine("("+strings.Join(ls, ", ")+") = ", tuple(g.ownedAll(s.Rhs)), ";")
+	g.stmtLine("("+strings.Join(ls, ", ")+") = ", tuple(g.ownedTo(s.Lhs, s.Rhs)), ";")
 }
 
 // lhs renders an assignment target; _ stays _.
@@ -1237,13 +1248,17 @@ func (g *gen) multiLet(lhs, rhs []ast.Expr) {
 	for i, r := range rhs {
 		if g.needsType(r) {
 			for _, l := range lhs {
-				g.letTypes = append(g.letTypes, g.rustType(g.typeOf(l)))
+				t := g.rustType(g.typeOf(l))
+				if id, ok := l.(*ast.Ident); ok && g.goStr(g.localVar(id)) {
+					t = g.goStrType(borrow.Owned) // RFC 0024
+				}
+				g.letTypes = append(g.letTypes, t)
 			}
 			break
 		}
 		_ = i
 	}
-	g.multiAssign(lhs, true, tuple(g.ownedAll(rhs)))
+	g.multiAssign(lhs, true, tuple(g.ownedTo(lhs, rhs)))
 	g.letTypes = nil
 }
 

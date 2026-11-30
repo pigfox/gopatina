@@ -27,7 +27,6 @@
 | 4 | uses the standard package internal/strconv, which patina mode does not support yet | gobyexample/sha256-hashes, gobyexample/text-templates, gobyexample/xml |
 | 4 | uses the standard package reflect, which patina mode does not support yet | gobyexample/command-line-flags, gobyexample/command-line-subcommands, gobyexample/text-templates |
 | 3 | an anonymous struct type is not supported in patina mode yet | gobyexample/structs, gobyexample/text-templates, gotour/moretypes/slice-literals |
-| 3 | converting a []byte to a string (patina strings must be valid UTF-N) is not supported in patina mode yet | gobyexample/base64-encoding, gobyexample/reading-files, gobyexample/xml |
 | 3 | defer of a call other than fmt.Print, Println and Printf is not supported in patina mode yet | gobyexample/defer, gobyexample/directories, gobyexample/writing-files |
 | 3 | os.Create is not supported in patina mode yet | gobyexample/defer, gobyexample/panic, gobyexample/writing-files |
 | 3 | the address of _ kept where its object would have more than one owner is not supported in patina mode yet | gobyexample/command-line-flags, gobyexample/xml, gotour/moretypes/pointers |
@@ -67,6 +66,8 @@
 | 1 | a pointer here (RFC N supports pointers in variables, parameters, results and fields) is not supported in patina mode yet | gotour/moretypes/struct-literals |
 | 1 | a promoted field is not supported in patina mode yet | gobyexample/struct-embedding |
 | 1 | a renamed or dot import is not supported in patina mode yet | gobyexample/string-functions |
+| 1 | a string that may not be valid UTF-N (RFC N), used other than stored in a local variable, passed to a function of the program, measured, indexed, sliced, compared or printed by fmt.Println, is not supported in patina mode yet (step N) is not supported in patina mode yet | gobyexample/reading-files |
+| 1 | a string that may not be valid UTF-N concatenated (RFC N, step N) is not supported in patina mode yet | gobyexample/xml |
 | 1 | a variadic function is not supported in patina mode yet | gobyexample/variadic-functions |
 | 1 | an embedded field is not supported in patina mode yet | gobyexample/struct-embedding |
 | 1 | calling a function value is not supported in patina mode yet | gobyexample/string-functions |
@@ -83,6 +84,7 @@
 | 1 | calls bufio.Scanner.Text, whose standard-library code patina mode does not support yet | gobyexample/line-filters |
 | 1 | calls bufio.Writer.Flush, whose standard-library code patina mode does not support yet | gobyexample/writing-files |
 | 1 | calls bufio.Writer.WriteString, whose standard-library code patina mode does not support yet | gobyexample/writing-files |
+| 1 | calls filepath.Base, whose standard-library code patina mode does not support yet | gobyexample/file-paths |
 | 1 | calls filepath.Rel, whose standard-library code patina mode does not support yet | gobyexample/file-paths |
 | 1 | calls filepath.WalkDir, whose standard-library code patina mode does not support yet | gobyexample/directories |
 | 1 | calls flag.Args, whose standard-library code patina mode does not support yet | gobyexample/command-line-flags |
@@ -121,7 +123,6 @@
 | 1 | calls xml.MarshalIndent, whose standard-library code patina mode does not support yet | gobyexample/xml |
 | 1 | calls xml.Unmarshal, whose standard-library code patina mode does not support yet | gobyexample/xml |
 | 1 | converting _ pointer to _ type other than _ named type of the program to an interface is not supported in patina mode yet | gotour/solutions/rot13 |
-| 1 | converting a []byte to a string (patina strings must be valid UTF-N) is not supported _ patina mode yet | gobyexample/regular-expressions |
 | 1 | converting to an interface a value whose _ method may panic is not supported in patina mode yet | gotour/solutions/errors |
 | 1 | format string: "S": the verb %#U is not supported in patina mode yet | gobyexample/strings-and-runes |
 | 1 | io.Copy is not supported in patina mode yet | gotour/solutions/rot13 |

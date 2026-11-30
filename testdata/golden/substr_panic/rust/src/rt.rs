@@ -59,7 +59,8 @@ fn go_panic_message(msg: &str) -> String {
     msg.to_string()
 }
 
-/// s[low:high] of a string, or s[low:] when high is None, with Go's checks.
+/// s[low:high] of an ASCII string, or s[low:] when high is None, with Go's
+/// checks.
 pub fn substr(s: &str, low: i64, high: Option<i64>) -> &str {
     let n = s.len();
     let high = match high {
@@ -76,10 +77,6 @@ pub fn substr(s: &str, low: i64, high: Option<i64>) -> &str {
     if low as u64 > high as u64 {
         panic!("runtime error: slice bounds out of range [{low}:{high}]");
     }
-    match s.get(low as usize..high) {
-        Some(t) => t,
-        None => panic!(
-            "gopatina: s[{low}:{high}] splits a UTF-8 sequence, which a patina string cannot hold"
-        ),
-    }
+    // s is ASCII (RFC 0024): every byte is a character boundary.
+    &s[low as usize..high]
 }
