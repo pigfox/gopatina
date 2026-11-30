@@ -362,8 +362,10 @@ be printed by fmt's `Print`, `Sprint` and `Fprint` families with `%v`,
 one in a field, an element, a map or a global, capturing one in a
 closure, and a method or function value that takes or returns one, are
 refused by name for now, as are `strings` functions and flags or widths
-on its verbs. `-explain` lists each GoStr and the value that made it
-one.
+on its verbs. A string field of the program's own struct types may hold
+one too, an `rt::GoStr` field, and a closure may capture one. A value
+holding such a field may not become an interface value, which is how fmt
+prints it. `-explain` lists each GoStr and the value that made it one.
 
 **Arrays, copy and more (RFC 0021, step 3b).** A view may be of a local
 array of numbers, bools or strings, `t := primes[1:4]`: the array's

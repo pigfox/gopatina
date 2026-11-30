@@ -961,7 +961,11 @@ func (g *gen) structFields(e *ast.CompositeLit, u *types.Struct, lit *structLit)
 			val = kv.Value
 		}
 		set[idx] = true
-		lit.fields = append(lit.fields, fieldInit{name: g.fields[u.Field(idx)], value: g.owned(val)})
+		v := g.owned(val)
+		if g.goStr(u.Field(idx)) {
+			v = g.goStrOwned(val) // RFC 0024, the containers
+		}
+		lit.fields = append(lit.fields, fieldInit{name: g.fields[u.Field(idx)], value: v})
 	}
 	fields := u.NumFields()
 	if subset.Guarded(t) {
@@ -973,7 +977,11 @@ func (g *gen) structFields(e *ast.CompositeLit, u *types.Struct, lit *structLit)
 			// every field, the others zero.
 			for j := 0; j < u.NumFields(); j++ {
 				if !set[j] {
-					lit.fields = append(lit.fields, fieldInit{name: g.fields[u.Field(j)], value: g.zero(u.Field(j).Type())})
+					z := g.zero(u.Field(j).Type())
+					if g.goStr(u.Field(j)) {
+						z = text(g.goStrType(borrow.Owned) + "::default()")
+					}
+					lit.fields = append(lit.fields, fieldInit{name: g.fields[u.Field(j)], value: z})
 				}
 			}
 			return lit

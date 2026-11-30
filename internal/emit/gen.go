@@ -616,7 +616,11 @@ func (g *gen) typeDecl(d *ast.GenDecl, s *ast.TypeSpec) {
 				continue // the Mutex that owns the others
 			}
 			fvis := g.vis(f.Exported())
-			field := fvis + g.fields[f] + ": " + g.rustType(f.Type()) + ","
+			ft := g.rustType(f.Type())
+			if g.goStr(f) {
+				ft = g.goStrType(borrow.Owned) // RFC 0024, the containers
+			}
+			field := fvis + g.fields[f] + ": " + ft + ","
 			if c := fieldComments[f.Name()]; c != nil && len(c.List) == 1 {
 				run = append(run, fieldLine{doc: fieldDocs[f.Name()], field: field, comment: c.List[0].Text})
 				continue

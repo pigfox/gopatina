@@ -445,6 +445,12 @@
       ]
     },
     {
+      "fingerprint": "a value holding a string that may not be valid UTF-N (in a field) made an interface value, which fmt prints through strings that must be valid (RFC N) is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/xml"
+      ]
+    },
+    {
       "fingerprint": "a variadic function is not supported in patina mode yet",
       "programs": [
         "gobyexample/variadic-functions"
@@ -1876,6 +1882,7 @@
         "uses the standard package strconv, which patina mode does not support yet",
         "uses the standard package unicode, which patina mode does not support yet",
         "uses the standard package unicode/utf8, which patina mode does not support yet",
+        "a value holding a string that may not be valid UTF-N (in a field) made an interface value, which fmt prints through strings that must be valid (RFC N) is not supported in patina mode yet",
         "_ is converted to an interface while it is still used, so its object has two owners",
         "the address of _ kept where its object would have more than one owner is not supported in patina mode yet",
         "panic with an error value: printing an interface value in a program that converts *strconv.NumError to one: printing a value whose Error method may panic is not supported in patina mode yet",

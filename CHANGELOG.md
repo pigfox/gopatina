@@ -10,6 +10,13 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Strings that may not be valid UTF-8 in struct fields and closures,
+  the first containers run of RFC 0024.** A string field of the program's
+  own struct types is an `rt::GoStr` when such a string is stored in it,
+  and a closure may capture and change one. A struct holding one cannot
+  become an interface value (fmt prints those through valid strings), nor
+  be a library's exported type, and is refused by name there. Elements,
+  maps and globals are the next runs.
 - **Operations on strings that may not be valid UTF-8, step 2 of RFC
   0024.** An `rt::GoStr` can now be concatenated (`+`, `+=`), ranged over
   (each invalid byte U+FFFD of width 1, as Go decodes), converted to

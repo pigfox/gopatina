@@ -317,8 +317,8 @@ Each step is one run, a pull request of its own.
 - **Still refused, by name:** a GoStr stored in a field, an element, a map
   key or value, or a global; captured by a function literal; passed in
   `go` or `defer`; or held by a variable defined by a range, a type switch
-  or through its address. These are the containers. With the methods and
-  closures above, they are the next run, before step 3.
+  or through its address. These are the containers, the runs after this
+  one, before step 3.
 - **Goldens.** `gostr_ops` prints every sample of `gostr_bytes`'s
   invalid sequences with `%q`, `%x`, `%X`, `%s` and `%v`. It also covers
   `U+10FFFF + 1` (`F4 90 80 80`), an encoded U+FFFD, a line separator and
@@ -331,6 +331,42 @@ Each step is one run, a pull request of its own.
 - **Fuzzing.** progen's byte strings are now concatenated, `+=`'d, ranged
   over, converted to `[]byte`, printed with `%q %x %X %s %v`, and put
   through `Sprint` and `Sprintf`.
+
+### The containers as built
+
+The containers come in three runs: fields and captures; elements and
+maps; then globals. Each is refused by name until its run.
+
+**First run: fields and captures.**
+
+- **Fields.** A string field of a struct type the program declares is a
+  place, as a local is. Its kind is the largest of the values stored in
+  it, by `x.f = s`, `x.f += s`, or a composite literal (`T{f: s}`,
+  `T{s}`). A GoStr field is an `rt::GoStr` in the struct. A literal sets it
+  with `GoStr::of` when the value is valid. A literal that leaves it out
+  zeroes it with `GoStr::default()`, where a struct with a `Drop` lists
+  every field. Reads of `x.f` are GoStrs, used as any other.
+- **Captures.** A function literal may read and change a GoStr local it
+  captures; Rust's closure borrows it as it does a String. A literal's
+  own GoStr parameters and results stay refused, since a function type
+  fixes them.
+- **Refused, by name:**
+  - a value holding a GoStr field (a struct, or a pointer, slice, array or
+    map of one) made an interface value: passed to an interface parameter,
+    fmt's operands among them, converted, assigned, returned, or put in a
+    literal as one. fmt prints such values through `rt::Show`, which
+    writes Strings, and the bytes cannot pass through it;
+  - a GoStr field of a library's exported type, whose users see a String;
+  - a GoStr field of a struct a `sync.Mutex` guards;
+  - a pointer to a GoStr field.
+- **Golden** `gostr_fields` covers fields set by literals (keyed,
+  positional, nested), by `=` and `+=`, and zeroed in a list with a
+  `Drop`. Its fields are read, sliced, ranged over, compared (`==` of
+  structs holding them too), passed and printed with `%q` and `%x`. A
+  closure that changes a captured GoStr is covered too. Its output is
+  byte-identical to gc's.
+- **Fuzzing.** Each progen program keeps a byte string in a struct field,
+  `+=`s it, and changes another in a closure that captures it.
 
 ## Testing
 
