@@ -109,7 +109,7 @@ func TestExplainGenerics(t *testing.T) {
 	if _, _, err := s.Check(golden("generics")); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"./testdata/golden/generics/main.go:12:1: Index[int] written out as Index_int (RFC 0022)", " instances of generic functions, of at most 512 (RFC 0022)"} {
+	for _, want := range []string{"./testdata/golden/generics/main.go:12:1: Index[int] written out as Index_int (RFC 0022)", " instances of generic functions and types, of at most 512 (RFC 0022)"} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("-explain output does not contain %q:\n%s", want, stderr)
 		}

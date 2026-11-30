@@ -1,5 +1,6 @@
-// Package mono expands a package's generic functions into one ordinary
-// function per instantiation, in Go source (RFC 0022, step 1).
+// Package mono expands a package's generic functions and types into one
+// ordinary function or type per instantiation, in Go source (RFC 0022,
+// steps 1 and 2).
 //
 // The package is type-checked first. Expand then finds every
 // instantiation of the package's own generic functions, writes each
@@ -10,10 +11,13 @@
 // The instances go into one more file of the package, FileName. Every
 // instance there, and every renamed use in the program's own files, is
 // followed by a /*line*/ directive, so a position in the expanded source
-// is the generic source's position. A generic function the program never
-// instantiates is blanked out where it is, keeping every other position,
-// and gives no Rust, as gc gives no code (decision 4). So is a generic type
-// nothing instantiates; one that is instantiated stays, for step 2.
+// is the generic source's position. Every generic declaration is blanked
+// out where it is, keeping every other position, so one the program never
+// instantiates gives no Rust, as gc gives no code (decision 4). An
+// instance of a generic type is a type of its own (List[int] is
+// List_int) with each of the type's methods written out for it, so it has
+// the method set Go gives it, and satisfies the interfaces it does in Go.
+// A generic type alias's instance is an alias.
 //
 // Two rules keep the expansion Go's meaning. A conversion of a constant to
 // a type parameter, T(100), is not a constant in Go, so it is written as a
@@ -32,6 +36,7 @@ import (
 	"go/token"
 	"go/types"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -64,6 +69,15 @@ type Expansion struct {
 	// Identities are the names of the identity functions that keep a
 	// constant converted to a type parameter a run-time value.
 	Identities map[string]bool
+	// TypeNames are the instances of generic types, each with Go's own
+	// name for it, which %T and panics print.
+	TypeNames []TypeName
+}
+
+// A TypeName is an instance of a generic type: in package Pkg (by its
+// name), named Name, which Go prints as Go (main.Pair[string,int]).
+type TypeName struct {
+	Pkg, Name, Go string
 }
 
 // A Refusal is an instantiation Expand cannot write out.
@@ -78,45 +92,12 @@ type Refusal struct {
 // Library packages keep their exported generic functions (decision 6), for
 // the subset to refuse.
 func Expand(fset *token.FileSet, files []*ast.File, info *types.Info, tpkg *types.Package, srcs map[string][]byte, library bool) (*Expansion, []Refusal) {
-	x := &expander{fset: fset, info: info, tpkg: tpkg, srcs: srcs, files: files, identityKeys: map[string]string{}, funcs: map[*types.Func]*ast.FuncDecl{}, fileOf: map[ast.Node]*ast.File{}, byKey: map[string]*inst{}, taken: map[string]bool{}, identities: map[string]string{}, imports: map[string]string{}, realName: map[string]string{}}
-	// The generic types something instantiates: a use inside the type's
-	// own declaration or methods, such as a receiver List[T], does not
-	// count.
-	own := map[*types.TypeName][]ast.Node{}
-	for _, f := range files {
-		for _, d := range f.Decls {
-			switch d := d.(type) {
-			case *ast.FuncDecl:
-				if d.Recv != nil {
-					tn := recvType(info, d)
-					own[tn] = append(own[tn], d)
-				}
-			case *ast.GenDecl:
-				for _, sp := range d.Specs {
-					if ts, ok := sp.(*ast.TypeSpec); ok {
-						tn := info.Defs[ts.Name].(*types.TypeName)
-						own[tn] = append(own[tn], ts)
-					}
-				}
-			}
-		}
-	}
-	typeUsed := map[*types.TypeName]bool{}
-	for id, in := range info.Instances {
-		n, ok := in.Type.(*types.Named)
-		if !ok {
-			continue
-		}
-		tn, inOwn := n.Origin().Obj(), false
-		for _, d := range own[tn] {
-			inOwn = inOwn || d.Pos() <= id.Pos() && id.Pos() < d.End()
-		}
-		typeUsed[tn] = typeUsed[tn] || !inOwn
-	}
+	x := &expander{fset: fset, info: info, tpkg: tpkg, srcs: srcs, files: files, identityKeys: map[string]string{}, funcs: map[*types.Func]*ast.FuncDecl{}, types: map[*types.TypeName]*ast.TypeSpec{}, specDecl: map[*ast.TypeSpec]*ast.GenDecl{}, fileOf: map[ast.Node]*ast.File{}, byKey: map[string]*inst{}, taken: map[string]bool{}, identities: map[string]string{}, imports: map[string]string{}, realName: map[string]string{}}
 	// The generic declarations: those that stay (a library's exported
-	// generic functions, and generic types something instantiates, with
-	// their methods: decision 6 and step 2), and the rest, blanked out.
+	// generic functions and types, with the types' methods: decision 6),
+	// and the rest, written out where instantiated and blanked out.
 	var kept, blank []ast.Node
+	methods := map[*types.TypeName][]*ast.FuncDecl{}
 	for _, f := range files {
 		for _, d := range f.Decls {
 			switch d := d.(type) {
@@ -124,11 +105,7 @@ func Expand(fset *token.FileSet, files []*ast.File, info *types.Info, tpkg *type
 				if d.Recv != nil {
 					if tn := recvType(info, d); isGenericType(tn) {
 						x.fileOf[d] = f
-						if typeUsed[tn] {
-							kept = append(kept, d)
-						} else {
-							blank = append(blank, d) // a method of a generic type nothing uses
-						}
+						methods[tn] = append(methods[tn], d)
 					}
 					continue
 				}
@@ -143,40 +120,55 @@ func Expand(fset *token.FileSet, files []*ast.File, info *types.Info, tpkg *type
 				x.funcs[info.Defs[d.Name].(*types.Func)] = d
 			case *ast.GenDecl:
 				for _, sp := range d.Specs {
-					if ts, ok := sp.(*ast.TypeSpec); ok && ts.TypeParams != nil {
-						x.fileOf[d] = f
-						if !typeUsed[info.Defs[ts.Name].(*types.TypeName)] && len(d.Specs) == 1 {
-							blank = append(blank, d)
-						} else {
-							kept = append(kept, d)
-						}
+					ts, ok := sp.(*ast.TypeSpec)
+					if !ok || ts.TypeParams == nil {
+						continue
 					}
+					tn := info.Defs[ts.Name].(*types.TypeName)
+					x.fileOf[ts] = f
+					if library && ts.Name.IsExported() {
+						kept = append(kept, ts)
+						continue
+					}
+					x.types[tn] = ts
+					x.specDecl[ts] = d
 				}
 			}
 		}
 	}
-	// A generic function that kept code uses stays too, still written out
-	// for its uses elsewhere.
-	stays := map[*types.Func]bool{}
+	x.methods = methods
+	for tn, ms := range methods {
+		if x.types[tn] == nil {
+			for _, m := range ms {
+				kept = append(kept, m) // a kept type's
+			}
+		}
+	}
+	// A generic function or type that kept code uses stays too, still
+	// written out for its uses elsewhere.
+	stays := map[types.Object]bool{}
 	for i := 0; i < len(kept); i++ {
 		ast.Inspect(kept[i], func(n ast.Node) bool {
 			if id, ok := n.(*ast.Ident); ok {
-				if fn := x.generic(id); fn != nil && !stays[fn] {
-					stays[fn] = true
-					kept = append(kept, x.funcs[fn])
+				if obj := x.generic(id); obj != nil && !stays[obj] {
+					stays[obj] = true
+					kept = append(kept, x.declOf(obj)...)
 				}
 			}
 			return true
 		})
 	}
-	var fns []*types.Func
+	var objs []types.Object
 	for fn := range x.funcs {
-		fns = append(fns, fn)
+		objs = append(objs, fn)
 	}
-	sort.Slice(fns, func(i, j int) bool { return fns[i].Pos() < fns[j].Pos() })
-	for _, fn := range fns {
-		if !stays[fn] {
-			blank = append(blank, x.funcs[fn])
+	for tn := range x.types {
+		objs = append(objs, tn)
+	}
+	sort.Slice(objs, func(i, j int) bool { return objs[i].Pos() < objs[j].Pos() })
+	for _, obj := range objs {
+		if !stays[obj] {
+			blank = append(blank, x.blankOf(obj)...)
 		}
 	}
 	x.generics = append(append([]ast.Node(nil), kept...), blank...)
@@ -187,7 +179,7 @@ func Expand(fset *token.FileSet, files []*ast.File, info *types.Info, tpkg *type
 			x.taken[id.Name] = true
 		}
 	}
-	// The instantiations outside generic functions, in source order.
+	// The instantiations outside generic code, in source order.
 	var roots []*ast.Ident
 	for id := range info.Instances {
 		if fn := x.generic(id); fn != nil && !x.inGeneric(id) {
@@ -200,14 +192,21 @@ func Expand(fset *token.FileSet, files []*ast.File, info *types.Info, tpkg *type
 	}
 	var refusals []Refusal
 	edits := map[*ast.File][]edit{}
+	covered := token.NoPos // the end of the last renamed use
 	for _, id := range roots {
-		in, r := x.instance(id, x.generic(id), info.Instances[id].TypeArgs, nil)
+		in, r := x.instance(id, x.generic(id), info.Instances[id].TypeArgs, nil, nil)
 		if r != nil {
 			refusals = append(refusals, *r)
 			continue
 		}
+		if id.Pos() < covered {
+			continue // a type argument of a use renamed whole: Box[Pair[K, V]]
+		}
+		e := x.useEdit(id, in.name)
+		covered = token.Pos(e.to)
+		x.renamed = append(x.renamed, [2]token.Pos{token.Pos(e.from), token.Pos(e.to)})
 		f := x.fileContaining(files, id)
-		edits[f] = append(edits[f], x.useEdit(id, in.name))
+		edits[f] = append(edits[f], e)
 	}
 	// Each instance, written out, may instantiate more.
 	var out bytes.Buffer
@@ -216,7 +215,7 @@ func Expand(fset *token.FileSet, files []*ast.File, info *types.Info, tpkg *type
 	for i := 0; i < len(x.order); i++ {
 		in := x.order[i]
 		if len(x.order) > Budget {
-			refusals = append(refusals, Refusal{in.pos, fmt.Sprintf("a program with more than %d instances of generic functions (RFC 0022)", Budget)})
+			refusals = append(refusals, Refusal{in.pos, fmt.Sprintf("a program with more than %d instances of generic functions and types (RFC 0022)", Budget)})
 			break
 		}
 		head, text, r := x.write(in)
@@ -261,7 +260,7 @@ func Expand(fset *token.FileSet, files []*ast.File, info *types.Info, tpkg *type
 	}
 	// The instances file: the imports the instances use, the identity
 	// functions, then the instances.
-	fmt.Fprintf(&out, "// Code generated by gopatina from the program's generic functions (RFC 0022). DO NOT EDIT.\n\npackage %s\n", tpkg.Name())
+	fmt.Fprintf(&out, "// Code generated by gopatina from the program's generic functions and types (RFC 0022). DO NOT EDIT.\n\npackage %s\n", tpkg.Name())
 	var paths []string
 	for p := range x.imports {
 		paths = append(paths, p)
@@ -292,6 +291,7 @@ func Expand(fset *token.FileSet, files []*ast.File, info *types.Info, tpkg *type
 	}
 	exp.Srcs[exp.File] = out.Bytes()
 	exp.Instances = instances
+	exp.TypeNames = x.typeNames
 	return exp, nil
 }
 
@@ -301,9 +301,12 @@ type expander struct {
 	tpkg       *types.Package
 	srcs       map[string][]byte
 	files      []*ast.File
-	funcs      map[*types.Func]*ast.FuncDecl // the generic functions to expand
-	blank      []ast.Node                    // the declarations blanked out
-	generics   []ast.Node                    // every generic declaration
+	funcs      map[*types.Func]*ast.FuncDecl     // the generic functions to expand
+	types      map[*types.TypeName]*ast.TypeSpec // the generic types to expand
+	specDecl   map[*ast.TypeSpec]*ast.GenDecl
+	methods    map[*types.TypeName][]*ast.FuncDecl // each generic type's methods
+	blank      []ast.Node                          // the declarations blanked out
+	generics   []ast.Node                          // every generic declaration
 	fileOf     map[ast.Node]*ast.File
 	byKey      map[string]*inst
 	order      []*inst
@@ -313,15 +316,51 @@ type expander struct {
 	realName   map[string]string // each imported package's own name, by path
 	// identityKeys are the identity functions' type parameters and types.
 	identityKeys map[string]string
+	typeNames    []TypeName
+	renamed      [][2]token.Pos // the uses renamed whole, explicit type arguments and all
 }
 
-// An inst is one instance to write out.
+// goName is Go's name for the instance of generic type tn with args, as
+// %T prints it: main.Pair[string,int], its type arguments by their own Go
+// names and without a space between them.
+func (x *expander) goName(tn *types.TypeName, args []types.Type) string {
+	var strs []string
+	for _, a := range args {
+		strs = append(strs, x.goArg(a))
+	}
+	return x.tpkg.Name() + "." + tn.Name() + "[" + strings.Join(strs, ",") + "]"
+}
+
+// goArg is Go's name for a type argument.
+func (x *expander) goArg(t types.Type) string {
+	switch t := t.(type) {
+	case *types.Named:
+		if x.types[t.Origin().Obj()] != nil && t.TypeArgs().Len() > 0 {
+			var args []types.Type
+			for i := range t.TypeArgs().Len() {
+				args = append(args, t.TypeArgs().At(i))
+			}
+			return x.goName(t.Origin().Obj(), args)
+		}
+	case *types.Pointer:
+		return "*" + x.goArg(t.Elem())
+	case *types.Slice:
+		return "[]" + x.goArg(t.Elem())
+	case *types.Map:
+		return "map[" + x.goArg(t.Key()) + "]" + x.goArg(t.Elem())
+	}
+	return types.TypeString(t, func(p *types.Package) string { return p.Name() })
+}
+
+// An inst is one instance to write out: of a generic function, a generic
+// type, or a method of a generic type's instance.
 type inst struct {
-	fn   *types.Func
-	args []types.Type
-	name string
-	of   string
-	pos  token.Pos // where it was first instantiated
+	obj    types.Object // the generic function or type
+	args   []types.Type
+	name   string
+	of     string
+	pos    token.Pos     // where it was first instantiated
+	method *ast.FuncDecl // for a method, its declaration; obj is its type
 }
 
 // An edit replaces src[from:to] with text, or blanks it.
@@ -384,7 +423,8 @@ func (x *expander) constraints(files []*ast.File, kept, blank []ast.Node) []ast.
 }
 
 // unusedImports returns the imports of f that only the declarations
-// blanked out use, which Go would refuse once they are gone. An import
+// blanked out and the uses renamed whole use, which Go would refuse once
+// they are gone. An import
 // alone in its declaration is blanked with the declaration.
 func (x *expander) unusedImports(f *ast.File) []ast.Node {
 	used := map[*types.PkgName]bool{}
@@ -398,6 +438,9 @@ func (x *expander) unusedImports(f *ast.File) []ast.Node {
 			if d.Pos() <= id.Pos() && id.Pos() < d.End() {
 				in = true
 			}
+		}
+		for _, r := range x.renamed {
+			in = in || r[0] <= id.Pos() && id.Pos() < r[1] // time in Box[time.Duration], renamed Box_time_Duration
 		}
 		used[pn] = used[pn] || !in
 	}
@@ -426,18 +469,48 @@ func (x *expander) unusedImports(f *ast.File) []ast.Node {
 	return out
 }
 
-// generic returns the generic function of the package that id
-// instantiates, or nil.
-func (x *expander) generic(id *ast.Ident) *types.Func {
-	fn, ok := x.info.Uses[id].(*types.Func)
-	if !ok {
-		return nil
+// generic returns the generic function or type of the package that id
+// names, to expand, or nil.
+func (x *expander) generic(id *ast.Ident) types.Object {
+	switch obj := x.info.Uses[id].(type) {
+	case *types.Func:
+		if x.funcs[obj.Origin()] != nil {
+			return obj.Origin()
+		}
+	case *types.TypeName:
+		if x.types[obj] != nil {
+			return obj
+		}
 	}
-	fn = fn.Origin()
-	if x.funcs[fn] == nil {
-		return nil
+	return nil
+}
+
+// declOf returns the declarations of generic function or type obj, the
+// type's with its methods.
+func (x *expander) declOf(obj types.Object) []ast.Node {
+	if fn, ok := obj.(*types.Func); ok {
+		return []ast.Node{x.funcs[fn]}
 	}
-	return fn
+	tn := obj.(*types.TypeName)
+	out := []ast.Node{x.types[tn]}
+	for _, m := range x.methods[tn] {
+		out = append(out, m)
+	}
+	return out
+}
+
+// blankOf returns what to blank out of generic function or type obj: a
+// type alone in its declaration with the declaration, so no bare "type"
+// is left.
+func (x *expander) blankOf(obj types.Object) []ast.Node {
+	out := x.declOf(obj)
+	if ts, ok := out[0].(*ast.TypeSpec); ok {
+		if d := x.specDecl[ts]; len(d.Specs) == 1 {
+			x.fileOf[d] = x.fileOf[ts]
+			out[0] = d
+		}
+	}
+	return out
 }
 
 // inGeneric reports whether id is inside a generic declaration, where
@@ -469,7 +542,7 @@ func (x *expander) directive(f *ast.File, off int) string {
 // instance returns the instance of fn with args, made and queued when it
 // is new. sub maps the type parameters of the function being expanded,
 // for args written in terms of them.
-func (x *expander) instance(at *ast.Ident, fn *types.Func, targs *types.TypeList, sub map[*types.TypeParam]types.Type) (*inst, *Refusal) {
+func (x *expander) instance(at *ast.Ident, obj types.Object, targs *types.TypeList, sub map[*types.TypeParam]types.Type, _ *ast.FuncDecl) (*inst, *Refusal) {
 	var args []types.Type
 	var strs []string
 	for i := range targs.Len() {
@@ -480,18 +553,32 @@ func (x *expander) instance(at *ast.Ident, fn *types.Func, targs *types.TypeList
 		args = append(args, t)
 		strs = append(strs, types.TypeString(t, x.qualifier))
 	}
-	of := fn.Name() + "[" + strings.Join(strs, ", ") + "]"
+	return x.instanceOf(at.Pos(), obj, args, strs), nil
+}
+
+// instanceOf returns the instance of obj with args, written strs, made
+// and queued when it is new; a type's comes with its methods.
+func (x *expander) instanceOf(pos token.Pos, obj types.Object, args []types.Type, strs []string) *inst {
+	of := obj.Name() + "[" + strings.Join(strs, ", ") + "]"
 	if in := x.byKey[of]; in != nil {
-		return in, nil
+		return in
 	}
-	parts := []string{fn.Name()}
+	parts := []string{obj.Name()}
 	for _, t := range args {
 		parts = append(parts, x.ident(t))
 	}
-	in := &inst{fn: fn, args: args, of: of, pos: at.Pos(), name: x.unique(strings.Join(parts, "_"), of)}
+	in := &inst{obj: obj, args: args, of: of, pos: pos, name: x.unique(strings.Join(parts, "_"), of)}
 	x.byKey[of] = in
 	x.order = append(x.order, in)
-	return in, nil
+	if tn, ok := obj.(*types.TypeName); ok && !tn.IsAlias() {
+		x.typeNames = append(x.typeNames, TypeName{Pkg: x.tpkg.Name(), Name: in.name, Go: x.goName(tn, args)})
+	}
+	if tn, ok := obj.(*types.TypeName); ok {
+		for _, m := range x.methods[tn] {
+			x.order = append(x.order, &inst{obj: obj, args: args, of: of + "." + m.Name.Name, pos: pos, name: m.Name.Name, method: m})
+		}
+	}
+	return in
 }
 
 // unique returns name, or name with a number, that no declaration of the
@@ -655,19 +742,40 @@ func (x *expander) explicit(id *ast.Ident) ast.Expr {
 // replaced by its type argument, each constant converted to one by an
 // identity call, and each instantiation in it by its instance's name.
 func (x *expander) write(in *inst) (head, text string, _ *Refusal) {
-	d := x.funcs[in.fn]
+	// The declaration, its type parameters, the list declaring them (taken
+	// out with the type parameters, giving the instance its name), and
+	// what the text starts with.
+	var d ast.Node
+	var tps *types.TypeParamList
+	var list *ast.FieldList
+	var name *ast.Ident
+	lead := ""
+	switch {
+	case in.method != nil:
+		d = in.method
+		tps = x.info.Defs[in.method.Name].(*types.Func).Signature().RecvTypeParams()
+	case x.types[typeName(in.obj)] != nil:
+		ts := x.types[typeName(in.obj)]
+		d, list, name, lead = ts, ts.TypeParams, ts.Name, "type "
+		tps = typeParams(in.obj)
+	default:
+		fd := x.funcs[in.obj.(*types.Func)]
+		d, list, name = fd, fd.Type.TypeParams, fd.Name
+		tps = in.obj.(*types.Func).Signature().TypeParams()
+	}
 	sub := map[*types.TypeParam]types.Type{}
-	tps := in.fn.Signature().TypeParams()
 	for i := range tps.Len() {
 		sub[tps.At(i)] = in.args[i]
 	}
 	file := x.fileOf[d]
 	var es []edit
-	es = append(es, edit{from: x.offset(d.Name.Pos()), to: x.offset(d.Type.TypeParams.Closing) + 1, text: in.name})
+	if name != nil {
+		es = append(es, edit{from: x.offset(name.Pos()), to: x.offset(list.Closing) + 1, text: in.name})
+	}
 	var refusal *Refusal
 	skip := map[*ast.Ident]bool{}
 	ast.Inspect(d, func(n ast.Node) bool {
-		if n == d.Type.TypeParams || refusal != nil {
+		if (list != nil && n == list) || refusal != nil {
 			return false
 		}
 		switch e := n.(type) {
@@ -681,7 +789,7 @@ func (x *expander) write(in *inst) (head, text string, _ *Refusal) {
 				fun = e.(*ast.IndexListExpr).X
 			}
 			if id, ok := fun.(*ast.Ident); ok && x.generic(id) != nil {
-				inner, r := x.instance(id, x.generic(id), x.info.Instances[id].TypeArgs, sub)
+				inner, r := x.instance(id, x.generic(id), x.info.Instances[id].TypeArgs, sub, nil)
 				if r != nil {
 					refusal = r
 					return false
@@ -697,7 +805,7 @@ func (x *expander) write(in *inst) (head, text string, _ *Refusal) {
 				}
 			}
 		case *ast.Ident:
-			if skip[e] || e == d.Name {
+			if skip[e] || e == name {
 				return true
 			}
 			if tp := x.typeParam(e, sub); tp != nil {
@@ -705,7 +813,7 @@ func (x *expander) write(in *inst) (head, text string, _ *Refusal) {
 				return true
 			}
 			if fn := x.generic(e); fn != nil { // inferred: Id(x)
-				inner, r := x.instance(e, fn, x.info.Instances[e].TypeArgs, sub)
+				inner, r := x.instance(e, fn, x.info.Instances[e].TypeArgs, sub, nil)
 				if r != nil {
 					refusal = r
 					return false
@@ -728,7 +836,7 @@ func (x *expander) write(in *inst) (head, text string, _ *Refusal) {
 		es[i].from -= start
 		es[i].to -= start
 	}
-	text = apply(src[start:end], es, func(off int) string { return x.directive(file, start+off) })
+	text = lead + apply(src[start:end], es, func(off int) string { return x.directive(file, start+off) })
 	p := x.fset.Position(d.Pos())
 	return fmt.Sprintf("// %s, written out (RFC 0022).\n//line %s:%d:%d\n", in.of, p.Filename, p.Line, p.Column), text, nil
 }
@@ -753,11 +861,98 @@ func (x *expander) typeParam(id *ast.Ident, sub map[*types.TypeParam]types.Type)
 // typeText writes t where a type parameter was, in parentheses where the
 // type would otherwise bind differently (*T, func, chan).
 func (x *expander) typeText(t types.Type) string {
-	s := types.TypeString(t, x.qualifier)
+	s := x.typeString(t)
 	if strings.HasPrefix(s, "*") || strings.HasPrefix(s, "func") || strings.HasPrefix(s, "chan") || strings.HasPrefix(s, "<-") {
 		return "(" + s + ")"
 	}
 	return s
+}
+
+// typeString writes t as Go source in the instances file: an instance of
+// one of the package's generic types or aliases by its instance's name,
+// made when it is new, and every other type as go/types writes it.
+func (x *expander) typeString(t types.Type) string {
+	switch t := t.(type) {
+	case *types.Named:
+		if x.types[t.Origin().Obj()] != nil && t.TypeArgs().Len() > 0 {
+			return x.typeInstance(t.Origin().Obj(), t.TypeArgs()).name
+		}
+		return types.TypeString(t, x.qualifier)
+	case *types.Alias:
+		if o := t.Origin(); x.types[o.Obj()] != nil && t.TypeArgs().Len() > 0 {
+			return x.typeInstance(o.Obj(), t.TypeArgs()).name
+		}
+		return types.TypeString(t, x.qualifier)
+	case *types.Pointer:
+		return "*" + x.typeString(t.Elem())
+	case *types.Slice:
+		return "[]" + x.typeString(t.Elem())
+	case *types.Array:
+		return fmt.Sprintf("[%d]%s", t.Len(), x.typeString(t.Elem()))
+	case *types.Map:
+		return "map[" + x.typeString(t.Key()) + "]" + x.typeString(t.Elem())
+	case *types.Chan:
+		prefix := map[types.ChanDir]string{types.SendRecv: "chan ", types.SendOnly: "chan<- ", types.RecvOnly: "<-chan "}[t.Dir()]
+		elem := x.typeString(t.Elem())
+		if c, ok := t.Elem().(*types.Chan); ok && c.Dir() == types.RecvOnly && t.Dir() == types.SendRecv {
+			elem = "(" + elem + ")" // chan (<-chan T), as Go writes it
+		}
+		return prefix + elem
+	case *types.Signature:
+		return "func" + x.tuple(t.Params(), t.Variadic()) + x.results(t.Results())
+	case *types.Struct:
+		var fields []string
+		for i := range t.NumFields() {
+			f := t.Field(i)
+			field := x.typeString(f.Type())
+			if !f.Embedded() {
+				field = f.Name() + " " + field
+			}
+			if tag := t.Tag(i); tag != "" {
+				field += " " + strconv.Quote(tag)
+			}
+			fields = append(fields, field)
+		}
+		return "struct{" + strings.Join(fields, "; ") + "}"
+	}
+	return types.TypeString(t, x.qualifier)
+}
+
+// tuple writes a signature's parameters.
+func (x *expander) tuple(tu *types.Tuple, variadic bool) string {
+	var ps []string
+	for i := range tu.Len() {
+		t := tu.At(i).Type()
+		if variadic && i == tu.Len()-1 {
+			ps = append(ps, "..."+x.typeString(t.(*types.Slice).Elem()))
+			continue
+		}
+		ps = append(ps, x.typeString(t))
+	}
+	return "(" + strings.Join(ps, ", ") + ")"
+}
+
+// results writes a signature's results.
+func (x *expander) results(tu *types.Tuple) string {
+	switch tu.Len() {
+	case 0:
+		return ""
+	case 1:
+		return " " + x.typeString(tu.At(0).Type())
+	}
+	return " " + x.tuple(tu, false)
+}
+
+// typeInstance returns the instance of generic type tn with args, which
+// are written out already, so writable.
+func (x *expander) typeInstance(tn *types.TypeName, targs *types.TypeList) *inst {
+	var args []types.Type
+	var strs []string
+	for i := range targs.Len() {
+		args = append(args, targs.At(i))
+		strs = append(strs, types.TypeString(targs.At(i), x.qualifier))
+	}
+	return x.instanceOf(tn.Pos(), tn, args, strs)
 }
 
 // identity returns the identity function converting a constant to t, for
@@ -841,6 +1036,15 @@ func subst(t types.Type, sub map[*types.TypeParam]types.Type) types.Type {
 			n, _ := types.Instantiate(nil, t.Origin(), args, false)
 			return n
 		}
+	case *types.Alias:
+		if t.TypeArgs().Len() > 0 {
+			var args []types.Type
+			for i := range t.TypeArgs().Len() {
+				args = append(args, subst(t.TypeArgs().At(i), sub))
+			}
+			a, _ := types.Instantiate(nil, t.Origin(), args, false)
+			return a
+		}
 	case *types.Struct:
 		var fields []*types.Var
 		var tags []string
@@ -862,4 +1066,18 @@ func subst(t types.Type, sub map[*types.TypeParam]types.Type) types.Type {
 		return types.NewSignatureType(nil, nil, nil, tuple(t.Params()), tuple(t.Results()), t.Variadic())
 	}
 	return t
+}
+
+// typeName returns obj as a type name, or nil.
+func typeName(obj types.Object) *types.TypeName {
+	tn, _ := obj.(*types.TypeName)
+	return tn
+}
+
+// typeParams returns the type parameters of generic type or alias tn.
+func typeParams(obj types.Object) *types.TypeParamList {
+	if a, ok := obj.Type().(*types.Alias); ok {
+		return a.TypeParams()
+	}
+	return obj.Type().(*types.Named).TypeParams()
 }

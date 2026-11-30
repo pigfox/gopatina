@@ -1,0 +1,1 @@
+./main.go:13:11: pointers of type *Box_slice_int are never shared: each has one owner (RFC 0016)

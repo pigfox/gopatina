@@ -2,8 +2,8 @@
 
 - **Status:** Accepted (2026-11-29), with the recommended option on each of
   the six decisions below and the conditions recorded under them. The
-  coordinator decided for the project lead. Step 1 is built (see "Step 1
-  as built" below).
+  coordinator decided for the project lead. Steps 1 and 2 are built (see
+  "Step 1 as built" and "Step 2 as built" below).
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-29
 - **Discussion:** the pull request that adds this file
@@ -323,6 +323,42 @@ Conditions on the whole RFC:
 - **Fixed on the way:** comparing a range element of a slice of interface
   values with a borrowed interface value (`v == x` in `Index[any]`)
   dereferenced only one side.
+- **Byte-identical.** No golden before this step changed.
+
+### Step 2 as built
+
+- **Instances of generic types** (`internal/mono`). An instance of a
+  generic type of the package, `Pair[string, int]`, is written out as a
+  type of its own, `Pair_string_int`, in the instances file. Each of the
+  type's methods is written out for it, with the receiver's type
+  parameters replaced. So the instance has the method set Go gives it,
+  and its values dispatch through the interfaces it satisfies: the
+  `generic_types` golden calls `Len` through `Sizer` and `String`
+  through `Shower`. An instance of a generic type alias is an alias,
+  `type Vec_int = []int`.
+- **Types inside instances.** Every type written where a type parameter
+  was goes through one writer. It renames the package's generic types'
+  instances inside it, `map[string]*Box[[]int]` as
+  `map[string]*Box_slice_int`, and makes those instances. A use renamed
+  whole, `Box[Pair[string, int]]{}`, renames the instance inside it once,
+  and an import only such uses need is blanked out, `time` in
+  `Box[time.Duration]`.
+- **Go's names.** `%T` and a failed type assertion print Go's name for an
+  instance, `main.Box[main.Pair[string,int]]`. Its type arguments are
+  written by their own Go names, with no space between them. `load`
+  hands the names on (`Generics.TypeNames`), and the emitter prints them
+  where Go would (`generic_type_names` golden, a panic included). The
+  `Dyn` variants of instances are camel case, `PairStringInt`, as Rust
+  names its types.
+- **Blanked out:** every generic type the package expands, with its
+  methods, alone in its declaration with the declaration, or as one spec
+  of a group. A library keeps its exported generic types and their
+  methods (decision 6), with the generic code they use. The subset
+  refuses them by name, as it does an instance of one.
+- **Fixed on the way:** a `Len` method after a doc comment now gets its
+  `is_empty` (clippy's `len_without_is_empty`).
+- **Not yet:** gobyexample/generics translates its list, then stops at
+  RFC 0017's rule: the list's `tail` is a second owner of a node.
 - **Byte-identical.** No golden before this step changed.
 
 ## Testing

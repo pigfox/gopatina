@@ -271,10 +271,15 @@ goroutine takes a clone of it, which uses the same handles, as Go's
 goroutines share the one closure. A closure that changes what it uses is
 refused, by name.
 
-**Generic functions (RFC 0022, step 1).** Before the checks run, each
-instantiation of a generic function of the program's own package is
-written out as an ordinary function, named after the function and its type
-arguments (`Index[int]` is `Index_int`, in Rust `index_int`). The package
+**Generic functions and types (RFC 0022, steps 1 and 2).** Before the
+checks run, each instantiation of a generic function or type of the
+program's own package is written out as an ordinary function or type,
+named after it and its type arguments (`Index[int]` is `Index_int`, in
+Rust `index_int`; `Pair[string, int]` is `Pair_string_int`, in Rust
+`PairStringInt`). A type's instance has each of the type's methods
+written out for it, so it has Go's method set and satisfies the
+interfaces Go says it does. `%T` and panics print Go's own name for it,
+`main.Pair[string,int]`. An instance of a generic type alias is an alias. The package
 is then type-checked again, so every rule here applies to each instance as
 to the program's own code. A refusal in an instance points at the generic
 source and names the instance (`in Index[[]byte]`). A constant converted to
@@ -284,9 +289,8 @@ declaration nothing instantiates gives no Rust, and nor does a constraint
 only generic code uses. These are refused, by name:
 - a type argument declared inside a function;
 - more than 512 instances in a program;
-- a generic function another package instantiates;
-- a library's exported generic API;
-- generic types and their methods (step 2).
+- generic code another package instantiates;
+- a library's exported generic API.
 
 **Capacity and nil slices (RFC 0021, step 1).** A local slice or
 parameter of numbers, bools or strings whose capacity or nil-ness the

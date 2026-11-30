@@ -1,0 +1,32 @@
+./main.go:10:11: pointers of type *Stack_int are never shared: each has one owner (RFC 0016)
+./main.go:15:7: receiver s is an exclusive borrow: Push changes it, and the caller sees the change
+./main.go:24:7: receiver s is an exclusive borrow: Pop changes it, and the caller sees the change
+./main.go:33:7: receiver s is a shared borrow: Len only reads it
+./main.go:69:20: parameter s is a shared borrow: Sum_int only reads it
+./main.go:10:11: pointers of type *Stack_string are never shared: each has one owner (RFC 0016)
+./main.go:15:7: receiver s is an exclusive borrow: Push changes it, and the caller sees the change
+./main.go:15:25: parameter x is owned: Push keeps it
+./main.go:17:18: moved x into s.items[s.n]: x is not used afterwards
+./main.go:24:7: receiver s is an exclusive borrow: Pop changes it, and the caller sees the change
+./main.go:30:9: copied s.items[s.n] into a return: s.items[s.n] is an element of s.items, and an element cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:33:7: receiver s is a shared borrow: Len only reads it
+./main.go:10:11: pointers of type *Stack_float64 are never shared: each has one owner (RFC 0016)
+./main.go:15:7: receiver s is an exclusive borrow: Push changes it, and the caller sees the change
+./main.go:24:7: receiver s is an exclusive borrow: Pop changes it, and the caller sees the change
+./main.go:33:7: receiver s is a shared borrow: Len only reads it
+./main.go:69:20: parameter s is a shared borrow: Sum_float64 only reads it
+./main.go:42:7: receiver p is a shared borrow: String only reads it
+./main.go:45:7: receiver p is a shared borrow: Same only reads it
+./main.go:45:26: parameter q is a shared borrow: Same only reads it
+./main.go:42:7: receiver p is a shared borrow: String only reads it
+./main.go:45:7: receiver p is a shared borrow: Same only reads it
+./main.go:45:26: parameter q is a shared borrow: Same only reads it
+./main.go:50:7: receiver b is owned: Get keeps it
+./main.go:50:7: receiver b is owned: Get keeps it
+./main.go:81:19: parameter v is a shared borrow: First_int only reads it
+./main.go:81:19: parameter v is a shared borrow: First_string only reads it
+./main.go:81:40: copied v[0] into a return: v[0] is an element of v, and an element cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:109:18: copied p into st: p is used again on line 110; Go copies structs too, and nothing in this one can be shared, so a copy keeps the program's meaning
+./main.go:120:14: copied nested into nested's method Get: nested is used again on line 120; Go copies structs too, and nothing in this one can be shared, so a copy keeps the program's meaning
+./main.go:120:28: moved nested into nested's method Get: nested is not used afterwards
+./main.go:120:58: moved bs into bs's method Get: bs is not used afterwards

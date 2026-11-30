@@ -97,6 +97,9 @@ type Package struct {
 type Generics struct {
 	Instances  []Instance
 	Identities map[string]bool // the identity functions' names (decision 2)
+	// TypeNames are the instances of generic types, with Go's names for
+	// them (step 2).
+	TypeNames []mono.TypeName
 }
 
 // An Instance is the declaration of one instance of a generic function, in
@@ -171,7 +174,7 @@ func expand(pkg *Package, cwd string, recheck func(map[string][]byte) (*Package,
 	for _, f := range out.Files {
 		dropDirectives(f)
 	}
-	g := &Generics{Identities: exp.Identities}
+	g := &Generics{Identities: exp.Identities, TypeNames: exp.TypeNames}
 	for _, f := range out.Files {
 		if tf := out.Fset.File(f.Package); tf.Name() == exp.File {
 			for _, in := range exp.Instances {

@@ -345,6 +345,7 @@ func merge(pkgs []*Package, main *Package) *Package {
 				m.Generics = &Generics{Identities: map[string]bool{}}
 			}
 			m.Generics.Instances = append(m.Generics.Instances, p.Generics.Instances...)
+			m.Generics.TypeNames = append(m.Generics.TypeNames, p.Generics.TypeNames...)
 			for n := range p.Generics.Identities {
 				m.Generics.Identities[n] = true
 			}

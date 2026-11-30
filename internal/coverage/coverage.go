@@ -23,6 +23,7 @@ import (
 
 	"github.com/pigfox/gopatina/internal/diag"
 	"github.com/pigfox/gopatina/internal/load"
+	"github.com/pigfox/gopatina/internal/mono"
 )
 
 // A Func is one function or method of a package.
@@ -391,6 +392,9 @@ func Measure(pkg *load.Package, path, module string, diags []diag.Diagnostic) Pa
 		if generated[f] {
 			p.Generated++
 			continue
+		}
+		if filepath.Base(pkg.Fset.File(f.Pos()).Name()) == mono.FileName {
+			continue // the instances of the package's generic code (RFC 0022), not one of its files
 		}
 		p.Files++
 		if fileDiags[pkg.Fset.Position(f.Pos()).Filename] == 0 {
