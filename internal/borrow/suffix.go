@@ -2,22 +2,33 @@ package borrow
 
 import (
 	"fmt"
+	"github.com/pigfox/gopatina/internal/load"
+	"github.com/pigfox/gopatina/internal/subset"
 	"go/ast"
 	"go/types"
 	"slices"
 )
 
-func suffixArg(call *ast.CallExpr) *ast.SliceExpr {
+func suffixArg(pkg *load.Package, call *ast.CallExpr) *ast.SliceExpr {
 	if len(call.Args) != 1 {
 		return nil
 	}
+	info := pkg.Info
 	s, _ := ast.Unparen(call.Args[0]).(*ast.SliceExpr)
+	if s != nil && subset.GoSlices(pkg).ArgSlices[s] {
+		return nil // a view lent for the call (RFC 0023, step 2)
+	}
+	if s != nil {
+		if b, ok := info.Types[s.X].Type.Underlying().(*types.Basic); ok && b.Info()&types.IsString != 0 {
+			return nil // a substring, a &str of its own (RFC 0023, step 2)
+		}
+	}
 	return s
 }
 
 func (a *analyzer) checkSuffixes() {
 	for call, fn := range a.suffixes {
-		s := suffixArg(call)
+		s := suffixArg(a.pkg, call)
 		if !a.suffixReader(fn, 0, map[*Param]bool{}) {
 			a.report(s.Pos(), a.errorf(s.Pos(), "%s cannot borrow this slice suffix: its slice parameter is not proven read-only", fn.Obj.Name()).With(
 				"a suffix may only be read or forwarded to another proven reader; pass the base and the offset separately otherwise"))

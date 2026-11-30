@@ -74,6 +74,10 @@ type GoSlicePlan struct {
 	// ViewAssigns the t = s[i:j] into a view of s (step 3b).
 	Assigns     map[*ast.AssignStmt]bool
 	ViewAssigns map[*ast.AssignStmt]bool
+	// ArgSlices are the s[i:j] passed straight to a parameter of a
+	// function of the program, of a GoSlice, a view or a local array: a
+	// view of its array lent for the call (RFC 0023, step 2).
+	ArgSlices map[*ast.SliceExpr]bool
 	// problems are the uses step 1 refuses, by node.
 	problems map[ast.Node]string
 }
@@ -90,7 +94,7 @@ func GoSlices(pkg *load.Package) *GoSlicePlan {
 	if p, ok := goSliceCache[pkg]; ok {
 		return p
 	}
-	a := &goSliceAnalysis{pkg: pkg, info: pkg.Info, parent: map[*types.Var]*types.Var{}, seeds: map[*types.Var]bool{}, owner: map[*types.Var]ast.Node{}, decl: map[*types.Var]*ast.Ident{}, viewOf: map[*types.Var]*ast.SliceExpr{}}
+	a := &goSliceAnalysis{pkg: pkg, info: pkg.Info, parent: map[*types.Var]*types.Var{}, seeds: map[*types.Var]bool{}, owner: map[*types.Var]ast.Node{}, decl: map[*types.Var]*ast.Ident{}, viewOf: map[*types.Var]*ast.SliceExpr{}, argSlices: map[*ast.SliceExpr]bool{}}
 	p := a.run()
 	goSliceCache[pkg] = p
 	return p
@@ -121,6 +125,8 @@ type goSliceAnalysis struct {
 	decl  map[*types.Var]*ast.Ident
 	// viewOf is the s[i:j] of each t := s[i:j] (step 2).
 	viewOf map[*types.Var]*ast.SliceExpr
+	// argSlices are the f(s[i:j]) of the program (RFC 0023, step 2).
+	argSlices map[*ast.SliceExpr]bool
 }
 
 func (a *goSliceAnalysis) find(v *types.Var) *types.Var {
@@ -169,7 +175,7 @@ func (a *goSliceAnalysis) eachFunc(f func(fn ast.Node, typ *ast.FuncType, body *
 }
 
 func (a *goSliceAnalysis) run() *GoSlicePlan {
-	p := &GoSlicePlan{Vars: map[*types.Var]bool{}, Reslices: map[*ast.SliceExpr]bool{}, Appends: map[*ast.CallExpr]bool{}, Nils: map[*ast.BinaryExpr]bool{}, Views: map[*types.Var]bool{}, ViewExprs: map[*ast.SliceExpr]bool{}, ViewMuts: map[*types.Var]bool{}, Assigns: map[*ast.AssignStmt]bool{}, ViewAssigns: map[*ast.AssignStmt]bool{}, problems: map[ast.Node]string{}}
+	p := &GoSlicePlan{Vars: map[*types.Var]bool{}, Reslices: map[*ast.SliceExpr]bool{}, Appends: map[*ast.CallExpr]bool{}, Nils: map[*ast.BinaryExpr]bool{}, Views: map[*types.Var]bool{}, ViewExprs: map[*ast.SliceExpr]bool{}, ViewMuts: map[*types.Var]bool{}, Assigns: map[*ast.AssignStmt]bool{}, ViewAssigns: map[*ast.AssignStmt]bool{}, ArgSlices: map[*ast.SliceExpr]bool{}, problems: map[ast.Node]string{}}
 	// The owners of the program's local slices: the innermost function
 	// declaring each.
 	a.eachFunc(func(fn ast.Node, typ *ast.FuncType, body *ast.BlockStmt) {
@@ -201,6 +207,20 @@ func (a *goSliceAnalysis) run() *GoSlicePlan {
 					for i, arg := range e.Args {
 						if v := a.sliceVar(arg); v != nil && i < sig.Params().Len() && !(sig.Variadic() && i >= sig.Params().Len()-1) {
 							a.union(v, sig.Params().At(i))
+						}
+						if x, ok := ast.Unparen(arg).(*ast.SliceExpr); ok {
+							// f(s[i:j]): s's capacity bounds j, as a view's
+							// does (RFC 0023, step 2). RFC 0004's suffix,
+							// f(s[i:]) of a []int, reaches no further than
+							// the length, and seeds nothing.
+							if v := a.sliceVar(x.X); v != nil {
+								if !suffixShape(a.info, e, x) {
+									a.seeds[v] = true // seeds' keys are the seeds
+								}
+								a.argSlices[x] = true
+							} else if a.arrayVar(x.X) != nil {
+								a.argSlices[x] = true
+							}
 						}
 					}
 				}
@@ -247,6 +267,12 @@ func (a *goSliceAnalysis) run() *GoSlicePlan {
 	}
 	a.findViewMuts(p)
 	p.ViewOf = a.viewOf
+	for x := range a.argSlices {
+		// A suffix of a slice that stays a Vec is RFC 0004's.
+		if v := a.sliceVar(x.X); v == nil || p.Vars[v] {
+			p.ArgSlices[x] = true
+		}
+	}
 	a.check(p)
 	a.checkViewLiveness(p)
 	return p
@@ -629,6 +655,9 @@ func (a *goSliceAnalysis) useProblem(p *GoSlicePlan, v *types.Var, stack []ast.N
 		if p.ViewExprs[e] && e.X == id {
 			return "" // t := s[i:j]
 		}
+		if p.ArgSlices[e] {
+			return a.argSliceProblem(p, e, stack[len(stack)-3]) // f(s[i:j])
+		}
 		if s, ok := stack[len(stack)-3].(*ast.AssignStmt); ok && e.X == id { // the slice is inside a statement
 			if sv, x := a.selfReslice(s); sv == v && x == e {
 				p.Reslices[e] = true
@@ -721,6 +750,8 @@ func (a *goSliceAnalysis) viewUseProblem(p *GoSlicePlan, v *types.Var, stack []a
 		}
 	case *ast.SliceExpr: // of the view: a slice is never an index
 		switch {
+		case p.ArgSlices[e] && !p.ViewMuts[v]:
+			return a.argSliceProblem(p, e, grand) // f(t[i:j])
 		case p.ViewMuts[v]:
 			return "a view of a view written through (step 3b)"
 		case p.ViewExprs[e]:
@@ -1008,3 +1039,24 @@ var findEscapes = goescape.Find
 
 // goCommand is the go command the checker runs.
 const goCommand = "go"
+
+// suffixShape reports whether s, an argument of call, is RFC 0004's
+// read-only suffix, f(s[i:]) of a []int as a call's only argument, which
+// the borrow checker plans on its own.
+func suffixShape(info *types.Info, call *ast.CallExpr, s *ast.SliceExpr) bool {
+	return len(call.Args) == 1 && s.Low != nil && s.High == nil && !s.Slice3 && types.Identical(info.Types[s.X].Type, types.NewSlice(types.Typ[types.Int]))
+}
+
+// argSliceProblem says what is refused of f(s[i:j]), s[i:j] passed to the
+// call call, or "": a parameter whose capacity or nil-ness the callee
+// observes takes a GoSlice, not a view.
+func (a *goSliceAnalysis) argSliceProblem(p *GoSlicePlan, x *ast.SliceExpr, call ast.Node) string {
+	c := call.(*ast.CallExpr)
+	sig, _ := a.programCall(c)
+	for i, arg := range c.Args {
+		if arg == x && p.Vars[sig.Params().At(i)] {
+			return "a slice expression passed to a parameter whose capacity or nil-ness the function observes"
+		}
+	}
+	return ""
+}

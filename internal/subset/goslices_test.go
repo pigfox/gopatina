@@ -159,7 +159,7 @@ func TestGoSlicesRejected(t *testing.T) {
 		{"fmt scan", "var s []int; _ = cap(s); fmt.Sscan(\"1\", s)", "a use other than len, cap"},
 		{"range assigned", "var s []int; _ = cap(s); for _, s = range [][]int{{1}} {}", "a use other than len, cap"},
 		{"returned", "var s []int; _ = cap(s); _ = func() []int { return nil }; ret(s)", ""},
-		{"sliced into an argument", "s := []int{1}; take(s[1:]); _ = cap(s)", "a slice expression other than s = s[i:j], s = s[i:j:k] and t := s[i:j] (step 3b) of s, " + obs},
+		{"sliced into an argument", "s := []int{1}; take(s[1:]); _ = cap(s); s = s[0:1:1]; _ = s[0:1:1]", "a slice expression other than s = s[i:j], s = s[i:j:k] and t := s[i:j] (step 3b) of s, " + obs},
 		{"view of another", "s := []int{1}; t := []int{2}; s = t[1:]; _ = cap(s); _ = cap(t)", "a slice expression other than s = s[i:j], s = s[i:j:k] and t := s[i:j] (step 3b) of t, " + obs},
 		{"three-index", "s := []int{1}; _ = s[0:1:1]; _ = cap(s)", "a slice expression other than s = s[i:j], s = s[i:j:k] and t := s[i:j] (step 3b) of s, " + obs},
 		{"append of another", "s := []int{1}; t := []int{2}; s = append(t, 1); _ = cap(s); _ = cap(t)", "an append other than s = append(s, x, ...) of t, " + obs},

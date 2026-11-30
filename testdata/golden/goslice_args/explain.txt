@@ -1,0 +1,5 @@
+./main.go:8:10: parameter xs is a shared borrow: sum only reads it
+./main.go:16:11: parameter dst is an exclusive borrow: fill changes it, and the caller sees the change
+./main.go:23:12: parameter s is a shared borrow: count only reads it
+./main.go:33:13: parameter s is a shared borrow: length only reads it
+./main.go:35:13: parameter dst is an exclusive borrow: digits changes it, and the caller sees the change

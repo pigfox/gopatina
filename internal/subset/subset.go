@@ -810,6 +810,16 @@ func (c *checker) expr(e ast.Expr) {
 			c.exprs([]ast.Expr{e.Low, e.High}) // s = s[i:j] (RFC 0021, step 1)
 			return
 		}
+		if isString(c.pkg.Info.Types[e.X].Type) {
+			c.expr(e.X) // s[i:j] of a string (RFC 0023, step 2)
+			c.exprs([]ast.Expr{e.Low, e.High})
+			return
+		}
+		if GoSlices(c.pkg).ArgSlices[e] {
+			c.expr(e.X) // f(s[i:j]), a view lent for the call (RFC 0023, step 2)
+			c.exprs([]ast.Expr{e.Low, e.High, e.Max})
+			return
+		}
 		if GoSlices(c.pkg).ViewExprs[e] {
 			c.exprs([]ast.Expr{e.Low, e.High, e.Max}) // a view, also of an array (RFC 0021, step 3b)
 			return

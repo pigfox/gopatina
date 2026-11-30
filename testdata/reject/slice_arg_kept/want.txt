@@ -1,0 +1,1 @@
+./main.go:11:15: keep keeps or changes its argument, a slice expression, which shares its slice's array (patina mode lends one only to a function that reads it or writes its elements)

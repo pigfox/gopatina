@@ -41,6 +41,7 @@ func init() {
 		rtItem{name: "ViewMut", deps: []string{"View"}, code: slice3Rs},
 		rtItem{name: "ArrayView", deps: []string{"ViewMut"}, code: arrayViewRs},
 		rtItem{name: "copy", code: copyRs},
+		rtItem{name: "substr", code: substrRs},
 	)
 }
 
@@ -168,3 +169,59 @@ pub fn copy<T: Clone>(dst: &mut [T], src: &[T]) -> i64 {
     n as i64
 }
 `
+
+// substrRs is s[low:high] of a string (RFC 0023, step 2): Go's checks and
+// panics, the high bound first. A bound inside a UTF-8 sequence, which
+// Go allows, gives bytes a Rust str cannot hold: patina mode panics,
+// naming it, where Go would carry the bytes on.
+const substrRs = `/// s[low:high] of a string, or s[low:] when high is None, with Go's checks.
+pub fn substr(s: &str, low: i64, high: Option<i64>) -> &str {
+    let n = s.len();
+    let high = match high {
+        Some(h) if h < 0 => panic!("runtime error: slice bounds out of range [:{h}]"),
+        Some(h) if h as u64 > n as u64 => {
+            panic!("runtime error: slice bounds out of range [:{h}] with length {n}")
+        }
+        Some(h) => h as usize,
+        None => n,
+    };
+    if low < 0 {
+        panic!("runtime error: slice bounds out of range [{low}:]");
+    }
+    if low as u64 > high as u64 {
+        panic!("runtime error: slice bounds out of range [{low}:{high}]");
+    }
+    match s.get(low as usize..high) {
+        Some(t) => t,
+        None => panic!(
+            "gopatina: s[{low}:{high}] splits a UTF-8 sequence, which a patina string cannot hold"
+        ),
+    }
+}
+`
+
+// argView renders f(s[i:j]): a view of s's array lent for the call, which
+// a &[T] or &mut [T] parameter takes by deref (RFC 0023, step 2).
+func (g *gen) argView(x *ast.SliceExpr, mut bool) node {
+	head := ".view"
+	if mut {
+		head = ".view_mut"
+	}
+	if x.Slice3 {
+		head = strings.Replace(head, "view", "view3", 1)
+	}
+	g.rt["ViewMut"] = true
+	prefix := "&"
+	if mut {
+		prefix = "&mut "
+	}
+	if _, ok := g.typeOf(x.X).Underlying().(*types.Array); ok {
+		g.rt["ArrayView"] = true
+		arr := g.ref(x.X)
+		if mut {
+			arr = g.mutRef(x.X)
+		}
+		return &addrOf{prefix, &call{head: "rt::array" + strings.Replace(head, ".", "_", 1), open: "(", close: ")", args: append([]node{arr}, g.window(x)...)}}
+	}
+	return &addrOf{prefix, &call{recv: g.place(x.X), head: head, open: "(", close: ")", args: g.window(x)}}
+}

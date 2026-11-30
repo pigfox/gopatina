@@ -289,6 +289,10 @@ func (g *gen) value(e ast.Expr) node {
 			return g.owned(e)
 		}
 		return text(g.varName(v))
+	case *ast.SliceExpr:
+		// s[i:j] of a string where a String is wanted: the substring,
+		// owned (RFC 0023, step 2).
+		return &call{recv: g.substr(x), head: ".to_string", open: "(", close: ")"}
 	case *ast.SelectorExpr, *ast.IndexExpr, *ast.StarExpr:
 		if ix, ok := x.(*ast.IndexExpr); ok && isStringType(g.typeOf(ix.X)) {
 			s := g.strRef(ix.X)
@@ -378,6 +382,9 @@ func (g *gen) ref(e ast.Expr) node {
 	if g.boxedExpr(e) {
 		return &addrOf{"&", g.box(e)}
 	}
+	if x, ok := ast.Unparen(e).(*ast.SliceExpr); ok && isStringType(g.typeOf(x.X)) {
+		return g.substr(x) // already a &str
+	}
 	e = ast.Unparen(e)
 	if u, ok := e.(*ast.UnaryExpr); ok && u.Op == token.AND {
 		return g.ref(u.X)
@@ -446,10 +453,20 @@ func (g *gen) strRef(e ast.Expr) node {
 	if x, ok := g.identityConversion(e); ok {
 		return g.strRef(x) // string(n) for a named string n (RFC 0007)
 	}
+	if x, ok := ast.Unparen(e).(*ast.SliceExpr); ok {
+		return g.substr(x) // a &str, borrowed (RFC 0023, step 2)
+	}
 	if g.isPlace(e) {
 		return g.place(e)
 	}
 	return g.value(e)
+}
+
+// substr renders s[i:j] of a string as a &str of s, after Go's checks
+// (rt::substr).
+func (g *gen) substr(x *ast.SliceExpr) node {
+	g.rt["substr"] = true
+	return &call{head: "rt::substr", open: "(", close: ")", args: append([]node{g.ref(x.X)}, g.window(x)...)}
 }
 
 // constant renders a constant value of type t as a Rust literal.
@@ -787,6 +804,9 @@ func (g *gen) cmpOperand(e ast.Expr) node {
 	if tv.Value != nil {
 		return g.constant(tv.Value, tv.Type)
 	}
+	if x, ok := ast.Unparen(e).(*ast.SliceExpr); ok && isStringType(tv.Type) {
+		return g.substr(x) // compared as a &str (RFC 0023, step 2)
+	}
 	if g.isPlace(e) {
 		if id, ok := ast.Unparen(e).(*ast.Ident); ok {
 			v := g.localVar(id)
@@ -808,6 +828,9 @@ func (g *gen) strOrd(e ast.Expr) node {
 	}
 	if id, ok := ast.Unparen(e).(*ast.Ident); ok && g.bindingOf(g.localVar(id)) == bRef {
 		return text(g.varName(g.localVar(id)))
+	}
+	if x, ok := ast.Unparen(e).(*ast.SliceExpr); ok {
+		return g.substr(x) // a &str already
 	}
 	return &call{recv: g.strRef(e), head: ".as_str", open: "(", close: ")"}
 }

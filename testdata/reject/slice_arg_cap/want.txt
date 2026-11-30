@@ -1,0 +1,2 @@
+./main.go:11:28: a slice expression passed to a parameter whose capacity or nil-ness the function observes of s, a slice whose capacity or nil-ness the program observes (RFC 0021, step 1), is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
