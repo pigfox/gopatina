@@ -65,6 +65,11 @@ type GoSlicePlan struct {
 	Views map[*types.Var]bool
 	// ViewExprs are the s[i:j] of those declarations.
 	ViewExprs map[*ast.SliceExpr]bool
+	// ViewMuts are the views written through (step 3): rt::ViewMut, a
+	// mutable borrow of the slice's array while nothing else uses it.
+	ViewMuts map[*types.Var]bool
+	// ViewOf is the s[i:j] of each view's declaration.
+	ViewOf map[*types.Var]*ast.SliceExpr
 	// problems are the uses step 1 refuses, by node.
 	problems map[ast.Node]string
 }
@@ -160,7 +165,7 @@ func (a *goSliceAnalysis) eachFunc(f func(fn ast.Node, typ *ast.FuncType, body *
 }
 
 func (a *goSliceAnalysis) run() *GoSlicePlan {
-	p := &GoSlicePlan{Vars: map[*types.Var]bool{}, Reslices: map[*ast.SliceExpr]bool{}, Appends: map[*ast.CallExpr]bool{}, Nils: map[*ast.BinaryExpr]bool{}, Views: map[*types.Var]bool{}, ViewExprs: map[*ast.SliceExpr]bool{}, problems: map[ast.Node]string{}}
+	p := &GoSlicePlan{Vars: map[*types.Var]bool{}, Reslices: map[*ast.SliceExpr]bool{}, Appends: map[*ast.CallExpr]bool{}, Nils: map[*ast.BinaryExpr]bool{}, Views: map[*types.Var]bool{}, ViewExprs: map[*ast.SliceExpr]bool{}, ViewMuts: map[*types.Var]bool{}, problems: map[ast.Node]string{}}
 	// The owners of the program's local slices: the innermost function
 	// declaring each.
 	a.eachFunc(func(fn ast.Node, typ *ast.FuncType, body *ast.BlockStmt) {
@@ -234,9 +239,34 @@ func (a *goSliceAnalysis) run() *GoSlicePlan {
 			p.Views[v] = true
 		}
 	}
+	a.findViewMuts(p)
+	p.ViewOf = a.viewOf
 	a.check(p)
 	a.checkViewLiveness(p)
 	return p
+}
+
+// findViewMuts marks the views an element of which is changed, t[i] = x
+// or t[i]++ (step 3).
+func (a *goSliceAnalysis) findViewMuts(p *GoSlicePlan) {
+	a.eachFunc(func(fn ast.Node, typ *ast.FuncType, body *ast.BlockStmt) {
+		var stack []ast.Node
+		ast.Inspect(body, func(n ast.Node) bool {
+			if n == nil {
+				stack = stack[:len(stack)-1]
+				return true
+			}
+			stack = append(stack, n)
+			if id, ok := n.(*ast.Ident); ok {
+				if v, ok := a.info.Uses[id].(*types.Var); ok && a.viewOf[v] != nil && len(stack) >= 2 {
+					if _, ok := stack[len(stack)-2].(*ast.IndexExpr); ok && a.changes(stack) {
+						p.ViewMuts[v] = true
+					}
+				}
+			}
+			return true
+		})
+	})
 }
 
 // viewDecl returns t and s[i:j] of t := s[i:j], a two-index slice of a
@@ -246,7 +276,7 @@ func (a *goSliceAnalysis) viewDecl(s *ast.AssignStmt) (*types.Var, *ast.SliceExp
 		return nil, nil
 	}
 	x, ok := ast.Unparen(s.Rhs[0]).(*ast.SliceExpr)
-	if !ok || x.Slice3 || a.sliceVar(x.X) == nil {
+	if !ok || a.sliceVar(x.X) == nil {
 		return nil, nil
 	}
 	// One name declared with a slice: a new local slice variable.
@@ -311,7 +341,7 @@ func (a *goSliceAnalysis) selfReslice(s *ast.AssignStmt) (*types.Var, *ast.Slice
 		return nil, nil
 	}
 	x, ok := ast.Unparen(s.Rhs[0]).(*ast.SliceExpr)
-	if !ok || x.Slice3 {
+	if !ok {
 		return nil, nil
 	}
 	v := a.sliceVar(s.Lhs[0])
@@ -546,10 +576,7 @@ func (a *goSliceAnalysis) useProblem(p *GoSlicePlan, v *types.Var, stack []ast.N
 				return ""
 			}
 		}
-		if e.Slice3 {
-			return "a three-index slice (step 3)"
-		}
-		return "a slice expression other than s = s[i:j] and t := s[i:j] (step 3)"
+		return "a slice expression other than s = s[i:j], s = s[i:j:k] and t := s[i:j] (step 3b)"
 	case *ast.AssignStmt:
 		for _, l := range e.Lhs {
 			if l == id {
@@ -604,21 +631,19 @@ func (a *goSliceAnalysis) viewUseProblem(p *GoSlicePlan, v *types.Var, stack []a
 			}
 		}
 	case *ast.IndexExpr: // a slice is never an index
-		switch g := grand.(type) {
-		case *ast.AssignStmt:
-			for _, l := range g.Lhs {
-				if l == e {
-					return "a change through a view of an array (step 3)"
-				}
-			}
-		case *ast.IncDecStmt:
-			return "a change through a view of an array (step 3)"
-		case *ast.UnaryExpr:
-			if g.Op == token.AND {
-				return "the address of an element of a view of an array"
-			}
+		if g, ok := grand.(*ast.UnaryExpr); ok && g.Op == token.AND {
+			return "the address of an element of a view of an array"
 		}
-		return ""
+		if !a.changes(stack) {
+			return ""
+		}
+		if a.viewOf[v] == nil {
+			return "a change through a parameter that takes views (step 3b)"
+		}
+		if src := a.sliceVar(a.viewOf[v].X); p.Views[src] {
+			return "a change through a view of a view or of a parameter (step 3 writes through a view of the slice itself)"
+		}
+		return "" // a view written through (step 3)
 	case *ast.BinaryExpr: // a slice is only compared with nil
 		p.Nils[e] = true
 		return ""
@@ -628,12 +653,12 @@ func (a *goSliceAnalysis) viewUseProblem(p *GoSlicePlan, v *types.Var, stack []a
 		}
 	case *ast.SliceExpr: // of the view: a slice is never an index
 		switch {
+		case p.ViewMuts[v]:
+			return "a view of a view written through (step 3b)"
 		case p.ViewExprs[e]:
-			return "" // u := t[i:j]
-		case e.Slice3:
-			return "a three-index slice (step 3)"
+			return "" // u := t[i:j], u := t[i:j:k]
 		default:
-			return "a reslice of a view of an array other than u := t[i:j] (step 3)"
+			return "a reslice of a view of an array other than u := t[i:j] (step 3b)"
 		}
 	case *ast.ReturnStmt:
 		return "returning a view of an array, which would outlive the array's owner"
@@ -650,15 +675,17 @@ func (a *goSliceAnalysis) viewUseProblem(p *GoSlicePlan, v *types.Var, stack []a
 	return "a use of a view of an array other than len, cap, reading an element, range, printing, u := t[i:j], comparing with nil or passing to a parameter"
 }
 
+// A site is a use of a slice variable, with the loops around it.
+type site struct {
+	n     *ast.Ident
+	loops []ast.Node
+}
+
 // checkViewLiveness refuses each change of a GoSlice while a view of its
 // array is still used (decision 3): between the view's declaration and
 // its last use, or inside a loop that uses the view and does not declare
 // it, where the change comes before a later iteration's use.
 func (a *goSliceAnalysis) checkViewLiveness(p *GoSlicePlan) {
-	type site struct {
-		n     *ast.Ident
-		loops []ast.Node
-	}
 	// The uses of each variable, and the changes of each GoSlice that is
 	// not a view, with the loops around each.
 	uses := map[*types.Var][]site{}
@@ -730,7 +757,57 @@ func (a *goSliceAnalysis) checkViewLiveness(p *GoSlicePlan) {
 				}
 			}
 		}
+		if p.ViewMuts[t] {
+			a.checkViewMut(p, t, decl, last, uses)
+		}
 	}
+}
+
+// checkViewMut refuses each use of the slice view t writes through, and
+// each other view of its array, while t is still used (step 3): t is a
+// mutable borrow of the array, which Rust lets nothing else touch.
+func (a *goSliceAnalysis) checkViewMut(p *GoSlicePlan, t *types.Var, decl, last token.Pos, uses map[*types.Var][]site) {
+	x := a.viewOf[t]
+	o := a.sliceVar(x.X)
+	for _, u := range uses[o] {
+		if u.n.Pos() < x.Pos() || u.n.Pos() >= last && !inLoopUsing(u.loops, decl, uses[t]) || u.n == x.X {
+			continue
+		}
+		if _, ok := p.problems[u.n]; !ok {
+			p.problems[u.n] = fmt.Sprintf("a use of %s while %s, a view of its array written through, is still used (RFC 0021, step 3),", o.Name(), t.Name())
+		}
+	}
+	for w, wx := range a.viewOf {
+		if w == t || a.sliceVar(wx.X) != o {
+			continue
+		}
+		wlast := a.decl[w].Pos()
+		for _, u := range uses[w] {
+			wlast = max(wlast, u.n.Pos())
+		}
+		if a.decl[w].Pos() < last && decl < wlast {
+			if _, ok := p.problems[a.decl[t]]; !ok {
+				p.problems[a.decl[t]] = fmt.Sprintf("a view of %s written through while %s, another view of its array, is still used (RFC 0021, step 3),", o.Name(), w.Name())
+			}
+		}
+	}
+}
+
+// inLoopUsing reports whether one of loops, the loops around a use, does
+// not hold decl, a view's declaration, and holds one of its uses: the use
+// comes before a later iteration's use of the view.
+func inLoopUsing(loops []ast.Node, decl token.Pos, uses []site) bool {
+	for _, l := range loops {
+		if l.Pos() <= decl && decl < l.End() {
+			continue
+		}
+		for _, u := range uses {
+			if l.Pos() <= u.n.Pos() && u.n.Pos() < l.End() {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // viewSource returns the variable view v slices, or nil if v is not a

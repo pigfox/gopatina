@@ -57,7 +57,7 @@
 | 1 | a renamed or dot import is not supported in patina mode yet | gobyexample/string-functions |
 | 1 | a slice expression (_[_:j]) is not supported in patina mode yet | gobyexample/strings-and-runes |
 | 1 | a slice expression (_[i:j]) is not supported in patina mode yet | gotour/moretypes/slices |
-| 1 | a slice expression other than _ = _[_:_] and _ := _[_:_] (step N) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet | gobyexample/slices |
+| 1 | a slice expression other than _ = _[_:_], _ = _[_:_:k] and _ := _[_:_] (step 3b) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet | gobyexample/slices |
 | 1 | a type declared inside a function is not supported in patina mode yet | gobyexample/struct-embedding |
 | 1 | a use other than len, cap, indexing, range, printing, _ = _[_:_], _ = append(_, x, ...), comparing with nil or passing to a parameter of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet | gobyexample/slices |
 | 1 | a value returned together with a non-nil error must be the zero value, unless every call checks the error at once and reads the value only where it is nil | gobyexample/custom-errors |

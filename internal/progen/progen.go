@@ -92,6 +92,8 @@
 // into itself within its capacity, viewed by a second and a third
 // variable whose capacities reach the end of its array, passed to a
 // function that takes views, and changed only after its views' last use;
+// a view of three indexes, a reslice of three indexes into itself, and a
+// view written through while the slice is not used (RFC 0021, step 3);
 // and a nil slice and a view of it. In a panic case it may then reslice
 // past the capacity, or with its bounds crossed, for Go's panic message.
 // This part has a random stream of its own.
@@ -583,6 +585,39 @@ func (g *gen) sliceUses() {
 	e, n, c = window("rva", n, c)
 	g.line("rva = %s", e)
 	g.line("fmt.Println(len(rva), cap(rva), rva, RV%d(rva))", k)
+	// Three indexes (step 3): a view whose capacity ends at max, and a
+	// reslice into itself that ends the capacity there.
+	window3 := func(x string, c int) (string, int, int) {
+		mx := r.IntN(c + 1)
+		hi := r.IntN(mx + 1)
+		lo := r.IntN(hi + 1)
+		los := fmt.Sprint(lo)
+		if r.IntN(3) == 0 {
+			los, lo = "", 0
+		}
+		return fmt.Sprintf("%s[%s:%d:%d]", x, los, hi, mx), hi - lo, mx - lo
+	}
+	e, _, _ = window3("rva", c)
+	g.line("rvt := %s", e)
+	g.line("fmt.Println(len(rvt), cap(rvt), rvt, RV%d(rvt))", k)
+	e, n, c = window3("rva", c)
+	g.line("rva = %s", e)
+	g.line("fmt.Println(len(rva), cap(rva), rva)")
+	// A view written through while rva is not used (step 3), then rva,
+	// which sees the writes.
+	e, wn, _ := window("rva", n, c)
+	g.line("rvw := %s", e)
+	if wn > 0 {
+		g.line("rvw[%d] = %s", r.IntN(wn), v())
+		g.line("rvw[%d]++", r.IntN(wn))
+		g.line("for i := range rvw {")
+		g.depth++
+		g.line("rvw[i] += i")
+		g.depth--
+		g.line("}")
+	}
+	g.line("fmt.Println(len(rvw), cap(rvw), rvw, RV%d(rvw))", k)
+	g.line("fmt.Println(rva, RV%d(rva))", k)
 	// A nil slice, and a view of it, which is nil too.
 	g.line("var rvn []int")
 	g.line("rvz := rvn[:0]")

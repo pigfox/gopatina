@@ -1,0 +1,2 @@
+./main.go:11:18: a use of s while w, a view of its array written through, is still used (RFC 0021, step 3), is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
