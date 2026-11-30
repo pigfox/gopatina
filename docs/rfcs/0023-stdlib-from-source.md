@@ -2,7 +2,8 @@
 
 - **Status:** Accepted (2026-11-30), with the recommended option on each of
   the four decisions below and the conditions recorded under them. The
-  coordinator decided for the project lead.
+  coordinator decided for the project lead. Step 1 is built (see "Step 1
+  as built" below).
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-30
 - **Discussion:** the pull request that adds this file
@@ -216,6 +217,34 @@ encoding/base64, crypto/sha256 and flag.
 
 The programs that need regexp, text/template, encoding/xml or image are
 out of this RFC's scope.
+
+### Step 1 as built
+
+- **Aliases declared in a function** (`mono.unlocal`). A type argument is
+  first written with each function-local alias replaced by the type it
+  stands for, inside pointers, slices, arrays, maps and channels too. So
+  `shortFloat[F]` with `type F = float32` is `shortFloat_float32`.
+- **The reachability pass** (`mono.reachable`), in a package other than
+  main. The roots are:
+  - its exported functions and types;
+  - `init` and `main`;
+  - every package-level variable, whose initializer may run;
+  - its exported constants.
+
+  A declaration is reached when a reached one uses what it declares, and
+  a type brings all its methods. The closure is a set, so it is the same
+  whatever order it is found in, on every run. An instantiation in a
+  declaration outside it is neither written out nor refused. Every
+  declaration outside it is blanked out, so none is left using one that
+  went. This is safe: what main reaches in the package is reached from
+  its exported roots. A package with no such instantiation is not
+  touched, and the reach from main still decides what is translated
+  (RFC 0009).
+- **What it changes.** The nine programs of the internal/strconv cluster
+  now meet the refusals of the code they reach, the ones the audit
+  lists, instead of mono's. No program newly matches yet; step 2 begins
+  on strconv's.
+- **Byte-identical.** No golden changed.
 
 ## Testing
 

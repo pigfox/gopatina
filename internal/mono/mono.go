@@ -180,13 +180,32 @@ func Expand(fset *token.FileSet, files []*ast.File, info *types.Info, tpkg *type
 		}
 	}
 	// The instantiations outside generic code, in source order.
+	// In a package other than main, an instantiation in a declaration
+	// nothing reaches from the package's roots is neither written out nor
+	// refused: the declaration is blanked out, as load would leave it out
+	// (RFC 0023, decision 2).
+	var reached map[ast.Node]bool
+	if library {
+		reached = x.reachable(files)
+	}
 	var roots []*ast.Ident
+	unreached := false
 	for id := range info.Instances {
 		if fn := x.generic(id); fn != nil && !x.inGeneric(id) {
+			if reached != nil && !reached[x.topDecl(files, id.Pos())] {
+				unreached = true
+				continue
+			}
 			roots = append(roots, id)
 		}
 	}
 	sort.Slice(roots, func(i, j int) bool { return roots[i].Pos() < roots[j].Pos() })
+	if unreached {
+		// Every declaration nothing reaches goes, so none is left using
+		// one that went; what main reaches is reached from the roots.
+		blank = append(blank, x.unreachedDecls(files, reached, blank)...)
+	}
+	x.blank = blank
 	if len(blank) == 0 && len(roots) == 0 {
 		return nil, nil // no generic code, or only a library's, kept
 	}
@@ -546,7 +565,7 @@ func (x *expander) instance(at *ast.Ident, obj types.Object, targs *types.TypeLi
 	var args []types.Type
 	var strs []string
 	for i := range targs.Len() {
-		t := subst(targs.At(i), sub)
+		t := unlocal(subst(targs.At(i), sub))
 		if what := x.unwritable(t); what != "" {
 			return nil, &Refusal{at.Pos(), fmt.Sprintf("a type argument %s (RFC 0022)", what)}
 		}
@@ -1195,4 +1214,172 @@ func (x *expander) writeShim(in *inst, fn *types.Func) (head, text string, _ *Re
 func typeFunc(obj types.Object) *types.Func {
 	fn, _ := obj.(*types.Func)
 	return fn
+}
+
+// unlocal returns t with each alias declared inside a function replaced by
+// the type it stands for: type F = float64 in a function is written
+// float64 where the instance goes, at package level.
+func unlocal(t types.Type) types.Type {
+	switch t := t.(type) {
+	case *types.Alias:
+		if o := t.Obj(); o.Pkg() != nil && o.Parent() != o.Pkg().Scope() {
+			return unlocal(types.Unalias(t))
+		}
+	case *types.Pointer:
+		return types.NewPointer(unlocal(t.Elem()))
+	case *types.Slice:
+		return types.NewSlice(unlocal(t.Elem()))
+	case *types.Array:
+		return types.NewArray(unlocal(t.Elem()), t.Len())
+	case *types.Map:
+		return types.NewMap(unlocal(t.Key()), unlocal(t.Elem()))
+	case *types.Chan:
+		return types.NewChan(t.Dir(), unlocal(t.Elem()))
+	}
+	return t
+}
+
+// topDecl returns the package-level declaration holding pos: a function or
+// method, or one spec of a var, const or type declaration.
+func (x *expander) topDecl(files []*ast.File, pos token.Pos) ast.Node {
+	var decls []ast.Node // in the file set's order
+	for _, f := range files {
+		for _, d := range f.Decls {
+			if g, ok := d.(*ast.GenDecl); ok {
+				for _, sp := range g.Specs {
+					decls = append(decls, sp)
+				}
+				continue
+			}
+			decls = append(decls, d)
+		}
+	}
+	return decls[sort.Search(len(decls), func(i int) bool { return decls[i].End() > pos })]
+}
+
+// reachable returns the package-level declarations reached from the
+// package's roots (RFC 0023, decision 2): its exported functions and
+// types, its init functions, and every package-level variable, whose
+// initializer may run. A declaration is reached when a reached one uses
+// what it declares; a type brings its methods. The closure is a set, so
+// it is the same whatever the order it is found in.
+func (x *expander) reachable(files []*ast.File) map[ast.Node]bool {
+	declOf := map[types.Object]ast.Node{}
+	methods := map[*types.TypeName][]ast.Node{}
+	var roots []ast.Node
+	for _, f := range files {
+		for _, d := range f.Decls {
+			switch d := d.(type) {
+			case *ast.FuncDecl:
+				obj := x.info.Defs[d.Name]
+				declOf[obj] = d
+				if d.Recv != nil {
+					tn := recvType(x.info, d)
+					methods[tn] = append(methods[tn], d)
+					continue
+				}
+				if d.Name.IsExported() || d.Name.Name == "init" || d.Name.Name == "main" {
+					roots = append(roots, d)
+				}
+			case *ast.GenDecl:
+				for _, sp := range d.Specs {
+					switch sp := sp.(type) {
+					case *ast.TypeSpec:
+						declOf[x.info.Defs[sp.Name]] = sp
+						if sp.Name.IsExported() {
+							roots = append(roots, sp)
+						}
+					case *ast.ValueSpec:
+						for _, n := range sp.Names {
+							declOf[x.info.Defs[n]] = sp
+						}
+						if d.Tok == token.VAR || exportedName(sp.Names) {
+							roots = append(roots, sp)
+						}
+					}
+				}
+			}
+		}
+	}
+	reached := map[ast.Node]bool{}
+	var visit func(n ast.Node)
+	visit = func(n ast.Node) {
+		if n == nil || reached[n] {
+			return
+		}
+		reached[n] = true
+		if ts, ok := n.(*ast.TypeSpec); ok {
+			for _, m := range methods[x.info.Defs[ts.Name].(*types.TypeName)] {
+				visit(m)
+			}
+		}
+		ast.Inspect(n, func(c ast.Node) bool {
+			if id, ok := c.(*ast.Ident); ok {
+				if obj := x.info.Uses[id]; obj != nil {
+					if fn, ok := obj.(*types.Func); ok {
+						obj = fn.Origin()
+					}
+					visit(declOf[obj])
+				}
+			}
+			return true
+		})
+	}
+	for _, r := range roots {
+		visit(r)
+	}
+	return reached
+}
+
+// exportedName reports whether one of names is exported.
+func exportedName(names []*ast.Ident) bool {
+	for _, n := range names {
+		if n.IsExported() {
+			return true
+		}
+	}
+	return false
+}
+
+// unreachedDecls returns the package-level declarations not in reached
+// and not blanked out already, in source order, each spec of a group on
+// its own and a group of only unreached specs whole.
+func (x *expander) unreachedDecls(files []*ast.File, reached map[ast.Node]bool, blank []ast.Node) []ast.Node {
+	blanked := map[ast.Node]bool{}
+	for _, d := range blank {
+		blanked[d] = true
+	}
+	var out []ast.Node
+	for _, f := range files {
+		for _, d := range f.Decls {
+			if blanked[d] {
+				continue
+			}
+			switch d := d.(type) {
+			case *ast.FuncDecl:
+				if !reached[d] {
+					x.fileOf[d] = f
+					out = append(out, d)
+				}
+			case *ast.GenDecl:
+				if d.Tok == token.IMPORT {
+					continue
+				}
+				var gone []ast.Node
+				for _, sp := range d.Specs {
+					if !reached[sp] && !blanked[sp] {
+						gone = append(gone, sp)
+					}
+				}
+				if len(gone) == len(d.Specs) {
+					gone = []ast.Node{d}
+				}
+				for _, g := range gone {
+					x.fileOf[g] = f
+				}
+				out = append(out, gone...)
+			}
+		}
+	}
+	return out
 }
