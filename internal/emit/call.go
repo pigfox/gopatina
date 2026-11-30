@@ -348,7 +348,7 @@ func (g *gen) builtin(e *ast.CallExpr, name string) node {
 	case printMethodOf(t) == nil:
 		if n, ok := types.Unalias(t).(*types.Named); ok && isStringType(n) {
 			// The runtime prints a named string type as T("s"), unescaped.
-			return g.format("panic!", nil, userPanicMarker+goTypeName(t)+"(\"{}\")", []ast.Expr{e.Args[0]})
+			return g.format("panic!", nil, userPanicMarker+g.goTypeName(t)+"(\"{}\")", []ast.Expr{e.Args[0]})
 		}
 	}
 	return g.format("panic!", nil, userPanicMarker+"{}", []ast.Expr{e.Args[0]})
@@ -704,7 +704,7 @@ func (g *gen) verb(v subset.Verb, e ast.Expr) (spec string, arg node, lit string
 	if v.Verb == 'T' && !subset.IsIface(t) {
 		// The static type, Go's name for it; the checker takes only a
 		// variable or a constant, whose evaluation does nothing.
-		return "", nil, goTypeName(t)
+		return "", nil, g.goTypeName(t)
 	}
 	plain := v.Width < 0 && v.Prec < 0 && !v.Plus && !v.Minus && !v.Zero
 	if v.Verb == 'q' {

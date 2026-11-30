@@ -10,6 +10,14 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Generic types, step 2 of RFC 0022.** Each instance of a program's
+  generic type is written out as a type of its own, `List[int]` as
+  `List_int`. Each of the type's methods is written out for it, so it has
+  Go's method set and dispatches through the interfaces it satisfies.
+  `%T` and panic messages print Go's name for it,
+  `main.Pair[string,int]`. Generic type aliases (Go 1.24) are written out
+  as aliases. gobyexample/generics now translates its generic list and
+  stops later, at the list's two owners of a node (RFC 0017).
 - **Generic functions, step 1 of RFC 0022.** Each instantiation of a
   program's generic function is written out as an ordinary Go function and
   type-checked again (`internal/mono`), then translated like any other.

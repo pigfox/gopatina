@@ -125,8 +125,9 @@ type gen2[P, Q any] struct {
 	q Q
 }
 
-// Instantiated, so they and their methods stay for step 2 of RFC 0022 to
-// translate; a generic type nothing instantiates gives no Rust.
+// Instantiated, so each instance is a type of its own with its methods
+// written out (RFC 0022, step 2), measured as such; a generic type nothing
+// instantiates gives no Rust.
 var (
 	_ gen[int]
 	_ gen2[int, string]
@@ -171,6 +172,22 @@ func measure(t *testing.T, source string) Package {
 	return Measure(pkg, "example.com/m", "example.com/m", subset.Check(pkg))
 }
 
+// TestMeasureLibraryGenerics checks the methods of a library's exported
+// generic types, which stay generic (RFC 0022, decision 6) and are
+// refused, named after their types.
+func TestMeasureLibraryGenerics(t *testing.T) {
+	p := measure(t, "package lib\n\ntype G[T any] struct{ v T }\n\nfunc (g G[T]) V() T { return g.v }\n\ntype H[A, B any] struct{}\n\nfunc (h *H[A, B]) W() {}\n")
+	got := map[string]Func{}
+	for _, f := range p.Funcs {
+		got[f.Name] = f
+	}
+	for _, name := range []string{"G.V", "H.W"} {
+		if f, ok := got[name]; !ok || f.Accepted || !strings.Contains(strings.Join(f.Features, ","), "generics") {
+			t.Errorf("%s: %+v (in %v)", name, f, p.Funcs)
+		}
+	}
+}
+
 func TestMeasure(t *testing.T) {
 	p := measure(t, src)
 	got := map[string]Func{}
@@ -181,19 +198,19 @@ func TestMeasure(t *testing.T) {
 		ok       bool
 		features string
 	}{
-		"ok":             {true, ""},
-		"usesMap":        {true, ""}, // RFC 0019
-		"usesBadType":    {false, "maps"},
-		"callsBad":       {true, ""},
-		"usesVar":        {true, ""}, // RFC 0010
-		"plain.Get":      {true, ""},
-		"withMap.Size":   {false, "maps"},
-		"callsMethod":    {true, ""},
-		"callsBadMethod": {false, "maps"},
-		"gen.Val":        {false, "generics"},
-		"gen2.First":     {false, "generics"},
-		"Paren":          {true, ""},
-		"prints":         {true, ""},
+		"ok":                    {true, ""},
+		"usesMap":               {true, ""}, // RFC 0019
+		"usesBadType":           {false, "maps"},
+		"callsBad":              {true, ""},
+		"usesVar":               {true, ""}, // RFC 0010
+		"plain.Get":             {true, ""},
+		"withMap.Size":          {false, "maps"},
+		"callsMethod":           {true, ""},
+		"callsBadMethod":        {false, "maps"},
+		"gen_int.Val":           {true, ""},
+		"gen2_int_string.First": {true, ""},
+		"Paren":                 {true, ""},
+		"prints":                {true, ""},
 	} {
 		f, ok := got[name]
 		if !ok {

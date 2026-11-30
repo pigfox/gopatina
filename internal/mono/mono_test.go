@@ -121,11 +121,11 @@ func main() {
 }
 `
 	exp := expand(t, map[string]string{"main.go": src}, false)
-	want := "Id[int]=Id_int_2 Id[*Point]=Id_ptr_Point Id[map[string]int]=Id_map_string_int Id[chan int]=Id_chan_int Id[[2]bool]=Id_array2_bool Id[func()]=Id_func Id[struct{}]=Id_struct Id[fmt.Stringer]=Id_fmt_Stringer Id[any]=Id_any Id[time.Duration]=Id_time_Duration Id[Box[int]]=Id_Box_int Id[Ints]=Id_slice_int Pair[string, []int]=Pair_string_slice_int Id[map[string]map[string]map[string]map[string]map[string]map[string]int]=Id_map_string_map_string_map_string_map_string_map__"
+	want := "Id[int]=Id_int_2 Id[*Point]=Id_ptr_Point Id[map[string]int]=Id_map_string_int Id[chan int]=Id_chan_int Id[[2]bool]=Id_array2_bool Id[func()]=Id_func Id[struct{}]=Id_struct Id[fmt.Stringer]=Id_fmt_Stringer Id[any]=Id_any Id[time.Duration]=Id_time_Duration Id[Box[int]]=Id_Box_int Box[int]=Box_int Id[Ints]=Id_slice_int Pair[string, []int]=Pair_string_slice_int Id[map[string]map[string]map[string]map[string]map[string]map[string]int]=Id_map_string_map_string_map_string_map_string_map__"
 	if got := names(exp); !strings.HasPrefix(got, want) {
 		t.Errorf("names =\n%s\nwant a prefix\n%s", got, want)
 	}
-	last := exp.Instances[13].Name
+	last := exp.Instances[14].Name
 	if len(last) != maxName {
 		t.Errorf("a long name is %q, %d bytes; want %d", last, len(last), maxName)
 	}
@@ -267,16 +267,19 @@ func main() { fmt.Println(Max(1, 2), Upper("a")) }
 func Never[T any](x T) T { return x }
 `
 	exp := expand(t, map[string]string{"a.go": a, "b.go": b, "c.go": "package main\n\nvar z = 1\n"}, false)
-	if inst := string(exp.Srcs[exp.File]); !strings.Contains(inst, "import str \"strings\"") {
-		t.Errorf("the instances file does not import strings as str:\n%s", inst)
+	inst := string(exp.Srcs[exp.File])
+	for _, want := range []string{"import str \"strings\"", "type List_int/*line", "func (l *List_int/*line"} {
+		if !strings.Contains(inst, want) {
+			t.Errorf("the instances file does not contain %q:\n%s", want, inst)
+		}
 	}
 	got := string(exp.Srcs["/p/a.go"])
-	for _, gone := range []string{"\"cmp\"", "str \"strings\"", "\"errors\"", "type Integer", "type Number", "type Unused", "func (u Unused", "func Max", "func Sum"} {
+	for _, gone := range []string{"\"cmp\"", "str \"strings\"", "\"errors\"", "type Integer", "type Number", "type Unused", "func (u Unused", "func Max", "func Sum", "type Kept", "type List", "func (l *List[T]) Get()"} {
 		if strings.Contains(got, gone) {
 			t.Errorf("a.go still has %s:\n%s", gone, got)
 		}
 	}
-	for _, kept := range []string{"\"fmt\"", "type Kept", "type List", "func (l *List[T]) Get()", "Max_int/*line /p/a.go:46:30*/(1, 2)"} {
+	for _, kept := range []string{"\"fmt\"", "Max_int/*line /p/a.go:46:30*/(1, 2)", "var _ List_int/*line"} {
 		if !strings.Contains(got, kept) {
 			t.Errorf("a.go lost %s:\n%s", kept, got)
 		}

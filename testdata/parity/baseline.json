@@ -245,21 +245,9 @@
       ]
     },
     {
-      "fingerprint": "_ generic type (Go N.N) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/range-over-iterators"
-      ]
-    },
-    {
       "fingerprint": "_ is converted to an interface while it is still used, so its object has two owners",
       "programs": [
         "gobyexample/reading-files"
-      ]
-    },
-    {
-      "fingerprint": "_ method on _ generic type (Go N.N) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/range-over-iterators"
       ]
     },
     {
@@ -317,12 +305,6 @@
       ]
     },
     {
-      "fingerprint": "a generic type (Go N.N) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/generics"
-      ]
-    },
-    {
       "fingerprint": "a map literal or make of a map other than the value of a local map variable where it is declared (step N of RFC N) is not supported in patina mode yet",
       "programs": [
         "gotour/moretypes/maps"
@@ -332,12 +314,6 @@
       "fingerprint": "a map with values of type *main._ (RFC N takes numbers, bools, strings and structs of numbers and bools) is not supported in patina mode yet",
       "programs": [
         "gotour/concurrency/exercise-web-crawler"
-      ]
-    },
-    {
-      "fingerprint": "a method on a generic type (Go N.N) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/generics"
       ]
     },
     {
@@ -1041,8 +1017,6 @@
       "name": "gobyexample/generics",
       "stage": "refused",
       "fingerprints": [
-        "a generic type (Go N.N) is not supported in patina mode yet",
-        "a method on a generic type (Go N.N) is not supported in patina mode yet",
         "_._ is copied and kept in _._, so its object has two owners",
         "_._._ is copied and kept in _._, so its object has two owners"
       ]
@@ -1185,8 +1159,6 @@
       "fingerprints": [
         "calls iter.Seq, whose standard-library code patina mode does not support yet",
         "uses the standard package iter, which patina mode does not support yet",
-        "_ generic type (Go N.N) is not supported in patina mode yet",
-        "_ method on _ generic type (Go N.N) is not supported in patina mode yet",
         "_._ is copied and kept in _._, so its object has two owners",
         "_._._ is copied and kept in _._, so its object has two owners",
         "_ result of function type: _ parameter of function type taking func(int) bool (RFC N takes numbers, bools and strings) is not supported in patina mode yet",

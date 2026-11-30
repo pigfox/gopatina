@@ -6,6 +6,7 @@ import (
 	"go/types"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/pigfox/gopatina/internal/borrow"
 	"github.com/pigfox/gopatina/internal/subset"
@@ -134,8 +135,7 @@ func (g *gen) initIfaces() {
 func variantName(t types.Type) string {
 	switch t := types.Unalias(t).(type) {
 	case *types.Named:
-		n := t.Obj().Name()
-		n = strings.ToUpper(n[:1]) + n[1:]
+		n := camel(t.Obj().Name()) // Pair_string_int, an instance (RFC 0022), is PairStringInt
 		if p := t.Obj().Pkg(); p != nil && p.Name() != "main" {
 			n = strings.ToUpper(p.Name()[:1]) + p.Name()[1:] + n
 		}
@@ -152,18 +152,47 @@ func variantName(t types.Type) string {
 }
 
 // goTypeName is a type's name as Go's %T and panic messages print it.
-func goTypeName(t types.Type) string {
+func (g *gen) goTypeName(t types.Type) string {
 	switch u := types.Unalias(t).(type) {
 	case *types.Basic:
 		return types.Typ[u.Kind()].Name() // int32, not rune
 	case *types.Slice:
-		return "[]" + goTypeName(u.Elem())
+		return "[]" + g.goTypeName(u.Elem())
 	case *types.Interface:
 		if u.NumMethods() == 0 {
 			return "interface {}"
 		}
 	}
-	return types.TypeString(t, func(p *types.Package) string { return p.Name() })
+	s := types.TypeString(t, func(p *types.Package) string { return p.Name() })
+	if g.pkg.Generics != nil {
+		// An instance of a generic type by Go's name for it,
+		// main.Pair[string,int] (RFC 0022, step 2).
+		for _, n := range g.pkg.Generics.TypeNames {
+			s = replaceWord(s, n.Pkg+"."+n.Name, n.Go)
+		}
+	}
+	return s
+}
+
+// replaceWord replaces each whole occurrence of word in s: one not
+// followed by an identifier character, so main.Box_int is not replaced in
+// main.Box_int_2.
+func replaceWord(s, word, with string) string {
+	var b strings.Builder
+	for {
+		i := strings.Index(s, word)
+		if i < 0 {
+			b.WriteString(s)
+			return b.String()
+		}
+		end := i + len(word)
+		if end < len(s) && (s[end] == '_' || unicode.IsLetter(rune(s[end])) || unicode.IsDigit(rune(s[end]))) {
+			b.WriteString(s[:end])
+		} else {
+			b.WriteString(s[:i] + with)
+		}
+		s = s[end:]
+	}
 }
 
 // variant returns the Dyn variant of t, or "" if no value of type t is
@@ -280,7 +309,7 @@ func (g *gen) typeAssert(e *ast.TypeAssertExpr) node {
 		if commaOk {
 			return &call{head: g.root("iface_try"), open: "(", close: ")", args: []node{g.ref(e.X), miss}}
 		}
-		return &call{head: g.root("iface_assert"), open: "(", close: ")", args: []node{g.owned(e.X), miss, text(strLit(goTypeName(t)))}}
+		return &call{head: g.root("iface_assert"), open: "(", close: ")", args: []node{g.owned(e.X), miss, text(strLit(g.goTypeName(t)))}}
 	}
 	x := g.ref(e.X)
 	kind := map[bool]string{true: "try", false: "get"}[commaOk]
@@ -295,7 +324,7 @@ func (g *gen) typeAssert(e *ast.TypeAssertExpr) node {
 	if commaOk {
 		return &call{head: g.getter(kind, t), open: "(", close: ")", args: []node{x}}
 	}
-	return &call{head: g.getter(kind, t), open: "(", close: ")", args: []node{x, text(strLit(goTypeName(g.typeOf(e.X))))}}
+	return &call{head: g.getter(kind, t), open: "(", close: ")", args: []node{x, text(strLit(g.goTypeName(g.typeOf(e.X))))}}
 }
 
 // typeSwitch writes switch [v :=] x.(type) as a match on the dynamic value.
@@ -538,7 +567,7 @@ func (g *gen) ifaceItems() {
 				g.line("            (Dyn::" + vs[i] + "(a), Dyn::" + vs[i] + "(b)) => a == b,")
 			} else {
 				g.line("            (Dyn::" + vs[i] + "(_), Dyn::" + vs[i] + "(_)) => {")
-				msg := "\"gopatina-user-panic:runtime error: comparing uncomparable type " + goTypeName(t) + "\""
+				msg := "\"gopatina-user-panic:runtime error: comparing uncomparable type " + g.goTypeName(t) + "\""
 				if len("                panic!("+msg+")") <= maxWidth {
 					g.line("                panic!(" + msg + ")")
 				} else {
@@ -567,7 +596,7 @@ func (g *gen) ifaceItems() {
 	g.line("    match d {")
 	g.line("        None => \"<nil>\",")
 	for i, t := range dyn {
-		g.line("        Some(Dyn::" + vs[i] + "(_)) => " + strLit(goTypeName(t)) + ",")
+		g.line("        Some(Dyn::" + vs[i] + "(_)) => " + strLit(g.goTypeName(t)) + ",")
 	}
 	for _, b := range g.builtins() {
 		g.line("        Some(Dyn::" + b.variant + "(_)) => " + strLit(b.goName) + ",")
@@ -666,7 +695,7 @@ func (g *gen) missingFn(name string, t types.Type) {
 		byMissing[m] = append(byMissing[m], "Dyn::"+b.variant+"(_)")
 	}
 	g.line("")
-	g.line("/// The first method of " + goTypeName(t) + " a dynamic value lacks, if any.")
+	g.line("/// The first method of " + g.goTypeName(t) + " a dynamic value lacks, if any.")
 	g.line("pub fn " + strings.TrimPrefix(name, "crate::") + "(d: &Dyn) -> Option<&'static str> {")
 	if len(order) == 0 {
 		g.line("    match *d {}")
@@ -703,7 +732,7 @@ func (g *gen) borrowGetterFn(name string, p *types.Pointer, v string) {
 	ty := "Option<" + ref + g.rustType(p.Elem()) + ">"
 	g.line("")
 	if strings.HasPrefix(name, "iface_try_") {
-		g.line("/// q, ok := x.(" + goTypeName(p) + "): a borrow of the pointer x holds.")
+		g.line("/// q, ok := x.(" + g.goTypeName(p) + "): a borrow of the pointer x holds.")
 		g.line("pub fn " + name + "(x: " + ref + "Iface) -> (" + ty + ", bool) {")
 		g.line("    match x." + view + "() {")
 		g.line("        Some(Dyn::" + v + "(v)) => (v" + inner + ", true),")
@@ -712,8 +741,8 @@ func (g *gen) borrowGetterFn(name string, p *types.Pointer, v string) {
 		g.line("}")
 		return
 	}
-	want := strLit(goTypeName(p))
-	g.line("/// x.(" + goTypeName(p) + "): a borrow of the pointer x holds, or Go's panic.")
+	want := strLit(g.goTypeName(p))
+	g.line("/// x.(" + g.goTypeName(p) + "): a borrow of the pointer x holds, or Go's panic.")
 	mutWord, fail := "", "d"
 	if mut {
 		mutWord, fail = "mut ", "d.map(|d| &*d)"
@@ -737,7 +766,7 @@ func (g *gen) getterFn(name string, t types.Type) {
 	}
 	g.line("")
 	if strings.HasPrefix(name, "iface_try_") {
-		g.line("/// v, ok := x.(" + goTypeName(t) + ").")
+		g.line("/// v, ok := x.(" + g.goTypeName(t) + ").")
 		g.line("pub fn " + name + "(x: &Iface) -> (" + ty + ", bool) {")
 		if v == "" {
 			g.line("    (" + g.zero(t).flat() + ", false)")
@@ -750,9 +779,9 @@ func (g *gen) getterFn(name string, t types.Type) {
 		g.line("}")
 		return
 	}
-	g.line("/// x.(" + goTypeName(t) + "): the dynamic value, or Go's panic.")
+	g.line("/// x.(" + g.goTypeName(t) + "): the dynamic value, or Go's panic.")
 	g.line("pub fn " + name + "(x: &Iface, iface: &str) -> " + ty + " {")
-	want := strLit(goTypeName(t))
+	want := strLit(g.goTypeName(t))
 	if v == "" {
 		g.line("    iface_assert_fail(x." + g.view() + "(), iface, " + want + ")")
 	} else {
@@ -878,7 +907,7 @@ func (g *gen) dynDisplay(t types.Type, p string, ref bool) (string, bool) {
 			return g.ptrStructShow(text(p), t, false).flat(), true // &{...}, or <nil>
 		}
 		if m == nil {
-			return "unreachable!(\"fmt prints the address of a " + goTypeName(t) + "\")", true
+			return "unreachable!(\"fmt prints the address of a " + g.goTypeName(t) + "\")", true
 		}
 		return g.ptrShow(text(p), t, m).flat(), true
 	}

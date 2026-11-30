@@ -767,7 +767,7 @@ func (g *gen) methods(obj *types.TypeName) {
 		}
 		at := body.Len()
 		g.funcDecl(fd)
-		if strings.HasPrefix(strings.TrimSpace(body.String()[at:]), "pub fn len(&self) -> ") {
+		if isLenMethod(body.String()[at:]) {
 			lenAt = body.Len()
 		}
 	}
@@ -790,6 +790,17 @@ func (g *gen) methods(obj *types.TypeName) {
 	g.out.WriteString(text)
 	g.ind--
 	g.line("}")
+}
+
+// isLenMethod reports whether method is a public len(&self), after its
+// doc comment, if any (an instance's names it: RFC 0022).
+func isLenMethod(method string) bool {
+	for _, l := range strings.Split(method, "\n") {
+		if l = strings.TrimSpace(l); !strings.HasPrefix(l, "///") && l != "" {
+			return strings.HasPrefix(l, "pub fn len(&self) -> ")
+		}
+	}
+	return false
 }
 
 // constDecl writes the constants of one spec of a const declaration.

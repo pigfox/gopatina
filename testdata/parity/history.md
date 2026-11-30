@@ -51,3 +51,4 @@ failing with no diagnostic, a defect of its own.
 | 2026-11-29 | capacity and nil slices (RFC 0021 step 1): gobyexample slices and Go Tour append, nil-slices, slice-bounds and slice-len-cap now match | 137 | 53 | 90 (65.7%) | 90 (65.7%) | 90 (65.7%) | 0 |
 | 2026-11-29 | views of a slice's array (RFC 0021 step 2): Go Tour making-slices now matches | 137 | 53 | 91 (66.4%) | 91 (66.4%) | 91 (66.4%) | 0 |
 | 2026-11-29 | generic functions (RFC 0022 step 1): Go Tour generics/index and generics/list now match | 137 | 53 | 93 (67.9%) | 93 (67.9%) | 93 (67.9%) | 0 |
+| 2026-11-29 | generic types and aliases (RFC 0022 step 2): gobyexample/generics now stops at RFC 0017 instead of generics | 137 | 53 | 93 (67.9%) | 93 (67.9%) | 93 (67.9%) | 0 |

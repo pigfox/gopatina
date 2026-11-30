@@ -69,7 +69,7 @@ func (s *Session) Check(dir string) (*load.Package, *borrow.Result, error) {
 			p := pkg.Fset.Position(in.From)
 			fmt.Fprintf(s.Stderr, "%s:%d:%d: %s written out as %s (RFC 0022)\n", diag.RelPath(s.Cwd, p.Filename), p.Line, p.Column, in.Of, in.Name)
 		}
-		fmt.Fprintf(s.Stderr, "%d instances of generic functions, of at most %d (RFC 0022)\n", len(pkg.Generics.Instances), mono.Budget)
+		fmt.Fprintf(s.Stderr, "%d instances of generic functions and types, of at most %d (RFC 0022)\n", len(pkg.Generics.Instances), mono.Budget)
 	}
 	s.findFused(pkg)
 	if ds := subset.Check(pkg); len(ds) > 0 {

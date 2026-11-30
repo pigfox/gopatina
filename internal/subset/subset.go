@@ -227,7 +227,8 @@ func (c *checker) namedSpec(s *ast.TypeSpec) {
 
 func (c *checker) typeSpec(s *ast.TypeSpec, top bool) {
 	if s.TypeParams != nil {
-		c.unsupported(s, "a generic type (Go 1.18)")
+		// Package mono wrote out every other generic type (RFC 0022).
+		c.unsupported(s, c.keptGeneric("type"))
 		return
 	}
 	if !top {
@@ -273,14 +274,20 @@ func (c *checker) typeSpec(s *ast.TypeSpec, top bool) {
 	}
 }
 
+// keptGeneric says why a generic declaration package mono kept is
+// refused: a library's exported API (decision 6), or a package the
+// program imports, whose generic code the program instantiates.
+func (c *checker) keptGeneric(what string) string {
+	if Library(c.pkg) {
+		return "a generic " + what + " in a library's exported API (RFC 0022, decision 6)"
+	}
+	return "an exported generic " + what + " of a package the program imports (RFC 0022)"
+}
+
 func (c *checker) funcDecl(d *ast.FuncDecl) {
 	if d.Type.TypeParams != nil {
 		// Package mono wrote out every other generic function (RFC 0022).
-		if Library(c.pkg) {
-			c.unsupported(d.Name, "a generic function in a library's exported API (RFC 0022, decision 6)")
-		} else {
-			c.unsupported(d.Name, "an exported generic function of a package the program imports (RFC 0022, step 1)")
-		}
+		c.unsupported(d.Name, c.keptGeneric("function"))
 		return
 	}
 	if d.Body == nil {
@@ -296,7 +303,7 @@ func (c *checker) funcDecl(d *ast.FuncDecl) {
 			t = p.Elem()
 		}
 		if n, ok := types.Unalias(t).(*types.Named); ok && n.TypeArgs().Len() > 0 {
-			c.unsupported(d.Name, "a method on a generic type (Go 1.18)")
+			c.unsupported(d.Name, c.keptGeneric("method"))
 			return
 		}
 	}
@@ -423,7 +430,7 @@ func unsupportedType(t types.Type, constOK bool) string {
 			return fmt.Sprintf("type %s", t)
 		}
 		if t.TypeArgs().Len() > 0 {
-			return "a generic type (Go 1.18)"
+			return "an instance of a generic type kept for a library's API or another package (RFC 0022)"
 		}
 		return "" // checked at its declaration
 	case *types.Pointer:

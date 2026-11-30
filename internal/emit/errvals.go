@@ -335,7 +335,7 @@ func (g *gen) asRefFns() {
 			inner = map[string]string{".as_deref()": ".as_deref_mut()", ".as_ref()": ".as_mut()"}[inner]
 		}
 		g.line("")
-		g.line("/// errors.As to a " + goTypeName(t) + ": lends target the first one in err's chain.")
+		g.line("/// errors.As to a " + g.goTypeName(t) + ": lends target the first one in err's chain.")
 		g.line("pub fn " + name + "<'a>(err: &'a " + strings.TrimPrefix(ref, "&") + "Iface, target: &mut Option<&'a " + strings.TrimPrefix(ref, "&") + g.rustType(t.Elem()) + ">) -> bool {")
 		g.line("    match err." + view + "() {")
 		g.line("        Some(Dyn::" + g.variant(t) + "(v)) => {")
@@ -479,7 +479,7 @@ func (g *gen) errorsAPI() {
 	for _, name := range g.ifc.asKeys {
 		t := g.ifc.ases[name]
 		g.line("")
-		g.line("/// errors.As to a " + goTypeName(t) + ": sets target to the first error in err's chain that is one.")
+		g.line("/// errors.As to a " + g.goTypeName(t) + ": sets target to the first error in err's chain that is one.")
 		g.line("pub fn " + name + "(err: &Iface, target: &mut " + g.rustType(t) + ") -> bool {")
 		g.line("    let mut err = err.clone();")
 		g.line("    loop {")

@@ -38,9 +38,7 @@
 | 2 | uses the standard package iter, which patina mode does not support yet | gobyexample/maps, gobyexample/range-over-iterators |
 | 1 | _ bare return in _ function that returns an error | gotour/solutions/rot13 |
 | 1 | _ function literal (closure) other than f := func(...) {...}, an argument or _ returned value (RFC N) is not supported in patina mode yet | gobyexample/sorting-by-functions |
-| 1 | _ generic type (Go N.N) is not supported in patina mode yet | gobyexample/range-over-iterators |
 | 1 | _ is converted to an interface while it is still used, so its object has two owners | gobyexample/reading-files |
-| 1 | _ method on _ generic type (Go N.N) is not supported in patina mode yet | gobyexample/range-over-iterators |
 | 1 | _ result of function type: _ parameter of function type taking func(int) bool (RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/range-over-iterators |
 | 1 | _ slice expression (s[i:j]) is not supported in patina mode yet | gotour/moretypes/slices-pointers |
 | 1 | _ type declared inside _ function is not supported in patina mode yet | gobyexample/sorting-by-functions |
@@ -50,10 +48,8 @@
 | 1 | a complex number is not supported in patina mode yet | gotour/basics/basic-types |
 | 1 | a function literal with a parameter of type any (RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/switch |
 | 1 | a function type is not supported in patina mode yet | gobyexample/string-functions |
-| 1 | a generic type (Go N.N) is not supported in patina mode yet | gobyexample/generics |
 | 1 | a map literal or make of a map other than the value of a local map variable where it is declared (step N of RFC N) is not supported in patina mode yet | gotour/moretypes/maps |
 | 1 | a map with values of type *main._ (RFC N takes numbers, bools, strings and structs of numbers and bools) is not supported in patina mode yet | gotour/concurrency/exercise-web-crawler |
-| 1 | a method on a generic type (Go N.N) is not supported in patina mode yet | gobyexample/generics |
 | 1 | a package-level map variable _ not made by a map literal where it is declared (a nil map; step N of RFC N) is not supported in patina mode yet | gotour/moretypes/maps |
 | 1 | a package-level variable of type map[string]main._ that the program changes is not supported in patina mode yet | gotour/moretypes/maps |
 | 1 | a pointer here (RFC N supports pointers in variables, parameters, results and fields) is not supported in patina mode yet | gotour/moretypes/struct-literals |
