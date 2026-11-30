@@ -54,3 +54,4 @@ failing with no diagnostic, a defect of its own.
 | 2026-11-29 | generic types and aliases (RFC 0022 step 2): gobyexample/generics now stops at RFC 0017 instead of generics | 137 | 53 | 93 (67.9%) | 93 (67.9%) | 93 (67.9%) | 0 |
 | 2026-11-29 | three-index slices and views written through (RFC 0021 step 3a): no program newly matches | 137 | 53 | 93 (67.9%) | 93 (67.9%) | 93 (67.9%) | 0 |
 | 2026-11-29 | views of arrays, copy and slices.Equal (RFC 0021 step 3b): gobyexample/slices and gotour/moretypes/slices now match | 137 | 53 | 95 (69.3%) | 95 (69.3%) | 95 (69.3%) | 0 |
+| 2026-11-29 | the standard library's generic functions (RFC 0022 step 3): gobyexample/custom-errors now matches | 137 | 53 | 96 (70.1%) | 96 (70.1%) | 96 (70.1%) | 0 |

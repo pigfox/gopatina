@@ -1,0 +1,2 @@
+./main.go:11:21: slices.Max of floats (Go's NaN and signed zeros; RFC 0022, step 3) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports

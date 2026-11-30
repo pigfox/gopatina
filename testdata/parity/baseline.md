@@ -4,10 +4,10 @@
 
 | of 137 tested | programs | rate |
 |---|---|---|
-| accepted by patina mode | 95 | 69.3% |
-| compiled to Rust | 95 | 69.3% |
-| output matches Go | 95 | 69.3% |
-| clippy clean (of 95 linted) | 93 | 97.9% |
+| accepted by patina mode | 96 | 70.1% |
+| compiled to Rust | 96 | 70.1% |
+| output matches Go | 96 | 70.1% |
+| clippy clean (of 96 linted) | 94 | 97.9% |
 
 ## Failure clusters, largest first
 
@@ -57,10 +57,8 @@
 | 1 | a renamed or dot import is not supported in patina mode yet | gobyexample/string-functions |
 | 1 | a slice expression (_[_:j]) is not supported in patina mode yet | gobyexample/strings-and-runes |
 | 1 | a type declared inside a function is not supported in patina mode yet | gobyexample/struct-embedding |
-| 1 | a value returned together with a non-nil error must be the zero value, unless every call checks the error at once and reads the value only where it is nil | gobyexample/custom-errors |
 | 1 | a variadic function is not supported in patina mode yet | gobyexample/variadic-functions |
 | 1 | an embedded field is not supported in patina mode yet | gobyexample/struct-embedding |
-| 1 | an instantiated generic function (Go N.N) is not supported in patina mode yet | gobyexample/custom-errors |
 | 1 | calling a function value is not supported in patina mode yet | gobyexample/string-functions |
 | 1 | calls bufio.NewReader, whose standard-library code patina mode does not support yet | gobyexample/reading-files |
 | 1 | calls bufio.NewScanner, whose standard-library code patina mode does not support yet | gobyexample/line-filters |
@@ -70,7 +68,6 @@
 | 1 | calls bufio.Scanner.Text, whose standard-library code patina mode does not support yet | gobyexample/line-filters |
 | 1 | calls bufio.Writer.Flush, whose standard-library code patina mode does not support yet | gobyexample/writing-files |
 | 1 | calls bufio.Writer.WriteString, whose standard-library code patina mode does not support yet | gobyexample/writing-files |
-| 1 | calls cmp.Compare, whose standard-library code patina mode does not support yet | gobyexample/sorting-by-functions |
 | 1 | calls filepath.Base, whose standard-library code patina mode does not support yet | gobyexample/file-paths |
 | 1 | calls filepath.Dir, whose standard-library code patina mode does not support yet | gobyexample/file-paths |
 | 1 | calls filepath.Ext, whose standard-library code patina mode does not support yet | gobyexample/file-paths |

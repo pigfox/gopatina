@@ -145,10 +145,11 @@ func (c *errChecker) checkNonZero() {
 }
 
 // valuesUnread reports whether every call of fn reads its values only
-// where the error is nil: each call checks its error at once, and either
-// propagates it (?), or is if v, err := f(); err != nil { ... } with a
-// body that does not read v, or a check whose body ends the block, or
-// binds every value to _. A call kept as an interface value (General),
+// where the error is nil: each call binds every value to _, or checks its
+// error at once and either propagates it (?), or is
+// if v, err := f(); err != nil { ... } with a body that does not read v,
+// or a check whose body ends the block. Another call kept as an interface
+// value (General),
 // returned as it is (return fn(...)), or fn used as a value, may read
 // them.
 func (c *errChecker) valuesUnread(fn *types.Func) bool {
@@ -158,10 +159,13 @@ func (c *errChecker) valuesUnread(fn *types.Func) bool {
 			continue
 		}
 		calls++
+		if blank(ec.Values) {
+			continue // no value to read, even with the error kept as a value
+		}
 		if ec.General {
 			return false
 		}
-		if blank(ec.Values) || ec.Propagate {
+		if ec.Propagate {
 			continue
 		}
 		if ec.Check == nil || !ec.Init && !endsBlock(ec.Check.Body) {

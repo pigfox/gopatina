@@ -2,8 +2,8 @@
 
 - **Status:** Accepted (2026-11-29), with the recommended option on each of
   the six decisions below and the conditions recorded under them. The
-  coordinator decided for the project lead. Steps 1 and 2 are built (see
-  "Step 1 as built" and "Step 2 as built" below).
+  coordinator decided for the project lead. Steps 1, 2 and 3 are built (see
+  "Step 1 as built", "Step 2 as built" and "Step 3 as built" below).
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-29
 - **Discussion:** the pull request that adds this file
@@ -360,6 +360,39 @@ Conditions on the whole RFC:
 - **Not yet:** gobyexample/generics translates its list, then stops at
   RFC 0017's rule: the list's `tail` is a second owner of a node.
 - **Byte-identical.** No golden before this step changed.
+
+### Step 3 as built
+
+- **How they are written.** The unresolved question was Rust per function,
+  or the standard library's own Go. Step 3 takes a third way. `mono`
+  writes each instance of a listed function as the Go of its
+  standard-library source, which needs no `unsafe` or internal packages
+  for these, into the instances file. The rest of the pipeline then
+  translates it like the program's own code. Each function's Go is a
+  template in `mono.shims`, with the instance's types written in:
+  - `slices.Index`, `slices.Contains` and `slices.Reverse` are the loops
+    of `slices.go`;
+  - `cmp.Compare` is `cmp.go`'s, NaN first;
+  - `errors.AsType` is `errors.As` with a target of its own, as its
+    documentation describes it.
+- **slices.Max and slices.Min** of integers and strings keep Go's panic on
+  an empty slice (`generics_std_panic`). Of floats they are refused, by
+  name: Go's `max` takes a NaN and orders -0 below +0, which a comparison
+  does not.
+- **Uses.** A use is renamed with its selector, `errors.AsType[*E](err)`
+  as `errors_AsType_ptr_E(err)`. Inside generic code, inferred and
+  explicit uses are written in terms of the outer instance's types. An
+  import only such uses needed is blanked out.
+- **Not built.** `maps.Keys` and `maps.Values` were listed for when they
+  return slices. Since Go 1.23 they return iterators (`iter.Seq`), which
+  are another RFC's.
+- **The non-nil error rule.** gobyexample/custom-errors returns -1 with an
+  error from a function whose one caller binds the value to `_` and
+  keeps the error as a value. A value bound to `_` cannot be read. The
+  check now accepts such a call before it looks at how the error is used.
+- **Byte-identical.** No golden before this step changed. New goldens are
+  `generics_std` and `generics_std_panic`, and the new reject test is
+  `generic_std_float_max`.
 
 ## Testing
 

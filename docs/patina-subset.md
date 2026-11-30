@@ -292,6 +292,14 @@ only generic code uses. These are refused, by name:
 - generic code another package instantiates;
 - a library's exported generic API.
 
+The standard library's `slices.Index`, `slices.Contains`, `slices.Reverse`,
+`slices.Max`, `slices.Min`, `cmp.Compare` and `errors.AsType` are written
+out the same way, as the Go of their standard-library source
+(`errors.AsType` as `errors.As` with a target of its own), so each instance
+is translated like the program's own code (RFC 0022, step 3). `slices.Max`
+and `slices.Min` of floats are refused, by name: Go's `max` and `min` take a
+NaN and order -0 below +0.
+
 **Capacity and nil slices (RFC 0021, step 1).** A local slice or
 parameter of numbers, bools or strings whose capacity or nil-ness the
 program observes (`cap(s)`, `s == nil`, `s != nil`, `s = s[i:j]`) is an
