@@ -354,12 +354,16 @@ holds any bytes, a Rust `String` only valid UTF-8. `string(b)` of a
 and parameters they are stored in or passed to, are `rt::GoStr`: the
 bytes as Go has them, compared and ordered by bytes. Every other string
 stays a `String` or a `&str`. A GoStr may be stored in a local variable,
-passed to a function of the program, measured, indexed, sliced, compared
-with any string, and printed by `fmt.Println`, which writes its bytes
-unchanged. Any other use is refused by name until step 2: concatenation,
-returning one, `range`, `fmt`'s other functions, `strings`, and storing
-one in a field or an element. `-explain` lists each GoStr and the value
-that made it one.
+passed to or returned from a function of the program, measured, indexed,
+sliced, concatenated, compared with any string, ranged over (an invalid
+byte is U+FFFD, of width 1, as in Go), and converted to `[]byte`. It may
+be printed by fmt's `Print`, `Sprint` and `Fprint` families with `%v`,
+`%s`, `%q`, `%x` and `%X`, the bytes as gc writes them (step 2). Storing
+one in a field, an element, a map or a global, capturing one in a
+closure, and a method or function value that takes or returns one, are
+refused by name for now, as are `strings` functions and flags or widths
+on its verbs. `-explain` lists each GoStr and the value that made it
+one.
 
 **Arrays, copy and more (RFC 0021, step 3b).** A view may be of a local
 array of numbers, bools or strings, `t := primes[1:4]`: the array's

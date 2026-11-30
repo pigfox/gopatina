@@ -593,16 +593,14 @@ func (g *gen) fmtCall(e *ast.CallExpr, name string) node {
 		format = constant.StringVal(g.info.Types[args[0]].Value)
 		operands = args[1:]
 		verbs, _ := subset.ParseFormat(format)
+		if g.anyGoStr(operands) {
+			return g.fmtGoStr(writer, verbs, operands, macro) // RFC 0024, step 2
+		}
 		if g.printsBytes(verbs, operands) {
 			return g.writeBytes(writer, verbs, operands, macro)
 		}
 		return g.formatVerbs(macro, writer, verbs, operands)
 	case strings.HasSuffix(name, "ln"):
-		for _, a := range args {
-			if g.isGoStr(a) {
-				return g.printlnGoStr(args) // RFC 0024
-			}
-		}
 		operands = args
 		var f strings.Builder
 		for i := range args {
@@ -627,6 +625,12 @@ func (g *gen) fmtCall(e *ast.CallExpr, name string) node {
 		format = f.String()
 	}
 	verbs, _ := subset.ParseFormat(format)
+	if g.anyGoStr(operands) {
+		if strings.HasSuffix(name, "ln") && macro != "format!" {
+			verbs = append(verbs, subset.Verb{Text: "\n"})
+		}
+		return g.fmtGoStr(writer, verbs, operands, macro) // RFC 0024, step 2
+	}
 	return g.formatVerbs(macro, writer, verbs, operands)
 }
 
@@ -908,6 +912,11 @@ func (g *gen) verb(v subset.Verb, e ast.Expr) (spec string, arg node, lit string
 		}
 		flags(false)
 		x := g.ref(e)
+		if str, ok := g.bytesOfString(e); ok {
+			// []byte(s) only printed: s's bytes, lent (clippy's
+			// unnecessary_to_owned).
+			x = &call{recv: g.goStrBytesOf(str), head: ".as_bytes", open: "(", close: ")"}
+		}
 		if lit, ok := ast.Unparen(e).(*ast.CompositeLit); ok && len(lit.Elts) == 0 {
 			x = text("&Vec::<" + g.rustType(t.Underlying().(*types.Slice).Elem()) + ">::new()")
 		}
@@ -1077,9 +1086,8 @@ func (g *gen) writeBytes(writer ast.Expr, verbs []subset.Verb, operands []ast.Ex
 			parts = append(parts, g.ref(op))
 			continue
 		}
-		if g.isGoStr(op) || (isStringType(g.typeOf(op)) && v.Verb == 'v') {
-			// A string's bytes, as they are (RFC 0024).
-			parts = append(parts, &call{recv: g.goStrBytesOf(op), head: ".as_bytes", open: "(", close: ")"})
+		if g.isGoStr(op) || (isStringType(g.typeOf(op)) && (v.Verb == 'v' || v.Verb == 's') && v.Width < 0 && v.Prec < 0) {
+			parts = append(parts, g.goStrVerb(v, op)) // RFC 0024
 			continue
 		}
 		f := g.formatVerbs("format!", nil, []subset.Verb{v}, []ast.Expr{op})

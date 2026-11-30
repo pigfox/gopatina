@@ -1,8 +1,8 @@
 # RFC 0024: Go strings that may not be valid UTF-8
 
 - **Status:** Accepted (2026-11-30, option (b); the coordinator decided
-  for the project lead, with the conditions under "Decisions"). Step 1 is
-  built (see "Step 1 as built" below).
+  for the project lead, with the conditions under "Decisions"). Steps 1
+  and 2 are built (see "Step 1 as built" and "Step 2 as built" below).
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-30
 - **Discussion:** the pull request that adds this file
@@ -278,6 +278,59 @@ Each step is one run, a pull request of its own.
   multibyte characters at random offsets. It measures, indexes, compares,
   prints and passes them, on a random stream of its own, so no existing
   program changed. `range` joins with step 2.
+
+### Step 2 as built
+
+- **Results.** A function's string result has the largest kind its
+  return statements give it, and a call of a function of the program has
+  its result's kind. A GoStr result is an `rt::GoStr` in the signature.
+  Returns, including `(string, error)` returns, convert a valid value with
+  `GoStr::of`. In `a, b := f()`, `var a, b = f()` and `return f()`, each
+  string takes its result's kind. A variable that is a GoStr where its
+  result is not, or the other way, is refused by name, since a tuple
+  cannot convert on the way.
+- **Concatenation.** `x + y + ...` with a GoStr is
+  `rt::GoStr::concat(&[x.as_bytes(), y.as_bytes(), ...])`, the bytes in
+  order. `s += x` into a GoStr local is `s = rt::GoStr::concat(&[s, x])`.
+- **Range.** `for i, r := range s` over a GoStr is `s.runes()`. It decodes
+  as Go's `utf8.DecodeRune` does: each byte that does not begin a valid
+  sequence is U+FFFD, of width 1, and offsets are bytes. Validity is
+  Rust's `str::from_utf8`, which refuses overlongs, surrogates and code
+  points past U+10FFFF as Go does. A loop whose body changes the string
+  ranges over a copy, as Go evaluates the operand once.
+- **`[]byte(s)`** of a GoStr is its bytes, copied.
+- **fmt.** `Print`, `Println`, `Printf`, their `Sprint` forms and their
+  `Fprint` forms to a writer, with a GoStr operand, write the parts as
+  bytes (`rt::write_bytes`), or for `Sprint*` make a new GoStr of them.
+  - `%v` and `%s` write the bytes unchanged.
+  - `%q` is `rt::quote_bytes`: Go's `strconv.Quote`, with each byte that
+    does not begin a valid sequence as `\xNN`. Valid runes are quoted by
+    the existing `rt::quote`.
+  - `%x` and `%X` are the existing `rt::hex_bytes`.
+  - A flag, a width or a precision on a GoStr's verb is refused by name,
+    and so is `fmt.Errorf` of one, since errors hold Strings.
+  - `Sprint*` of a GoStr operand is itself a GoStr.
+- **Functions reached other ways.** A GoStr parameter or result of a
+  method, a function literal, a function used as a value or a library's
+  exported function is refused by name. Their types are fixed by an
+  interface, a function type or the API.
+- **Still refused, by name:** a GoStr stored in a field, an element, a map
+  key or value, or a global; captured by a function literal; passed in
+  `go` or `defer`; or held by a variable defined by a range, a type switch
+  or through its address. These are the containers. With the methods and
+  closures above, they are the next run, before step 3.
+- **Goldens.** `gostr_ops` prints every sample of `gostr_bytes`'s
+  invalid sequences with `%q`, `%x`, `%X`, `%s` and `%v`. It also covers
+  `U+10FFFF + 1` (`F4 90 80 80`), an encoded U+FFFD, a line separator and
+  control bytes. It ranges over each and converts each to `[]byte` and
+  back. Concatenation, `+=`, `Sprint`, `Sprintf`, `Sprintln`, `Fprintln`
+  to stderr, `Fprintf` to stdout, `(string, error)` and multi-value
+  results are covered too. Stdout and stderr are byte-identical to gc's.
+  No golden's `main.rs` changed. Two goldens' `rt.rs` gained the new
+  `rt::GoStr` methods (`gostr_bytes`, `goslice_args`).
+- **Fuzzing.** progen's byte strings are now concatenated, `+=`'d, ranged
+  over, converted to `[]byte`, printed with `%q %x %X %s %v`, and put
+  through `Sprint` and `Sprintf`.
 
 ## Testing
 
