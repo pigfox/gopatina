@@ -301,6 +301,44 @@ func TestErrors(t *testing.T) {
 	}
 }
 
+// TestStagesBelow checks that a program ending at an earlier stage than in
+// the baseline, or no longer clippy clean, is below it even when counts
+// hold, and that skipped or new programs are left out.
+func TestStagesBelow(t *testing.T) {
+	was := []result{
+		{Name: "a", Stage: refused},
+		{Name: "b", Stage: crashed},
+		{Name: "c", Stage: matched, Linted: true, LintClean: true},
+		{Name: "d", Stage: matched, Linted: true, LintClean: true},
+		{Name: "e", Stage: skipped},
+		{Name: "f", Stage: mismatched},
+		{Name: "g", Stage: notBuilt},
+	}
+	now := []result{
+		{Name: "a", Stage: crashed},
+		{Name: "b", Stage: refused},
+		{Name: "c", Stage: matched, Linted: true},
+		{Name: "d", Stage: matched, Linted: true, LintClean: true},
+		{Name: "e", Stage: crashed},
+		{Name: "f", Stage: skipped},
+		{Name: "g", Stage: refused},
+		{Name: "new", Stage: crashed},
+	}
+	got := strings.Join(stagesBelow(now, was), "; ")
+	if want := "a crashed (baseline refused); c not clippy clean (baseline clean); g refused (baseline not compiled)"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	// Through -baseline: a program that crashes where the baseline refused
+	// it exits 3 though the counts are the same.
+	dir := corpus(t, map[string]string{"p/ok": prog()})
+	path := filepath.Join(t.TempDir(), "base.json")
+	data, _ := json.Marshal(report{Accepted: 1, Compiled: 1, Matched: 1, Results: []result{{Name: "p/ok", Stage: matched, Linted: true, LintClean: true}}})
+	os.WriteFile(path, data, 0o644)
+	if code, _, errs := parity(append(tools(t), "-corpus", dir, "-lint=false", "-baseline", path)...); code != 0 {
+		t.Errorf("same stages: %d %s", code, errs)
+	}
+}
+
 // TestNoneTested checks the rates when every program is skipped.
 func TestNoneTested(t *testing.T) {
 	r := summarize([]result{{Name: "s", Stage: skipped, Reason: "why"}})

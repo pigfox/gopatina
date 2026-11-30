@@ -10,6 +10,11 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **The parity baseline checks each program, not only the totals.**
+  `gopatina-parity -baseline` (and so `scripts/gates.sh --parity` and the
+  parity workflow) now also fails when a program tested in both runs ends
+  at an earlier stage than in the baseline, a refusal turned into a
+  crash say, or stops being clippy clean, though the counts hold.
 - **Strings that may not be valid UTF-8 in struct fields and closures,
   the first containers run of RFC 0024.** A string field of the program's
   own struct types is an `rt::GoStr` when such a string is stored in it,
