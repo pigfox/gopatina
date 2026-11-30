@@ -1,0 +1,7 @@
+./main.go:8:16: parameter s is a shared borrow: countByte only reads it
+./main.go:18:13: parameter a is a shared borrow: longer only reads it
+./main.go:18:16: parameter b is a shared borrow: longer only reads it
+./main.go:21:11: parameter s is owned: rest changes its own copy
+./main.go:61:17: moved s into u: s is not used afterwards
+./main.go:63:60: moved u into rest: u is not used afterwards
+./main.go:67:6: moved ascii into t: ascii is not used afterwards

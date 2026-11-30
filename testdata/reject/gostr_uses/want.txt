@@ -1,0 +1,20 @@
+./main.go:9:18: a parameter of a method or a function literal that takes a string that may not be valid UTF-8 (RFC 0024, step 2) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
+./main.go:15:37: a string that may not be valid UTF-8 returned from a function (RFC 0024, step 2) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
+./main.go:17:15: a string that may not be valid UTF-8 returned from a function (RFC 0024, step 2) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
+./main.go:25:14: a string that may not be valid UTF-8 concatenated (RFC 0024, step 2) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
+./main.go:26:2: a string that may not be valid UTF-8 concatenated (RFC 0024, step 2) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
+./main.go:27:21: a string that may not be valid UTF-8 (RFC 0024), used other than stored in a local variable, passed to a function of the program, measured, indexed, sliced, compared or printed by fmt.Println, is not supported in patina mode yet (step 2) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
+./main.go:28:14: a string that may not be valid UTF-8 (RFC 0024), used other than stored in a local variable, passed to a function of the program, measured, indexed, sliced, compared or printed by fmt.Println, is not supported in patina mode yet (step 2) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
+./main.go:30:31: a string that may not be valid UTF-8 captured by a function literal (RFC 0024, step 2) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
+./main.go:32:9: a string variable defined by a range that also holds bytes that may not be valid UTF-8 (RFC 0024, step 2) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
+./main.go:37:10: a string that may not be valid UTF-8 passed to a goroutine or a deferred call (RFC 0024, step 2) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports

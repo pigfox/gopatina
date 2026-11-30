@@ -77,6 +77,7 @@ func Check(pkg *load.Package) []diag.Diagnostic {
 	c.checkFusion()
 	c.checkNaNBits()
 	c.checkGoSlices() // RFC 0021, step 1
+	c.checkGoStrs()   // RFC 0024, step 1
 	if Library(pkg) {
 		c.checkLibrary() // RFC 0014
 	}
@@ -1122,7 +1123,7 @@ func (c *checker) conversion(e *ast.CallExpr, to types.Type) {
 		c.typ(e, to, false)
 	case isByteSlice(to) && isString(from):
 	case isString(to) && isByteSlice(from):
-		c.unsupported(e, "converting a []byte to a string (patina strings must be valid UTF-8)")
+		// An rt::GoStr, its bytes as Go has them (RFC 0024, step 1).
 	case isString(to) && isNumeric(from):
 		c.unsupported(e, "converting an integer to a string")
 	case IsIface(to):

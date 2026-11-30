@@ -1,7 +1,8 @@
 # RFC 0024: Go strings that may not be valid UTF-8
 
 - **Status:** Accepted (2026-11-30, option (b); the coordinator decided
-  for the project lead, with the conditions under "Decisions")
+  for the project lead, with the conditions under "Decisions"). Step 1 is
+  built (see "Step 1 as built" below).
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-30
 - **Discussion:** the pull request that adds this file
@@ -193,6 +194,90 @@ Each step is one run, a pull request of its own.
    `strings.Index`), so that common substrings stay `String`.
 4. Then RFC 0023 step 2b resumes with `string(b[i:j])` of strconv's
    buffers.
+
+### Step 1 as built
+
+- **Kinds** (`subset.GoStrs`). Each string expression is `ascii`,
+  `valid` or `bytes`, ordered so; a GoStr is a local variable or
+  parameter of kind `bytes`.
+  - A constant is `ascii` or `valid`.
+  - `string(b)` of a `[]byte` is `bytes`, a seed.
+  - `s[i:j]` is `ascii` when `s` is, and otherwise `bytes`, a seed. So
+    any slice of an ASCII string stays a `&str` or a `String` (step 3's
+    proof begins here, with the strings whose every byte is a boundary).
+  - `x + y` is the larger of its operands' kinds.
+  - A local variable's kind is the largest of the values stored in it, a
+    parameter's the largest of its direct calls' arguments.
+  - Anything else is `valid`. That covers a variable defined by a range, a
+    multi-value assignment, a type switch, or through its address; a
+    parameter of a method, a function literal, a function used as a value
+    or a library's exported function; and a value from a field, an element
+    or a function's result. Strings stored there are Strings, which a
+    `bytes` value may not reach (below).
+
+  The kinds are the least fixed point of these rules, which does not
+  depend on the order the program is walked in. A test checks that the
+  reasons recorded for each GoStr lead back to a seed, in every golden
+  program, and that a second analysis finds the same GoStrs.
+- **`rt::GoStr`** (`gostr.rs`) is an `Arc<[u8]>`, cheap to copy as Go's
+  string header is. It is compared, ordered and hashed by its bytes.
+  - `GoStr::slice(bytes, i, j)` slices any string's bytes with Go's
+    checks and messages.
+  - `GoStr::from_bytes` copies a `[]byte`.
+  - `GoStr::of` holds a valid string where a GoStr is wanted. It is the
+    only conversion, and it goes one way: nothing converts a GoStr to a
+    String, so no lossy conversion exists.
+- **Uses translated:**
+  - stored in a local variable (declared, defined or assigned, singly or
+    in pairs);
+  - passed to a parameter of a function of the program called directly
+    (`&rt::GoStr` or an owned `rt::GoStr`, as the borrow checker plans
+    for a string);
+  - `len`, indexing (a byte), slicing (another GoStr);
+  - `==`, `!=`, `<`, `<=`, `>`, `>=` against any string, comparing bytes
+    as Go does (`a.as_bytes() < b.as_bytes()`), and `== ""` as
+    `is_empty()`;
+  - `fmt.Println`, which writes the bytes to stdout unchanged
+    (`rt::write_bytes`, as `Printf("%s")` of a `[]byte` already did).
+- **Refused by name, for step 2:**
+  - concatenation (`+`, `+=`);
+  - returning one, or a named result holding one;
+  - a parameter of a method or a function literal, and a capture by a
+    function literal;
+  - a variable defined by a range, a multi-value assignment, a type switch
+    or through its address that also holds one;
+  - passing one in a `go` or `defer` statement, to a variadic parameter,
+    to a function value or to another package (`strings`, `fmt.Printf` and
+    the rest of `fmt`);
+  - storing one in a field, an element, a global or `_`.
+
+  `range` over a GoStr is refused too (the general use above) until step
+  2 decodes it as Go does.
+- **Step 2a's panic is gone.** `rt::substr` now slices only strings proven
+  ASCII, where every byte is a boundary. A slice that may cut a UTF-8
+  sequence is a GoStr, Go's bytes. RFC 0023's step 2a deviation no longer
+  exists.
+- **`-explain`** reports the number of GoStrs, and for each the value
+  that made it one: `string(b)`, a slice that may cut a sequence, or
+  another GoStr passed or stored, with its position.
+- **Goldens.**
+  - `gostr_bytes` covers each invalid sequence the conditions name: lone
+    continuation bytes, 2-, 3- and 4-byte sequences cut short, overlong
+    encodings, a surrogate, `0xFF`. It also covers every cut of a word of
+    multibyte characters, bytewise comparisons, and GoStrs passed,
+    stored, sliced and indexed. Its output is byte-identical to gc's.
+  - The reject test `gostr_uses` covers the refusals.
+  - Step 2a's two goldens changed, as this RFC expected:
+    - `goslice_args`: two slices of a range variable, not proven ASCII,
+      are now GoStrs;
+    - `substr_panic`: `rt::substr` lost its panic.
+
+    No other golden changed.
+- **Fuzzing.** Each progen program makes a string of random bytes, most of
+  them ones UTF-8 cannot hold where they are, and slices a word of
+  multibyte characters at random offsets. It measures, indexes, compares,
+  prints and passes them, on a random stream of its own, so no existing
+  program changed. `range` joins with step 2.
 
 ## Testing
 

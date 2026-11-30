@@ -340,13 +340,26 @@ step 2a).** `s[i:j]` of a string checks its bounds as Go does, the high
 bound first, and panics with Go's messages. Where it is read (an
 argument, a print, a comparison) it is a `&str` of `s`, and where it is
 kept it is an owned copy, which Go's sharing of the bytes cannot tell
-apart. A bound inside a UTF-8 sequence, which Go allows, gives bytes a
-patina string cannot hold: the program panics, saying so. `f(s[i:j])` of a
+apart. A slice of a string not proven ASCII may cut a UTF-8 sequence, as
+Go allows: it is an `rt::GoStr` (RFC 0024, below). `f(s[i:j])` of a
 slice, a view or a local array lends `f` a view of the array for the call.
 A parameter that only reads takes it as `&[T]`, one that writes its
 elements as `&mut [T]`, and `j` may reach the capacity, as in Go. A
 function that keeps or replaces its argument, or observes its capacity,
 cannot be given one, and is refused by name.
+
+**Strings that may not be valid UTF-8 (RFC 0024, step 1).** A Go string
+holds any bytes, a Rust `String` only valid UTF-8. `string(b)` of a
+`[]byte`, a slice of a string not proven ASCII, and the local variables
+and parameters they are stored in or passed to, are `rt::GoStr`: the
+bytes as Go has them, compared and ordered by bytes. Every other string
+stays a `String` or a `&str`. A GoStr may be stored in a local variable,
+passed to a function of the program, measured, indexed, sliced, compared
+with any string, and printed by `fmt.Println`, which writes its bytes
+unchanged. Any other use is refused by name until step 2: concatenation,
+returning one, `range`, `fmt`'s other functions, `strings`, and storing
+one in a field or an element. `-explain` lists each GoStr and the value
+that made it one.
 
 **Arrays, copy and more (RFC 0021, step 3b).** A view may be of a local
 array of numbers, bools or strings, `t := primes[1:4]`: the array's

@@ -174,7 +174,8 @@ pub fn copy<T: Clone>(dst: &mut [T], src: &[T]) -> i64 {
 // panics, the high bound first. A bound inside a UTF-8 sequence, which
 // Go allows, gives bytes a Rust str cannot hold: patina mode panics,
 // naming it, where Go would carry the bytes on.
-const substrRs = `/// s[low:high] of a string, or s[low:] when high is None, with Go's checks.
+const substrRs = `/// s[low:high] of an ASCII string, or s[low:] when high is None, with Go's
+/// checks.
 pub fn substr(s: &str, low: i64, high: Option<i64>) -> &str {
     let n = s.len();
     let high = match high {
@@ -191,12 +192,8 @@ pub fn substr(s: &str, low: i64, high: Option<i64>) -> &str {
     if low as u64 > high as u64 {
         panic!("runtime error: slice bounds out of range [{low}:{high}]");
     }
-    match s.get(low as usize..high) {
-        Some(t) => t,
-        None => panic!(
-            "gopatina: s[{low}:{high}] splits a UTF-8 sequence, which a patina string cannot hold"
-        ),
-    }
+    // s is ASCII (RFC 0024): every byte is a character boundary.
+    &s[low as usize..high]
 }
 `
 

@@ -259,6 +259,12 @@ func (g *gen) arg(a ast.Expr, p *borrow.Param) node {
 	if x, ok := ast.Unparen(a).(*ast.SliceExpr); ok && subset.GoSlices(g.pkg).ArgSlices[x] {
 		return g.argView(x, p.Mode == borrow.RefMut) // RFC 0023, step 2
 	}
+	if g.goStr(p.Var) {
+		if p.Mode == borrow.Ref {
+			return g.goStrRef(a) // RFC 0024
+		}
+		return g.goStrOwned(a)
+	}
 	if g.ownPtr(p.Var.Type()) && (p.Mode == borrow.Ref || p.Mode == borrow.RefMut) {
 		return g.ptrAs(a, g.paramRep(p.Var)) // RFC 0017, step 2; a call made first is its local
 	}
@@ -592,6 +598,11 @@ func (g *gen) fmtCall(e *ast.CallExpr, name string) node {
 		}
 		return g.formatVerbs(macro, writer, verbs, operands)
 	case strings.HasSuffix(name, "ln"):
+		for _, a := range args {
+			if g.isGoStr(a) {
+				return g.printlnGoStr(args) // RFC 0024
+			}
+		}
 		operands = args
 		var f strings.Builder
 		for i := range args {
@@ -1002,7 +1013,7 @@ func (g *gen) display(e ast.Expr) node {
 	if tv := g.info.Types[e]; tv.Value != nil {
 		return g.constant(tv.Value, tv.Type)
 	}
-	if x, ok := ast.Unparen(e).(*ast.SliceExpr); ok {
+	if x, ok := ast.Unparen(e).(*ast.SliceExpr); ok && !subset.GoStrs(g.pkg).Seeds[x] {
 		return g.substr(x) // a substring printed: the &str (RFC 0023, step 2)
 	}
 	if g.isPlace(e) {
@@ -1064,6 +1075,11 @@ func (g *gen) writeBytes(writer ast.Expr, verbs []subset.Verb, operands []ast.Ex
 		i++
 		if v.Verb == 's' && isSlice(g.typeOf(op)) {
 			parts = append(parts, g.ref(op))
+			continue
+		}
+		if g.isGoStr(op) || (isStringType(g.typeOf(op)) && v.Verb == 'v') {
+			// A string's bytes, as they are (RFC 0024).
+			parts = append(parts, &call{recv: g.goStrBytesOf(op), head: ".as_bytes", open: "(", close: ")"})
 			continue
 		}
 		f := g.formatVerbs("format!", nil, []subset.Verb{v}, []ast.Expr{op})

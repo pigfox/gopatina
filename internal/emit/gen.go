@@ -178,6 +178,7 @@ func source(pkg *load.Package, res *borrow.Result, errs *subset.ErrPlan) (mainRS
 	g.nameDecls()
 	g.findNils()
 	g.initIfaces()
+	g.goStrNotes() // RFC 0024
 	g.usedComments = map[*ast.CommentGroup]bool{}
 	for _, f := range pkg.Files {
 		g.comments = append(g.comments, f.Comments...)

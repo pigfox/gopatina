@@ -179,14 +179,6 @@
       ]
     },
     {
-      "fingerprint": "converting a []byte to a string (patina strings must be valid UTF-N) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/base64-encoding",
-        "gobyexample/reading-files",
-        "gobyexample/xml"
-      ]
-    },
-    {
       "fingerprint": "defer of a call other than fmt.Print, Println and Printf is not supported in patina mode yet",
       "programs": [
         "gobyexample/defer",
@@ -443,6 +435,18 @@
       ]
     },
     {
+      "fingerprint": "a string that may not be valid UTF-N (RFC N), used other than stored in a local variable, passed to a function of the program, measured, indexed, sliced, compared or printed by fmt.Println, is not supported in patina mode yet (step N) is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/reading-files"
+      ]
+    },
+    {
+      "fingerprint": "a string that may not be valid UTF-N concatenated (RFC N, step N) is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/xml"
+      ]
+    },
+    {
       "fingerprint": "a variadic function is not supported in patina mode yet",
       "programs": [
         "gobyexample/variadic-functions"
@@ -536,6 +540,12 @@
       "fingerprint": "calls bufio.Writer.WriteString, whose standard-library code patina mode does not support yet",
       "programs": [
         "gobyexample/writing-files"
+      ]
+    },
+    {
+      "fingerprint": "calls filepath.Base, whose standard-library code patina mode does not support yet",
+      "programs": [
+        "gobyexample/file-paths"
       ]
     },
     {
@@ -764,12 +774,6 @@
       "fingerprint": "converting _ pointer to _ type other than _ named type of the program to an interface is not supported in patina mode yet",
       "programs": [
         "gotour/solutions/rot13"
-      ]
-    },
-    {
-      "fingerprint": "converting a []byte to a string (patina strings must be valid UTF-N) is not supported _ patina mode yet",
-      "programs": [
-        "gobyexample/regular-expressions"
       ]
     },
     {
@@ -1204,8 +1208,7 @@
         "calls base64.Encoding.EncodeToString, whose standard-library code patina mode does not support yet",
         "calls base64.Encoding.DecodeString, whose standard-library code patina mode does not support yet",
         "package encoding/base64 is not supported in patina mode yet",
-        "calling a pointer-receiver method on a package-level variable is not supported in patina mode yet",
-        "converting a []byte to a string (patina strings must be valid UTF-N) is not supported in patina mode yet"
+        "calling a pointer-receiver method on a package-level variable is not supported in patina mode yet"
       ]
     },
     {
@@ -1386,6 +1389,7 @@
       "stage": "refused",
       "fingerprints": [
         "calls filepath.Rel, whose standard-library code patina mode does not support yet",
+        "calls filepath.Base, whose standard-library code patina mode does not support yet",
         "uses the standard package io/fs, which patina mode does not support yet",
         "calls filepath.Join, whose standard-library code patina mode does not support yet",
         "uses the standard package path, which patina mode does not support yet",
@@ -1581,7 +1585,7 @@
         "panic with an error value: printing an interface value in a program that converts *io/fs.PathError to one: printing a value whose Error method may panic is not supported in patina mode yet",
         "os.TempDir is not supported in patina mode yet",
         "os.ReadFile is not supported in patina mode yet",
-        "converting a []byte to a string (patina strings must be valid UTF-N) is not supported in patina mode yet",
+        "a string that may not be valid UTF-N (RFC N), used other than stored in a local variable, passed to a function of the program, measured, indexed, sliced, compared or printed by fmt.Println, is not supported in patina mode yet (step N) is not supported in patina mode yet",
         "type os.File is not supported in patina mode yet",
         "os.Open is not supported in patina mode yet",
         "_ is copied and kept, so its object has two owners",
@@ -1620,8 +1624,7 @@
         "calls regexp.Regexp.FindAllString, whose standard-library code patina mode does not support yet",
         "uses the standard package unicode, which patina mode does not support yet",
         "a declaration other than var s []T, a literal or make of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported _ patina mode yet",
-        "a function argument other than a function of the program, a closure, a function literal or a math function (RFC N) is not supported _ patina mode yet",
-        "converting a []byte to a string (patina strings must be valid UTF-N) is not supported _ patina mode yet"
+        "a function argument other than a function of the program, a closure, a function literal or a math function (RFC N) is not supported _ patina mode yet"
       ]
     },
     {
@@ -1872,7 +1875,7 @@
         "uses the standard package unicode, which patina mode does not support yet",
         "uses the standard package unicode/utf8, which patina mode does not support yet",
         "_ is converted to an interface while it is still used, so its object has two owners",
-        "converting a []byte to a string (patina strings must be valid UTF-N) is not supported in patina mode yet",
+        "a string that may not be valid UTF-N concatenated (RFC N, step N) is not supported in patina mode yet",
         "the address of _ kept where its object would have more than one owner is not supported in patina mode yet",
         "panic with an error value: printing an interface value in a program that converts *strconv.NumError to one: printing a value whose Error method may panic is not supported in patina mode yet",
         "a type declared inside a function is not supported in patina mode yet"

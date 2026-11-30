@@ -290,8 +290,8 @@ func (g *gen) value(e ast.Expr) node {
 		}
 		return text(g.varName(v))
 	case *ast.SliceExpr:
-		// s[i:j] of a string where a String is wanted: the substring,
-		// owned (RFC 0023, step 2).
+		// s[i:j] of an ASCII string where a String is wanted: the
+		// substring, owned (RFC 0023, step 2).
 		return &call{recv: g.substr(x), head: ".to_string", open: "(", close: ")"}
 	case *ast.SelectorExpr, *ast.IndexExpr, *ast.StarExpr:
 		if ix, ok := x.(*ast.IndexExpr); ok && isStringType(g.typeOf(ix.X)) {
@@ -370,7 +370,7 @@ func (g *gen) owned(e ast.Expr) node {
 	method := ".clone"
 	if id, ok := e.(*ast.Ident); ok {
 		v := g.localVar(id)
-		if b := g.bindingOf(v); (b == bRef || b == bRefMut) && isStringType(v.Type()) {
+		if b := g.bindingOf(v); (b == bRef || b == bRefMut) && isStringType(v.Type()) && !g.goStr(v) {
 			method = ".to_string" // a &str
 		}
 	}
@@ -452,6 +452,9 @@ func (g *gen) strRef(e ast.Expr) node {
 	}
 	if x, ok := g.identityConversion(e); ok {
 		return g.strRef(x) // string(n) for a named string n (RFC 0007)
+	}
+	if subset.GoStrs(g.pkg).Seeds[ast.Unparen(e)] {
+		return g.goStrSeed(e) // an rt::GoStr (RFC 0024)
 	}
 	if x, ok := ast.Unparen(e).(*ast.SliceExpr); ok {
 		return g.substr(x) // a &str, borrowed (RFC 0023, step 2)
@@ -757,6 +760,9 @@ func (g *gen) compare(e *ast.BinaryExpr) node {
 		if n, ok := g.emptyStringCheck(e, e.Op == token.NEQ); ok {
 			return n
 		}
+	}
+	if g.isGoStr(e.X) || g.isGoStr(e.Y) {
+		return g.goStrCompare(e) // RFC 0024
 	}
 	var l, r node
 	switch {
