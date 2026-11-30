@@ -1,6 +1,7 @@
 # RFC 0024: Go strings that may not be valid UTF-8
 
-- **Status:** Draft
+- **Status:** Accepted (2026-11-30, option (b); the coordinator decided
+  for the project lead, with the conditions under "Decisions")
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-30
 - **Discussion:** the pull request that adds this file
@@ -97,8 +98,10 @@ operands) are facts the analysis trusts; the differential tests of RFC
     as Go does.
   - %q (gotour/basics/zero, methods/type-switches, both matching today):
     unchanged.
-  - Range over strings, in 22 programs that range: unchanged for valid
-    strings.
+  - Range over strings: 2 corpus programs range over a string
+    (gobyexample/range-over-built-in-types, skipped, and
+    gobyexample/strings-and-runes, refused), counted by type, not by
+    text. Both range over valid literals, and are unchanged.
 
 **(c) Bytes everywhere.** Every Go string is an `rt::GoStr`.
 
@@ -113,16 +116,73 @@ operands) are facts the analysis trusts; the differential tests of RFC
 
 ## Decisions
 
-1. **Representation:** (b), `GoStr` only where bytes may not be valid
-   UTF-8 (recommended); (a), prove and refuse; or (c), bytes everywhere.
-2. **Trusted facts:** standard functions whose specification returns valid
-   UTF-8 are trusted, with the differential tests checking them
-   (recommended), or each is analyzed from source.
-3. **Until this is built** (as the coordinator set): the step 2a
-   mid-character panic stays as documented, and no new path makes a
-   string from arbitrary bytes. `string([]byte)` stays refused.
+Accepted on 2026-11-30, by the coordinator for the project lead.
+
+1. **Representation: (b).** `rt::GoStr` only where bytes may not be valid
+   UTF-8, and `String` everywhere else.
+2. **Trusted specifications.** The standard functions below are trusted to
+   return valid UTF-8, as their documentation says. The differential tests
+   check them (RFC 0023, decision 3). A function that is not on this list
+   is treated as "may be invalid": its string results are seeds, and are
+   never assumed valid. Adding a function to the list is a change to this
+   RFC.
+
+   *Always valid, whatever the inputs:*
+   - `strconv.Itoa`, `FormatInt`, `FormatUint`, `FormatFloat`,
+     `FormatBool`;
+   - `strconv.Quote`, `QuoteToASCII`, `QuoteRune`, `QuoteRuneToASCII`
+     (invalid bytes come out escaped as `\x..`);
+   - `time.Duration.String`, `time.Month.String`;
+   - the conversion `string(r)` of a rune (U+FFFD for an invalid rune),
+     and string constants (refused at compile time when invalid).
+
+   *Valid when every string input is valid:*
+   - `fmt.Sprint`, `Sprintf`, `Sprintln` and `fmt.Errorf` (also `.Error()`
+     of their result), when the format is a valid constant and no operand
+     is printed by `%s` or `%v` from a `GoStr` or a `[]byte`;
+   - `errors.New` (its `.Error()`);
+   - `strings.Join`, `Repeat`, `ReplaceAll`, `Split` (each element), `Cut`
+     (`before` and `after`), `TrimPrefix`, `TrimSuffix`, `TrimSpace`,
+     `ToLower`, `ToUpper`.
+
+   *Not trusted, so seeds:* `string(b)` of a `[]byte` or a slice of one;
+   `s[i:j]` whose bounds are not proven rune boundaries (step 3 proves
+   them); `strings.Builder.String` after `WriteByte`; `os.Args`, a file's
+   or a reader's contents; and every function not listed above.
+3. **Until `GoStr` lands:** the step 2a mid-character panic stays as
+   documented, and no new path makes a string from arbitrary bytes.
+   `string([]byte)` stays refused.
+
+### Conditions
+
+- **Exact semantics of `GoStr`.**
+  - `range` decodes each invalid byte as U+FFFD with width 1, exactly as
+    Go does.
+  - `len` counts bytes, and `s[i]` is a byte.
+  - `==`, `<`, map keys and hashing compare bytes.
+  - `+` is exact.
+  - `[]byte(gs)` and `string(rune)` round-trip.
+- **fmt.** `%s` and `%v` write the raw bytes to stdout unchanged. `%q`,
+  `%x` and `%X` match gc exactly on invalid bytes. The goldens cover
+  invalid sequences:
+  - lone continuation bytes;
+  - truncated 2-, 3- and 4-byte sequences;
+  - overlong encodings;
+  - surrogates (`ED A0 80`);
+  - `0xFF`.
+- **`GoStr` to `String`.** Only where the analysis proves the value valid.
+  Never `String::from_utf8_lossy`, or any lossy conversion, on a path the
+  program could observe.
+- **Analysis.** Deterministic, with a test that a `GoStr` appears only
+  where a may-be-invalid seed reaches. `-explain` reports how many
+  `GoStr`s there are, and why each is one.
+- **Fuzzing.** progen gains `string([]byte)` of random bytes, slices at
+  random offsets, and range over such strings. difftest stays at 0
+  defects at every step.
 
 ## Steps
+
+Each step is one run, a pull request of its own.
 
 1. `rt::GoStr` and the seed and join analysis. The seeds are
    `string([]byte)` and `s[i:j]` with unproven bounds. Removes the step
