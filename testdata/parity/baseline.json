@@ -2,16 +2,16 @@
   "programs": 190,
   "skipped": 53,
   "tested": 137,
-  "accepted": 93,
-  "compiled": 93,
-  "matched": 93,
-  "linted": 93,
-  "lint_clean": 91,
+  "accepted": 95,
+  "compiled": 95,
+  "matched": 95,
+  "linted": 95,
+  "lint_clean": 93,
   "rates": {
-    "accepted": 67.9,
-    "compiled": 67.9,
-    "lint_clean": 97.8,
-    "matched": 67.9
+    "accepted": 69.3,
+    "compiled": 69.3,
+    "lint_clean": 97.9,
+    "matched": 69.3
   },
   "skips": {
     "does not build with Go": 6,
@@ -257,15 +257,15 @@
       ]
     },
     {
-      "fingerprint": "_ slice expression (s[i:j]) is not supported in patina mode yet",
-      "programs": [
-        "gotour/moretypes/slices-pointers"
-      ]
-    },
-    {
       "fingerprint": "_ type declared inside _ function is not supported in patina mode yet",
       "programs": [
         "gobyexample/sorting-by-functions"
+      ]
+    },
+    {
+      "fingerprint": "_ view of _ written through while _, another view of its array, is still used (RFC N, step N), is not supported in patina mode yet",
+      "programs": [
+        "gotour/moretypes/slices-pointers"
       ]
     },
     {
@@ -353,27 +353,9 @@
       ]
     },
     {
-      "fingerprint": "a slice expression (_[i:j]) is not supported in patina mode yet",
-      "programs": [
-        "gotour/moretypes/slices"
-      ]
-    },
-    {
-      "fingerprint": "a slice expression other than _ = _[_:_], _ = _[_:_:k] and _ := _[_:_] (step 3b) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/slices"
-      ]
-    },
-    {
       "fingerprint": "a type declared inside a function is not supported in patina mode yet",
       "programs": [
         "gobyexample/struct-embedding"
-      ]
-    },
-    {
-      "fingerprint": "a use other than len, cap, indexing, range, printing, _ = _[_:_], _ = append(_, x, ...), comparing with nil or passing to a parameter of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/slices"
       ]
     },
     {
@@ -386,18 +368,6 @@
       "fingerprint": "a variadic function is not supported in patina mode yet",
       "programs": [
         "gobyexample/variadic-functions"
-      ]
-    },
-    {
-      "fingerprint": "an assignment other than _ = _[_:_] and _ = append(_, x, ...) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/slices"
-      ]
-    },
-    {
-      "fingerprint": "an assignment to a view of an array of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/slices"
       ]
     },
     {
@@ -665,12 +635,6 @@
       ]
     },
     {
-      "fingerprint": "printing a value of type [][]int is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/slices"
-      ]
-    },
-    {
       "fingerprint": "printing a value of type []struct{_ int; _ bool} is not supported in patina mode yet",
       "programs": [
         "gotour/moretypes/slice-literals"
@@ -686,12 +650,6 @@
       "fingerprint": "slices.Collect is not supported in patina mode yet",
       "programs": [
         "gobyexample/range-over-iterators"
-      ]
-    },
-    {
-      "fingerprint": "slices.Equal is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/slices"
       ]
     },
     {
@@ -734,12 +692,6 @@
       "fingerprint": "the clear built-in (Go N.N) is not supported in patina mode yet",
       "programs": [
         "gobyexample/maps"
-      ]
-    },
-    {
-      "fingerprint": "the copy built-in is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/slices"
       ]
     },
     {
@@ -1234,16 +1186,9 @@
     },
     {
       "name": "gobyexample/slices",
-      "stage": "refused",
-      "fingerprints": [
-        "an assignment other than _ = _[_:_] and _ = append(_, x, ...) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
-        "the copy built-in is not supported in patina mode yet",
-        "a use other than len, cap, indexing, range, printing, _ = _[_:_], _ = append(_, x, ...), comparing with nil or passing to a parameter of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
-        "an assignment to a view of an array of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
-        "a slice expression other than _ = _[_:_], _ = _[_:_:k] and _ := _[_:_] (step 3b) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
-        "slices.Equal is not supported in patina mode yet",
-        "printing a value of type [][]int is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/sorting",
@@ -1944,10 +1889,9 @@
     },
     {
       "name": "gotour/moretypes/slices",
-      "stage": "refused",
-      "fingerprints": [
-        "a slice expression (_[i:j]) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/moretypes/slices-of-slice",
@@ -1959,7 +1903,7 @@
       "name": "gotour/moretypes/slices-pointers",
       "stage": "refused",
       "fingerprints": [
-        "_ slice expression (s[i:j]) is not supported in patina mode yet"
+        "_ view of _ written through while _, another view of its array, is still used (RFC N, step N), is not supported in patina mode yet"
       ]
     },
     {

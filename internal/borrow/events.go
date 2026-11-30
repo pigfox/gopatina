@@ -531,6 +531,14 @@ func (w *walker) builtin(e *ast.CallExpr, name string) {
 			}
 			w.consume(a, "append", nil)
 		}
+	case "copy":
+		// copy(dst, src) changes dst's elements and reads src (RFC 0021,
+		// step 3b).
+		if ev, ok := w.place(e.Args[0]); ok {
+			ev.kind, ev.pos = evMut, e.Pos()
+			w.add(ev)
+		}
+		w.read(e.Args[1])
 	case "delete":
 		// delete(m, k) changes m (RFC 0019): a map variable, or a map
 		// field (step 4), whose struct it changes; a field a sync.Mutex

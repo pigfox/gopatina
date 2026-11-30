@@ -70,6 +70,10 @@ type GoSlicePlan struct {
 	ViewMuts map[*types.Var]bool
 	// ViewOf is the s[i:j] of each view's declaration.
 	ViewOf map[*types.Var]*ast.SliceExpr
+	// Assigns are the s = make(...) and s = []T{...} into a GoSlice, and
+	// ViewAssigns the t = s[i:j] into a view of s (step 3b).
+	Assigns     map[*ast.AssignStmt]bool
+	ViewAssigns map[*ast.AssignStmt]bool
 	// problems are the uses step 1 refuses, by node.
 	problems map[ast.Node]string
 }
@@ -165,7 +169,7 @@ func (a *goSliceAnalysis) eachFunc(f func(fn ast.Node, typ *ast.FuncType, body *
 }
 
 func (a *goSliceAnalysis) run() *GoSlicePlan {
-	p := &GoSlicePlan{Vars: map[*types.Var]bool{}, Reslices: map[*ast.SliceExpr]bool{}, Appends: map[*ast.CallExpr]bool{}, Nils: map[*ast.BinaryExpr]bool{}, Views: map[*types.Var]bool{}, ViewExprs: map[*ast.SliceExpr]bool{}, ViewMuts: map[*types.Var]bool{}, problems: map[ast.Node]string{}}
+	p := &GoSlicePlan{Vars: map[*types.Var]bool{}, Reslices: map[*ast.SliceExpr]bool{}, Appends: map[*ast.CallExpr]bool{}, Nils: map[*ast.BinaryExpr]bool{}, Views: map[*types.Var]bool{}, ViewExprs: map[*ast.SliceExpr]bool{}, ViewMuts: map[*types.Var]bool{}, Assigns: map[*ast.AssignStmt]bool{}, ViewAssigns: map[*ast.AssignStmt]bool{}, problems: map[ast.Node]string{}}
 	// The owners of the program's local slices: the innermost function
 	// declaring each.
 	a.eachFunc(func(fn ast.Node, typ *ast.FuncType, body *ast.BlockStmt) {
@@ -209,9 +213,11 @@ func (a *goSliceAnalysis) run() *GoSlicePlan {
 					a.seeds[v] = true
 				}
 				if t, x := a.viewDecl(e); t != nil {
-					a.seeds[t] = true
-					a.union(t, a.sliceVar(x.X))
-					a.viewOf[t] = x
+					a.addView(t, x)
+				}
+			case *ast.ValueSpec:
+				if t, x := a.viewSpec(e); t != nil {
+					a.addView(t, x) // var t []T = s[i:j] (step 3b)
 				}
 			}
 			return true
@@ -259,8 +265,11 @@ func (a *goSliceAnalysis) findViewMuts(p *GoSlicePlan) {
 			stack = append(stack, n)
 			if id, ok := n.(*ast.Ident); ok {
 				if v, ok := a.info.Uses[id].(*types.Var); ok && a.viewOf[v] != nil && len(stack) >= 2 {
-					if _, ok := stack[len(stack)-2].(*ast.IndexExpr); ok && a.changes(stack) {
-						p.ViewMuts[v] = true
+					switch stack[len(stack)-2].(type) {
+					case *ast.IndexExpr, *ast.CallExpr: // t[i] = x, copy(t, s)
+						if a.changes(stack) {
+							p.ViewMuts[v] = true
+						}
 					}
 				}
 			}
@@ -276,11 +285,61 @@ func (a *goSliceAnalysis) viewDecl(s *ast.AssignStmt) (*types.Var, *ast.SliceExp
 		return nil, nil
 	}
 	x, ok := ast.Unparen(s.Rhs[0]).(*ast.SliceExpr)
-	if !ok || a.sliceVar(x.X) == nil {
+	if !ok || a.srcVar(x.X) == nil {
 		return nil, nil
 	}
 	// One name declared with a slice: a new local slice variable.
 	return a.info.Defs[s.Lhs[0].(*ast.Ident)].(*types.Var), x
+}
+
+// viewSpec returns t and s[i:j] of var t []T = s[i:j] (step 3b).
+func (a *goSliceAnalysis) viewSpec(s *ast.ValueSpec) (*types.Var, *ast.SliceExpr) {
+	if len(s.Names) != 1 || len(s.Values) != 1 {
+		return nil, nil
+	}
+	x, ok := ast.Unparen(s.Values[0]).(*ast.SliceExpr)
+	if !ok || a.srcVar(x.X) == nil {
+		return nil, nil
+	}
+	// The slice or array is local, so the spec declares a local too.
+	return a.info.Defs[s.Names[0]].(*types.Var), x
+}
+
+// addView records t, a view declared with x, a seed joined with the slice
+// it views; a view of an array joins nothing (step 3b).
+func (a *goSliceAnalysis) addView(t *types.Var, x *ast.SliceExpr) {
+	a.seeds[t] = true
+	if s := a.sliceVar(x.X); s != nil {
+		a.union(t, s)
+	}
+	a.viewOf[t] = x
+}
+
+// srcVar returns the variable a view's s[i:j] slices: a local slice
+// variable, or a local array of numbers, bools or strings (step 3b).
+func (a *goSliceAnalysis) srcVar(e ast.Expr) *types.Var {
+	if v := a.sliceVar(e); v != nil {
+		return v
+	}
+	return a.arrayVar(e)
+}
+
+// arrayVar returns the local array variable e names, of elements a
+// GoSlice may hold, or nil.
+func (a *goSliceAnalysis) arrayVar(e ast.Expr) *types.Var {
+	id, ok := ast.Unparen(e).(*ast.Ident)
+	if !ok {
+		return nil
+	}
+	v, ok := a.info.Uses[id].(*types.Var)
+	if !ok || v.Parent() == v.Pkg().Scope() {
+		return nil // not a variable, or a package-level one
+	}
+	arr, ok := v.Type().Underlying().(*types.Array)
+	if !ok || !goSliceElem(arr.Elem()) {
+		return nil
+	}
+	return v
 }
 
 // isParam reports whether v is a parameter of the function that owns it.
@@ -515,8 +574,8 @@ func (a *goSliceAnalysis) useProblem(p *GoSlicePlan, v *types.Var, stack []ast.N
 	case *ast.ParenExpr:
 		return "a parenthesized use"
 	case *ast.CallExpr:
-		if a.builtin(e, "len") || a.builtin(e, "cap") {
-			return ""
+		if a.builtin(e, "len") || a.builtin(e, "cap") || a.builtin(e, "copy") {
+			return "" // copy is checked as the built-in it is (step 3b)
 		}
 		if a.builtin(e, "append") && len(stack) >= 3 {
 			if s, ok := stack[len(stack)-3].(*ast.AssignStmt); ok {
@@ -586,7 +645,11 @@ func (a *goSliceAnalysis) useProblem(p *GoSlicePlan, v *types.Var, stack []ast.N
 				if sv, _ := a.selfAppend(e); sv == v {
 					return ""
 				}
-				return "an assignment other than s = s[i:j] and s = append(s, x, ...)"
+				if len(e.Lhs) == 1 && len(e.Rhs) == 1 && e.Tok == token.ASSIGN && a.sourceProblem(e.Rhs[0]) == "" {
+					p.Assigns[e] = true // s = make(...), s = []T{...} (step 3b)
+					return ""
+				}
+				return "an assignment other than s = s[i:j], s = append(s, x, ...), s = make(...) and s = []T{...}"
 			}
 		}
 	}
@@ -610,6 +673,11 @@ func (a *goSliceAnalysis) viewUseProblem(p *GoSlicePlan, v *types.Var, stack []a
 			return ""
 		case a.builtin(e, "append"):
 			return "an append to a view of an array (RFC 0021, decision 4)"
+		case a.builtin(e, "copy"):
+			if e.Args[0] == id && a.viewOf[v] == nil {
+				return "copying into a parameter that takes views"
+			}
+			return "" // into a view written through, or from any view (step 3b)
 		case isFmtPrint(a.info, e):
 			return ""
 		}
@@ -638,7 +706,7 @@ func (a *goSliceAnalysis) viewUseProblem(p *GoSlicePlan, v *types.Var, stack []a
 			return ""
 		}
 		if a.viewOf[v] == nil {
-			return "a change through a parameter that takes views (step 3b)"
+			return "a change through a parameter that takes views"
 		}
 		if src := a.sliceVar(a.viewOf[v].X); p.Views[src] {
 			return "a change through a view of a view or of a parameter (step 3 writes through a view of the slice itself)"
@@ -666,19 +734,27 @@ func (a *goSliceAnalysis) viewUseProblem(p *GoSlicePlan, v *types.Var, stack []a
 		return "a view of an array in a struct or other composite value"
 	case *ast.AssignStmt:
 		for _, l := range e.Lhs {
-			if l == id {
-				return "an assignment to a view of an array"
+			if l != id {
+				continue
 			}
+			if x, ok := ast.Unparen(e.Rhs[0]).(*ast.SliceExpr); ok && len(e.Lhs) == 1 && e.Tok == token.ASSIGN && a.viewOf[v] != nil && a.srcVar(x.X) != nil && a.srcVar(x.X) == a.srcVar(a.viewOf[v].X) {
+				p.ViewExprs[x] = true
+				p.ViewAssigns[e] = true // t = s[i:j] again (step 3b)
+				return ""
+			}
+			return "an assignment to a view of an array other than t = s[i:j] of the slice it views"
 		}
 		return "copying a view of an array into another variable"
 	}
 	return "a use of a view of an array other than len, cap, reading an element, range, printing, u := t[i:j], comparing with nil or passing to a parameter"
 }
 
-// A site is a use of a slice variable, with the loops around it.
+// A site is a use of a slice variable, with the loops around it and the
+// end of the statement it is in.
 type site struct {
 	n     *ast.Ident
 	loops []ast.Node
+	end   token.Pos
 }
 
 // checkViewLiveness refuses each change of a GoSlice while a view of its
@@ -690,6 +766,12 @@ func (a *goSliceAnalysis) checkViewLiveness(p *GoSlicePlan) {
 	// not a view, with the loops around each.
 	uses := map[*types.Var][]site{}
 	changes := map[*types.Var][]site{}
+	arrays := map[*types.Var]bool{} // the arrays views are of (step 3b)
+	for _, x := range a.viewOf {
+		if v := a.arrayVar(x.X); v != nil {
+			arrays[v] = true
+		}
+	}
 	a.eachFunc(func(fn ast.Node, typ *ast.FuncType, body *ast.BlockStmt) {
 		var stack []ast.Node
 		ast.Inspect(body, func(n ast.Node) bool {
@@ -706,19 +788,23 @@ func (a *goSliceAnalysis) checkViewLiveness(p *GoSlicePlan) {
 				return true
 			}
 			v, ok := a.info.Uses[id].(*types.Var)
-			if !ok || !p.Vars[v] {
+			if !ok || !p.Vars[v] && !arrays[v] {
 				return true
 			}
 			var loops []ast.Node
+			end := id.End()
 			for _, s := range stack {
 				switch s.(type) {
 				case *ast.ForStmt, *ast.RangeStmt:
 					loops = append(loops, s)
 				}
+				if st, ok := s.(ast.Stmt); ok && !isBlockish(st) {
+					end = st.End() // the innermost statement, last
+				}
 			}
-			uses[v] = append(uses[v], site{id, loops})
+			uses[v] = append(uses[v], site{id, loops, end})
 			if !p.Views[v] && a.changes(stack) {
-				changes[v] = append(changes[v], site{id, loops})
+				changes[v] = append(changes[v], site{id, loops, end})
 			}
 			return true
 		})
@@ -732,11 +818,11 @@ func (a *goSliceAnalysis) checkViewLiveness(p *GoSlicePlan) {
 		decl := a.decl[t].Pos()
 		last := decl
 		for _, u := range uses[t] {
-			last = max(last, u.n.Pos())
+			last = max(last, u.end) // a borrow lasts to the end of its statement
 		}
 		// The arrays t views: of the variable it slices, and of the
 		// variables that one views, back to a GoSlice.
-		for o := a.sliceVar(a.viewOf[t].X); o != nil; o = a.viewSource(o) {
+		for o := a.srcVar(a.viewOf[t].X); o != nil; o = a.viewSource(o) {
 			for _, c := range changes[o] {
 				if c.n.Pos() < decl {
 					continue
@@ -768,7 +854,7 @@ func (a *goSliceAnalysis) checkViewLiveness(p *GoSlicePlan) {
 // mutable borrow of the array, which Rust lets nothing else touch.
 func (a *goSliceAnalysis) checkViewMut(p *GoSlicePlan, t *types.Var, decl, last token.Pos, uses map[*types.Var][]site) {
 	x := a.viewOf[t]
-	o := a.sliceVar(x.X)
+	o := a.srcVar(x.X)
 	for _, u := range uses[o] {
 		if u.n.Pos() < x.Pos() || u.n.Pos() >= last && !inLoopUsing(u.loops, decl, uses[t]) || u.n == x.X {
 			continue
@@ -778,12 +864,12 @@ func (a *goSliceAnalysis) checkViewMut(p *GoSlicePlan, t *types.Var, decl, last 
 		}
 	}
 	for w, wx := range a.viewOf {
-		if w == t || a.sliceVar(wx.X) != o {
+		if w == t || a.srcVar(wx.X) != o {
 			continue
 		}
 		wlast := a.decl[w].Pos()
 		for _, u := range uses[w] {
-			wlast = max(wlast, u.n.Pos())
+			wlast = max(wlast, u.end)
 		}
 		if a.decl[w].Pos() < last && decl < wlast {
 			if _, ok := p.problems[a.decl[t]]; !ok {
@@ -791,6 +877,17 @@ func (a *goSliceAnalysis) checkViewMut(p *GoSlicePlan, t *types.Var, decl, last 
 			}
 		}
 	}
+}
+
+// isBlockish reports whether st holds other statements, so that a use is
+// in a statement inside it, not in it: a block, if, for, range, switch or
+// select.
+func isBlockish(st ast.Stmt) bool {
+	switch st.(type) {
+	case *ast.BlockStmt, *ast.IfStmt, *ast.ForStmt, *ast.RangeStmt, *ast.SwitchStmt, *ast.TypeSwitchStmt, *ast.SelectStmt, *ast.CaseClause, *ast.CommClause, *ast.LabeledStmt:
+		return true
+	}
+	return false
 }
 
 // inLoopUsing reports whether one of loops, the loops around a use, does
@@ -814,7 +911,7 @@ func inLoopUsing(loops []ast.Node, decl token.Pos, uses []site) bool {
 // view declared by t := s[i:j].
 func (a *goSliceAnalysis) viewSource(v *types.Var) *types.Var {
 	if x := a.viewOf[v]; x != nil {
-		return a.sliceVar(x.X)
+		return a.srcVar(x.X)
 	}
 	return nil
 }
@@ -837,6 +934,8 @@ func (a *goSliceAnalysis) changes(stack []ast.Node) bool {
 		}
 	case *ast.IncDecStmt:
 		return s.X == n
+	case *ast.CallExpr:
+		return a.builtin(s, "copy") && s.Args[0] == n // copy(dst, src) changes dst (step 3b)
 	}
 	return false
 }

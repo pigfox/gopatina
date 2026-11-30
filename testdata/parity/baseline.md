@@ -4,10 +4,10 @@
 
 | of 137 tested | programs | rate |
 |---|---|---|
-| accepted by patina mode | 93 | 67.9% |
-| compiled to Rust | 93 | 67.9% |
-| output matches Go | 93 | 67.9% |
-| clippy clean (of 93 linted) | 91 | 97.8% |
+| accepted by patina mode | 95 | 69.3% |
+| compiled to Rust | 95 | 69.3% |
+| output matches Go | 95 | 69.3% |
+| clippy clean (of 95 linted) | 93 | 97.9% |
 
 ## Failure clusters, largest first
 
@@ -40,8 +40,8 @@
 | 1 | _ function literal (closure) other than f := func(...) {...}, an argument or _ returned value (RFC N) is not supported in patina mode yet | gobyexample/sorting-by-functions |
 | 1 | _ is converted to an interface while it is still used, so its object has two owners | gobyexample/reading-files |
 | 1 | _ result of function type: _ parameter of function type taking func(int) bool (RFC N takes numbers, bools and strings) is not supported in patina mode yet | gobyexample/range-over-iterators |
-| 1 | _ slice expression (s[i:j]) is not supported in patina mode yet | gotour/moretypes/slices-pointers |
 | 1 | _ type declared inside _ function is not supported in patina mode yet | gobyexample/sorting-by-functions |
+| 1 | _ view of _ written through while _, another view of its array, is still used (RFC N, step N), is not supported in patina mode yet | gotour/moretypes/slices-pointers |
 | 1 | a *_ with more than one owner (a package-level variable holds it) is not supported in patina mode yet | gotour/moretypes/struct-literals |
 | 1 | a *_ with more than one owner (a slice, map, array, channel or struct value holds it) is not supported in patina mode yet | gotour/concurrency/exercise-web-crawler |
 | 1 | a call with ... arguments is not supported in patina mode yet | gobyexample/variadic-functions |
@@ -56,14 +56,9 @@
 | 1 | a promoted field is not supported in patina mode yet | gobyexample/struct-embedding |
 | 1 | a renamed or dot import is not supported in patina mode yet | gobyexample/string-functions |
 | 1 | a slice expression (_[_:j]) is not supported in patina mode yet | gobyexample/strings-and-runes |
-| 1 | a slice expression (_[i:j]) is not supported in patina mode yet | gotour/moretypes/slices |
-| 1 | a slice expression other than _ = _[_:_], _ = _[_:_:k] and _ := _[_:_] (step 3b) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet | gobyexample/slices |
 | 1 | a type declared inside a function is not supported in patina mode yet | gobyexample/struct-embedding |
-| 1 | a use other than len, cap, indexing, range, printing, _ = _[_:_], _ = append(_, x, ...), comparing with nil or passing to a parameter of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet | gobyexample/slices |
 | 1 | a value returned together with a non-nil error must be the zero value, unless every call checks the error at once and reads the value only where it is nil | gobyexample/custom-errors |
 | 1 | a variadic function is not supported in patina mode yet | gobyexample/variadic-functions |
-| 1 | an assignment other than _ = _[_:_] and _ = append(_, x, ...) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet | gobyexample/slices |
-| 1 | an assignment to a view of an array of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet | gobyexample/slices |
 | 1 | an embedded field is not supported in patina mode yet | gobyexample/struct-embedding |
 | 1 | an instantiated generic function (Go N.N) is not supported in patina mode yet | gobyexample/custom-errors |
 | 1 | calling a function value is not supported in patina mode yet | gobyexample/string-functions |
@@ -108,11 +103,9 @@
 | 1 | os.Stdin is converted to an interface, so its object has two owners | gobyexample/line-filters |
 | 1 | os.Stdin is not supported in patina mode yet | gobyexample/line-filters |
 | 1 | printing _ value of type []main._ is not supported in patina mode yet | gobyexample/sorting-by-functions |
-| 1 | printing a value of type [][]int is not supported in patina mode yet | gobyexample/slices |
 | 1 | printing a value of type []struct{_ int; _ bool} is not supported in patina mode yet | gotour/moretypes/slice-literals |
 | 1 | range over _ function (Go N.N) is not supported in patina mode yet | gobyexample/range-over-iterators |
 | 1 | slices.Collect is not supported in patina mode yet | gobyexample/range-over-iterators |
-| 1 | slices.Equal is not supported in patina mode yet | gobyexample/slices |
 | 1 | slices.SortFunc is not supported in patina mode yet | gobyexample/sorting-by-functions |
 | 1 | slices.SortFunc of _ slice of main._ (patina mode sorts integers and strings) is not supported in patina mode yet | gobyexample/sorting-by-functions |
 | 1 | strings.SplitN is not supported in patina mode yet | gobyexample/environment-variables |
@@ -120,7 +113,6 @@
 | 1 | the address of _ is kept while _ is still used by name, so the object has two owners | gotour/moretypes/pointers |
 | 1 | the address of _ kept where its object would have more than one owner is not supported in patina mode yet | gotour/moretypes/pointers |
 | 1 | the clear built-in (Go N.N) is not supported in patina mode yet | gobyexample/maps |
-| 1 | the copy built-in is not supported in patina mode yet | gobyexample/slices |
 | 1 | the format %q with a value of type []byte is not supported in patina mode yet | gotour/methods/reader |
 | 1 | the format %v with a value of type complex128 is not supported in patina mode yet | gotour/basics/basic-types |
 | 1 | type _: a map type other than a variable's (RFC N) is not supported in patina mode yet | gotour/concurrency/exercise-web-crawler |

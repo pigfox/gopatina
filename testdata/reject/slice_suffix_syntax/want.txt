@@ -1,4 +1,4 @@
-./main.go:11:29: a change through a parameter that takes views (step 3b) of s, a slice whose capacity or nil-ness the program observes (RFC 0021, step 2), is not supported in patina mode yet
+./main.go:11:29: a change through a parameter that takes views of s, a slice whose capacity or nil-ness the program observes (RFC 0021, step 2), is not supported in patina mode yet
     see docs/compat.md for what patina mode supports
 ./main.go:19:7: a slice expression other than s = s[i:j], s = s[i:j:k] and t := s[i:j] (step 3b) of s, a slice whose capacity or nil-ness the program observes (RFC 0021, step 1), is not supported in patina mode yet
     see docs/compat.md for what patina mode supports

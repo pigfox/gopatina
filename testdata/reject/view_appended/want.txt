@@ -1,4 +1,4 @@
-./main.go:9:2: an assignment to a view of an array of t, a slice whose capacity or nil-ness the program observes (RFC 0021, step 2), is not supported in patina mode yet
+./main.go:9:2: an assignment to a view of an array other than t = s[i:j] of the slice it views of t, a slice whose capacity or nil-ness the program observes (RFC 0021, step 2), is not supported in patina mode yet
     see docs/compat.md for what patina mode supports
 ./main.go:9:13: an append to a view of an array (RFC 0021, decision 4) of t, a slice whose capacity or nil-ness the program observes (RFC 0021, step 2), is not supported in patina mode yet
     see docs/compat.md for what patina mode supports

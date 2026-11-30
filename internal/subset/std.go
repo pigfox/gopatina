@@ -74,6 +74,7 @@ var StdFuncs = map[string]bool{
 	"time.After":    true,
 	"time.NewTimer": true,
 	"slices.Clone":  true,
+	"slices.Equal":  true, // of numbers, booleans and strings (elemsProblem; RFC 0021, step 3b)
 	"bytes.Clone":   true,
 	// Sorting a slice of integers or strings (sortProblem): Rust's sort
 	// and Go's give the same order, since equal elements are the same.
