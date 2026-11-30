@@ -2,16 +2,16 @@
   "programs": 190,
   "skipped": 53,
   "tested": 137,
-  "accepted": 95,
-  "compiled": 95,
-  "matched": 95,
-  "linted": 95,
-  "lint_clean": 93,
+  "accepted": 96,
+  "compiled": 96,
+  "matched": 96,
+  "linted": 96,
+  "lint_clean": 94,
   "rates": {
-    "accepted": 69.3,
-    "compiled": 69.3,
+    "accepted": 70.1,
+    "compiled": 70.1,
     "lint_clean": 97.9,
-    "matched": 69.3
+    "matched": 70.1
   },
   "skips": {
     "does not build with Go": 6,
@@ -359,12 +359,6 @@
       ]
     },
     {
-      "fingerprint": "a value returned together with a non-nil error must be the zero value, unless every call checks the error at once and reads the value only where it is nil",
-      "programs": [
-        "gobyexample/custom-errors"
-      ]
-    },
-    {
       "fingerprint": "a variadic function is not supported in patina mode yet",
       "programs": [
         "gobyexample/variadic-functions"
@@ -374,12 +368,6 @@
       "fingerprint": "an embedded field is not supported in patina mode yet",
       "programs": [
         "gobyexample/struct-embedding"
-      ]
-    },
-    {
-      "fingerprint": "an instantiated generic function (Go N.N) is not supported in patina mode yet",
-      "programs": [
-        "gobyexample/custom-errors"
       ]
     },
     {
@@ -434,12 +422,6 @@
       "fingerprint": "calls bufio.Writer.WriteString, whose standard-library code patina mode does not support yet",
       "programs": [
         "gobyexample/writing-files"
-      ]
-    },
-    {
-      "fingerprint": "calls cmp.Compare, whose standard-library code patina mode does not support yet",
-      "programs": [
-        "gobyexample/sorting-by-functions"
       ]
     },
     {
@@ -852,11 +834,9 @@
     },
     {
       "name": "gobyexample/custom-errors",
-      "stage": "refused",
-      "fingerprints": [
-        "a value returned together with a non-nil error must be the zero value, unless every call checks the error at once and reads the value only where it is nil",
-        "an instantiated generic function (Go N.N) is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gobyexample/defer",
@@ -1200,7 +1180,6 @@
       "name": "gobyexample/sorting-by-functions",
       "stage": "refused",
       "fingerprints": [
-        "calls cmp.Compare, whose standard-library code patina mode does not support yet",
         "slices.SortFunc is not supported in patina mode yet",
         "_ type declared inside _ function is not supported in patina mode yet",
         "slices.SortFunc of _ slice of main._ (patina mode sorts integers and strings) is not supported in patina mode yet",

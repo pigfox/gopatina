@@ -1,0 +1,31 @@
+./main.go:46:53: parameter s is a shared borrow: slices_Index_slice_int_int only reads it
+./main.go:46:105: parameter s is a shared borrow: slices_Index_slice_string_string only reads it
+./main.go:46:117: parameter v is a shared borrow: slices_Index_slice_string_string only reads it
+./main.go:47:56: parameter s is a shared borrow: slices_Contains_slice_int_int only reads it
+./main.go:47:88: parameter s is a shared borrow: slices_Contains_slice_string_string only reads it
+./main.go:47:100: parameter v is a shared borrow: slices_Contains_slice_string_string only reads it
+./main.go:41:24: parameter s is a shared borrow: Has_string only reads it
+./main.go:41:31: parameter x is a shared borrow: Has_string only reads it
+./main.go:41:24: parameter s is a shared borrow: Has_int only reads it
+./main.go:48:51: parameter x is a shared borrow: slices_Max_slice_int_int only reads it
+./main.go:48:69: parameter x is a shared borrow: slices_Min_slice_int_int only reads it
+./main.go:48:93: parameter x is a shared borrow: slices_Max_slice_string_string only reads it
+./main.go:52:7: copied x[0] into m: x[0] is an element of x, and an element cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:55:8: copied x[i] into m: x[i] is an element of x, and an element cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:48:112: parameter x is a shared borrow: slices_Min_slice_string_string only reads it
+./main.go:52:7: copied x[0] into m: x[0] is an element of x, and an element cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:55:8: copied x[i] into m: x[i] is an element of x, and an element cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:49:43: parameter s is an exclusive borrow: slices_Reverse_slice_int_int changes it, and the caller sees the change
+./main.go:50:49: parameter s is an exclusive borrow: slices_Reverse_slice_string_string changes it, and the caller sees the change
+./main.go:53:16: copied s[j] into s[i]: s[j] is an element of s, and an element cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:53:22: copied s[i] into s[j]: s[i] is an element of s, and an element cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:53:80: parameter x is a shared borrow: cmp_Compare_string only reads it
+./main.go:53:83: parameter y is a shared borrow: cmp_Compare_string only reads it
+./main.go:59:48: parameter err is a shared borrow: errors_AsType_notFound only reads it
+./main.go:60:53: parameter err is a shared borrow: errors_AsType_ptr_badInput only reads it
+./main.go:15:7: receiver e is a shared borrow: Error only reads it
+./main.go:17:6: pointers of type *badInput are never shared: each has one owner (RFC 0016)
+./main.go:19:7: receiver e is a shared borrow: Error only reads it
+./main.go:21:11: parameter name is owned: find keeps it
+./main.go:58:18: copied name into find: name is used again on line 62; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:70:38: moved zig into fmt.Errorf's %w: zig is not used afterwards

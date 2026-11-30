@@ -150,7 +150,7 @@ func Expand(fset *token.FileSet, files []*ast.File, info *types.Info, tpkg *type
 	for i := 0; i < len(kept); i++ {
 		ast.Inspect(kept[i], func(n ast.Node) bool {
 			if id, ok := n.(*ast.Ident); ok {
-				if obj := x.generic(id); obj != nil && !stays[obj] {
+				if obj := x.generic(id); obj != nil && !stays[obj] && (x.funcs[typeFunc(obj)] != nil || x.types[typeName(obj)] != nil) {
 					stays[obj] = true
 					kept = append(kept, x.declOf(obj)...)
 				}
@@ -474,7 +474,7 @@ func (x *expander) unusedImports(f *ast.File) []ast.Node {
 func (x *expander) generic(id *ast.Ident) types.Object {
 	switch obj := x.info.Uses[id].(type) {
 	case *types.Func:
-		if x.funcs[obj.Origin()] != nil {
+		if x.funcs[obj.Origin()] != nil || shim(obj.Origin()) != nil {
 			return obj.Origin()
 		}
 	case *types.TypeName:
@@ -559,11 +559,15 @@ func (x *expander) instance(at *ast.Ident, obj types.Object, targs *types.TypeLi
 // instanceOf returns the instance of obj with args, written strs, made
 // and queued when it is new; a type's comes with its methods.
 func (x *expander) instanceOf(pos token.Pos, obj types.Object, args []types.Type, strs []string) *inst {
-	of := obj.Name() + "[" + strings.Join(strs, ", ") + "]"
+	name := obj.Name()
+	if obj.Pkg() != x.tpkg && obj.Pkg() != nil {
+		name = obj.Pkg().Name() + "." + name // a standard-library function's (step 3)
+	}
+	of := name + "[" + strings.Join(strs, ", ") + "]"
 	if in := x.byKey[of]; in != nil {
 		return in
 	}
-	parts := []string{obj.Name()}
+	parts := []string{strings.ReplaceAll(name, ".", "_")}
 	for _, t := range args {
 		parts = append(parts, x.ident(t))
 	}
@@ -704,16 +708,35 @@ func (x *expander) ident(t types.Type) string {
 // useEdit renames a use of an instance outside generic code, with its
 // explicit type arguments, if any, taken out.
 func (x *expander) useEdit(id *ast.Ident, name string) edit {
-	from, to := id.Pos(), id.End()
-	if e := x.explicit(id); e != nil {
+	fun := x.funOf(id)
+	from, to := fun.Pos(), fun.End()
+	if e := x.explicit(fun); e != nil {
 		to = e.End()
 	}
 	return edit{from: int(from), to: int(to), text: name}
 }
 
+// funOf returns the expression naming what id names: id, or the selector
+// pkg.F of a standard-library function F (step 3).
+func (x *expander) funOf(id *ast.Ident) ast.Expr {
+	var fun ast.Expr = id
+	for _, f := range x.files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			if n == nil || n.Pos() > id.Pos() || n.End() < id.End() {
+				return false
+			}
+			if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel == id {
+				fun = sel
+			}
+			return true
+		})
+	}
+	return fun
+}
+
 // explicit returns the index expression around id giving its type
 // arguments, as in Index[int], or nil.
-func (x *expander) explicit(id *ast.Ident) ast.Expr {
+func (x *expander) explicit(id ast.Expr) ast.Expr {
 	var found ast.Expr
 	for _, f := range x.files {
 		ast.Inspect(f, func(n ast.Node) bool {
@@ -745,6 +768,9 @@ func (x *expander) write(in *inst) (head, text string, _ *Refusal) {
 	// The declaration, its type parameters, the list declaring them (taken
 	// out with the type parameters, giving the instance its name), and
 	// what the text starts with.
+	if fn, ok := in.obj.(*types.Func); ok && shim(fn) != nil {
+		return x.writeShim(in, fn)
+	}
 	var d ast.Node
 	var tps *types.TypeParamList
 	var list *ast.FieldList
@@ -779,6 +805,17 @@ func (x *expander) write(in *inst) (head, text string, _ *Refusal) {
 			return false
 		}
 		switch e := n.(type) {
+		case *ast.SelectorExpr:
+			if obj := x.generic(e.Sel); obj != nil && shim(obj.(*types.Func)) != nil {
+				// pkg.F(x), inferred: renamed with its selector (step 3).
+				inner, r := x.instance(e.Sel, obj, x.info.Instances[e.Sel].TypeArgs, sub, nil)
+				if r != nil {
+					refusal = r
+					return false
+				}
+				es = append(es, edit{from: x.offset(e.Pos()), to: x.offset(e.End()), text: inner.name})
+				return false
+			}
 		case *ast.IndexExpr, *ast.IndexListExpr:
 			// An instantiation with explicit type arguments is renamed
 			// whole, so the type parameters in its brackets are not.
@@ -788,13 +825,16 @@ func (x *expander) write(in *inst) (head, text string, _ *Refusal) {
 			} else {
 				fun = e.(*ast.IndexListExpr).X
 			}
+			if sel, ok := fun.(*ast.SelectorExpr); ok {
+				fun = sel.Sel // pkg.F[T](x) (step 3)
+			}
 			if id, ok := fun.(*ast.Ident); ok && x.generic(id) != nil {
 				inner, r := x.instance(id, x.generic(id), x.info.Instances[id].TypeArgs, sub, nil)
 				if r != nil {
 					refusal = r
 					return false
 				}
-				es = append(es, edit{from: x.offset(id.Pos()), to: x.offset(n.End()), text: inner.name})
+				es = append(es, edit{from: x.offset(n.Pos()), to: x.offset(n.End()), text: inner.name})
 				return false
 			}
 		case *ast.CallExpr:
@@ -1080,4 +1120,79 @@ func typeParams(obj types.Object) *types.TypeParamList {
 		return a.TypeParams()
 	}
 	return obj.Type().(*types.Named).TypeParams()
+}
+
+// A shimFunc writes the instance of a standard-library generic function
+// with types t (each as Go source): its parameters, results and body.
+// It returns "" with a reason when the instance is refused.
+type shimFunc func(t []string, args []types.Type) (sig, body, refused string)
+
+// shims are the standard library's generic functions patina mode writes
+// out (RFC 0022, step 3), each as the Go of its standard-library source,
+// so the pipeline translates it like the program's own code.
+var shims = map[string]shimFunc{
+	"slices.Index": func(t []string, _ []types.Type) (string, string, string) {
+		return "(s " + t[0] + ", v " + t[1] + ") int", "\tfor i := range s {\n\t\tif v == s[i] {\n\t\t\treturn i\n\t\t}\n\t}\n\treturn -1\n", ""
+	},
+	"slices.Contains": func(t []string, _ []types.Type) (string, string, string) {
+		return "(s " + t[0] + ", v " + t[1] + ") bool", "\tfor i := range s {\n\t\tif v == s[i] {\n\t\t\treturn true\n\t\t}\n\t}\n\treturn false\n", ""
+	},
+	"slices.Reverse": func(t []string, _ []types.Type) (string, string, string) {
+		return "(s " + t[0] + ")", "\tfor i := 0; i < len(s)/2; i++ {\n\t\tj := len(s) - 1 - i\n\t\ts[i], s[j] = s[j], s[i]\n\t}\n", ""
+	},
+	"slices.Max": minMax("Max", ">"),
+	"slices.Min": minMax("Min", "<"),
+	"cmp.Compare": func(t []string, _ []types.Type) (string, string, string) {
+		return "(x, y " + t[0] + ") int", "\tif x != x {\n\t\tif y != y {\n\t\t\treturn 0\n\t\t}\n\t\treturn -1\n\t}\n\tif y != y {\n\t\treturn +1\n\t}\n\tif x < y {\n\t\treturn -1\n\t}\n\tif x > y {\n\t\treturn +1\n\t}\n\treturn 0\n", ""
+	},
+	// errors.AsType is errors.As with a target of its own, as its
+	// documentation says.
+	"errors.AsType": func(t []string, _ []types.Type) (string, string, string) {
+		return "(err error) (" + t[0] + ", bool)", "\tvar target " + t[0] + "\n\tok := errors.As(err, &target)\n\treturn target, ok\n", ""
+	},
+}
+
+// minMax writes slices.Max or slices.Min of integers or strings. Floats
+// are refused: Go's max and min take a NaN, and order -0 below +0, which
+// a comparison does not.
+func minMax(name, op string) shimFunc {
+	return func(t []string, args []types.Type) (string, string, string) {
+		if b, ok := args[1].Underlying().(*types.Basic); ok && b.Info()&types.IsFloat != 0 {
+			return "", "", "slices." + name + " of floats (Go's NaN and signed zeros; RFC 0022, step 3)"
+		}
+		return "(x " + t[0] + ") " + t[1], "\tif len(x) < 1 {\n\t\tpanic(\"slices." + name + ": empty list\")\n\t}\n\tm := x[0]\n\tfor i := 1; i < len(x); i++ {\n\t\tif x[i] " + op + " m {\n\t\t\tm = x[i]\n\t\t}\n\t}\n\treturn m\n", ""
+	}
+}
+
+// shim returns the shim of fn, a standard-library generic function, or
+// nil.
+func shim(fn *types.Func) shimFunc {
+	if fn.Pkg() == nil {
+		return nil
+	}
+	return shims[fn.Pkg().Path()+"."+fn.Name()]
+}
+
+// writeShim writes instance in of standard-library function fn, at the
+// position it was first instantiated.
+func (x *expander) writeShim(in *inst, fn *types.Func) (head, text string, _ *Refusal) {
+	var ts []string
+	for _, a := range in.args {
+		ts = append(ts, x.typeText(a))
+	}
+	sig, body, refused := shim(fn)(ts, in.args)
+	if refused != "" {
+		return "", "", &Refusal{in.pos, refused}
+	}
+	if strings.Contains(body, "errors.") {
+		x.imports["errors"], x.realName["errors"] = "errors", "errors"
+	}
+	p := x.fset.Position(in.pos)
+	return fmt.Sprintf("// %s, written out as its standard-library source (RFC 0022, step 3).\n//line %s:%d:%d\n", in.of, p.Filename, p.Line, p.Column), "func " + in.name + sig + " {\n" + body + "}", nil
+}
+
+// typeFunc returns obj as a function, or nil.
+func typeFunc(obj types.Object) *types.Func {
+	fn, _ := obj.(*types.Func)
+	return fn
 }

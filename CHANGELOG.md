@@ -10,6 +10,14 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **The standard library's generic functions, step 3 of RFC 0022.**
+  `slices.Index`, `Contains`, `Reverse`, `Max` and `Min` (of integers and
+  strings), `cmp.Compare` and `errors.AsType` are written out for each
+  instance as the Go of their standard-library source, and translated like
+  the program's own code, also when generic code calls them. A function
+  that returns a value other than zero with an error is now accepted when
+  every caller binds the value to `_`, even one that keeps the error as a
+  value. gobyexample/custom-errors now matches.
 - **Views of arrays, copy and slices.Equal, step 3b of RFC 0021.** A view
   may be of a local array, `t := primes[1:4]`, or declared with
   `var t []T = s[i:j]`. A view may be viewed again from its slice, and a

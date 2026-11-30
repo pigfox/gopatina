@@ -412,7 +412,7 @@ func TestRejected(t *testing.T) {
 		{"call literal", "package main\nfunc main() { func() {}() }\n", "calling a function value is not supported"},
 		{"call func var", "package main\nfunc main() { var f func(); f() }\n", "calling a function value is not supported"},
 		{"call generic", "package main\nimport \"slices\"\nfunc main() { slices.Sort[[]int](nil) }\n", "an instantiated generic function (Go 1.18) is not supported"},
-		{"call generic2", "package main\nimport \"slices\"\nfunc main() { _ = slices.Index[[]int, int](nil, 1) }\n", "an instantiated generic function (Go 1.18) is not supported"},
+		{"call generic2", "package main\nimport \"slices\"\nfunc main() { _ = slices.Compact[[]int](nil) }\n", "an instantiated generic function (Go 1.18) is not supported"},
 		{"alias pointer", "package main\ntype A = *int\nfunc main() {}\n", "a type alias of a pointer type is not supported"},
 		{"alias error", "package main\ntype E = error\nfunc main() {}\n", "a type alias of error or io.Writer is not supported"},
 		{"alias map", "package main\ntype M = map[int]int\nfunc main() {}\n", "type M: an alias of a map type other than a variable's (RFC 0019) is not supported"},
