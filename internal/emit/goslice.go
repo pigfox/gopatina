@@ -23,25 +23,64 @@ var growCapRs string
 //go:embed goslice.rs
 var goSliceRs string
 
+//go:embed view.rs
+var viewRs string
+
 func init() {
 	rtItems = append(rtItems,
 		rtItem{name: "grow_cap", code: sizeClassesRs + "\n" + growCapRs},
 		rtItem{name: "GoSlice", deps: []string{"grow_cap", "make_check"}, code: goSliceRs},
+		rtItem{name: "View", deps: []string{"GoSlice"}, code: viewRs},
 	)
 }
 
 // goSlice reports whether v is an rt::GoSlice (subset.GoSlices).
 func (g *gen) goSlice(v *types.Var) bool { return v != nil && subset.GoSlices(g.pkg).Vars[v] }
 
+// sliceView reports whether v is an rt::View (RFC 0021, step 2).
+func (g *gen) sliceView(v *types.Var) bool { return v != nil && subset.GoSlices(g.pkg).Views[v] }
+
 // goSliceType returns the Rust type of GoSlice v.
 func (g *gen) goSliceType(v *types.Var) string {
 	g.rt["GoSlice"] = true
-	return "rt::GoSlice<" + g.rustType(v.Type().Underlying().(*types.Slice).Elem()) + ">"
+	elem := g.rustType(v.Type().Underlying().(*types.Slice).Elem())
+	if g.sliceView(v) {
+		g.rt["View"] = true
+		return "rt::View<'_, " + elem + ">"
+	}
+	return "rt::GoSlice<" + elem + ">"
+}
+
+// viewArg renders a, passed to a parameter that takes views: a view
+// itself, or a GoSlice lent as one.
+func (g *gen) viewArg(a ast.Expr) node {
+	id := ast.Unparen(a).(*ast.Ident)
+	if v, _ := g.info.Uses[id].(*types.Var); g.sliceView(v) {
+		return text(g.varName(v))
+	}
+	return &call{recv: g.value(a), head: ".as_view", open: "(", close: ")"}
+}
+
+// window renders the low and high bounds of s[i:j] as reslice and view
+// take them: i64, and an Option of the high bound.
+func (g *gen) window(x *ast.SliceExpr) []node {
+	low := node(text("0"))
+	if x.Low != nil {
+		low = g.int64Arg(x.Low)
+	}
+	high := node(text("None"))
+	if x.High != nil {
+		high = &call{head: "Some", open: "(", close: ")", args: []node{g.int64Arg(x.High)}}
+	}
+	return []node{low, high}
 }
 
 // goSliceInit renders e, the value a GoSlice is declared with: a literal
-// or make.
+// or make, or the s[i:j] of a view.
 func (g *gen) goSliceInit(e ast.Expr) node {
+	if x, ok := ast.Unparen(e).(*ast.SliceExpr); ok {
+		return &call{recv: g.value(x.X), head: ".view", open: "(", close: ")", args: g.window(x)} // RFC 0021, step 2
+	}
 	if c, ok := ast.Unparen(e).(*ast.CallExpr); ok && len(c.Args) == 3 {
 		// make([]T, len, cap): the capacity's elements exist, zero.
 		return &call{head: "rt::GoSlice::make", open: "(", close: ")", args: []node{g.int64Arg(c.Args[1]), g.int64Arg(c.Args[2])}}
@@ -51,15 +90,7 @@ func (g *gen) goSliceInit(e ast.Expr) node {
 
 // reslice writes s = s[i:j] into a GoSlice: its window moves.
 func (g *gen) reslice(l ast.Expr, x *ast.SliceExpr) {
-	low := node(text("0"))
-	if x.Low != nil {
-		low = g.int64Arg(x.Low)
-	}
-	high := node(text("None"))
-	if x.High != nil {
-		high = &call{head: "Some", open: "(", close: ")", args: []node{g.int64Arg(x.High)}}
-	}
-	g.stmtLine(paren(g.lhsPlace(l), precPostfix)+".reslice(", &call{open: "", close: "", args: []node{low, high}}, ");")
+	g.stmtLine(paren(g.lhsPlace(l), precPostfix)+".reslice(", &call{open: "", close: "", args: g.window(x)}, ");")
 }
 
 // goSliceNil renders s == nil or s != nil of a GoSlice.

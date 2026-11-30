@@ -2,16 +2,16 @@
   "programs": 190,
   "skipped": 53,
   "tested": 137,
-  "accepted": 90,
-  "compiled": 90,
-  "matched": 90,
-  "linted": 90,
-  "lint_clean": 88,
+  "accepted": 91,
+  "compiled": 91,
+  "matched": 91,
+  "linted": 91,
+  "lint_clean": 89,
   "rates": {
-    "accepted": 65.7,
-    "compiled": 65.7,
+    "accepted": 66.4,
+    "compiled": 66.4,
     "lint_clean": 97.8,
-    "matched": 65.7
+    "matched": 66.4
   },
   "skips": {
     "does not build with Go": 6,
@@ -344,12 +344,6 @@
       ]
     },
     {
-      "fingerprint": "_ declaration other than var _ []T, _ literal or make of _, _ slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
-      "programs": [
-        "gotour/moretypes/making-slices"
-      ]
-    },
-    {
       "fingerprint": "_ function literal (closure) other than f := func(...) {...}, an argument or _ returned value (RFC N) is not supported in patina mode yet",
       "programs": [
         "gobyexample/sorting-by-functions"
@@ -377,12 +371,6 @@
       "fingerprint": "_ slice expression (s[i:j]) is not supported in patina mode yet",
       "programs": [
         "gotour/moretypes/slices-pointers"
-      ]
-    },
-    {
-      "fingerprint": "_ slice expression other than _ = _[i:j] (_ view of the array, step N) of _, _ slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
-      "programs": [
-        "gotour/moretypes/making-slices"
       ]
     },
     {
@@ -506,7 +494,7 @@
       ]
     },
     {
-      "fingerprint": "a slice expression other than _ = _[_:_] (a view of the array, step N) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
+      "fingerprint": "a slice expression other than _ = _[_:_] and _ := _[_:_] (step N) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
       "programs": [
         "gobyexample/slices"
       ]
@@ -531,6 +519,12 @@
     },
     {
       "fingerprint": "an assignment other than _ = _[_:_] and _ = append(_, x, ...) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
+      "programs": [
+        "gobyexample/slices"
+      ]
+    },
+    {
+      "fingerprint": "an assignment to a view of an array of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
       "programs": [
         "gobyexample/slices"
       ]
@@ -1841,7 +1835,8 @@
         "an assignment other than _ = _[_:_] and _ = append(_, x, ...) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
         "the copy built-in is not supported in patina mode yet",
         "a use other than len, cap, indexing, range, printing, _ = _[_:_], _ = append(_, x, ...), comparing with nil or passing to a parameter of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
-        "a slice expression other than _ = _[_:_] (a view of the array, step N) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
+        "an assignment to a view of an array of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
+        "a slice expression other than _ = _[_:_] and _ := _[_:_] (step N) of _, a slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
         "slices.Equal is not supported in patina mode yet",
         "printing a value of type [][]int is not supported in patina mode yet"
       ]
@@ -2503,11 +2498,9 @@
     },
     {
       "name": "gotour/moretypes/making-slices",
-      "stage": "refused",
-      "fingerprints": [
-        "_ declaration other than var _ []T, _ literal or make of _, _ slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet",
-        "_ slice expression other than _ = _[i:j] (_ view of the array, step N) of _, _ slice whose capacity or nil-ness the program observes (RFC N, step N), is not supported in patina mode yet"
-      ]
+      "stage": "matched",
+      "linted": true,
+      "lint_clean": true
     },
     {
       "name": "gotour/moretypes/map-literals",

@@ -1,0 +1,6 @@
+./main.go:8:17: parameter name is a shared borrow: printSlice only reads it
+./main.go:8:30: parameter x is a shared borrow: printSlice only reads it
+./main.go:13:10: parameter x is a shared borrow: sum only reads it
+./main.go:22:13: parameter x is a shared borrow: middle only reads it
+./main.go:27:15: parameter label is a shared borrow: describe only reads it
+./main.go:27:29: parameter w is a shared borrow: describe only reads it

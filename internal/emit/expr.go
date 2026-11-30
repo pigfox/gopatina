@@ -386,6 +386,9 @@ func (g *gen) ref(e ast.Expr) node {
 		return atom{"&" + g.globalName(v), precUnary} // deref coercion gives &[T], &str
 	}
 	if id, ok := e.(*ast.Ident); ok && g.localVar(id) != nil {
+		if g.sliceView(g.localVar(id)) {
+			return atom{"&" + g.varName(g.localVar(id)), precUnary} // a view, held by value (RFC 0021, step 2)
+		}
 		if b := g.bindingOf(g.localVar(id)); b != bOwned {
 			return text(g.varName(g.localVar(id)))
 		}

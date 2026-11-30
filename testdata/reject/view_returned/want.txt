@@ -1,0 +1,4 @@
+./main.go:9:9: returning a view of an array, which would outlive the array's owner of t, a slice whose capacity or nil-ness the program observes (RFC 0021, step 2), is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
+./main.go:13:2: a declaration other than var s []T, a literal or make of u, a slice whose capacity or nil-ness the program observes (RFC 0021, step 1), is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports

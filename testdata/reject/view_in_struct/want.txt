@@ -1,0 +1,2 @@
+./main.go:14:22: a view of an array in a struct or other composite value of t, a slice whose capacity or nil-ness the program observes (RFC 0021, step 2), is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports

@@ -1,0 +1,4 @@
+./main.go:15:16: passing a value of type []int to a goroutine (step 1 of RFC 0002 takes numbers, bools, strings and channels) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
+./main.go:15:16: passing a view of an array to a goroutine of t, a slice whose capacity or nil-ness the program observes (RFC 0021, step 2), is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports

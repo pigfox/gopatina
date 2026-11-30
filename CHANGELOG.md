@@ -10,6 +10,17 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Views of a slice's array, step 2 of RFC 0021.** `t := s[i:j]` of a
+  slice whose capacity or nil-ness the program observes keeps the slice in
+  a second variable as an `rt::View`. That is a shared borrow of `s`'s
+  array with a window of its own, so `t`'s capacity reaches the end of the
+  array as in Go, and `u := t[i:j]` views it again. A function a view is
+  passed to takes views, and its other callers lend their slices as views.
+  A view is only read. A change of the slice while a view of its array is
+  still used is refused by name. So are a view that is returned, passed to
+  a goroutine, kept in a struct, appended to or written through. The
+  program generator now makes `cap`, nil slices, reslices and views. Go
+  Tour's making-slices now matches.
 - **Capacity and nil slices, step 1 of RFC 0021.** A local slice or
   parameter that the program calls `cap` on, compares with `nil` or
   reslices into itself (`s = s[i:j]`) is an `rt::GoSlice`: Go's whole

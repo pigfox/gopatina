@@ -68,6 +68,9 @@ func (g *gen) funcDecl(fd *ast.FuncDecl) {
 		t := g.paramType(p.Var.Type(), p.Mode)
 		if g.goSlice(p.Var) {
 			t = map[borrow.Mode]string{borrow.Ref: "&", borrow.RefMut: "&mut "}[p.Mode] + g.goSliceType(p.Var) // RFC 0021
+			if g.sliceView(p.Var) {
+				t = g.goSliceType(p.Var) // a view, passed by value (step 2)
+			}
 		}
 		if fp := subset.FuncParams(g.pkg)[p.Var]; fp != nil && fp.Mut {
 			t = g.fnTrait(p.Var.Type().Underlying().(*types.Signature), true)
