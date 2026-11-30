@@ -10,6 +10,14 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Operations on strings that may not be valid UTF-8, step 2 of RFC
+  0024.** An `rt::GoStr` can now be concatenated (`+`, `+=`), ranged over
+  (each invalid byte U+FFFD of width 1, as Go decodes), converted to
+  `[]byte`, and returned from functions, `(string, error)` included. fmt's
+  Print, Sprint and Fprint families print it with `%v`, `%s`, `%q`, `%x`
+  and `%X`, byte for byte as gc does, and `Sprint` of one is one. Fields,
+  maps, elements, closures and methods taking or returning one are still
+  refused by name.
 - **Strings that may not be valid UTF-8, step 1 of RFC 0024.** A Go
   string holds any bytes. `string(b)` of a `[]byte`, and a slice that may
   cut a UTF-8 sequence, are now `rt::GoStr`, the bytes as Go has them,

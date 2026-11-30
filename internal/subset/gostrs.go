@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"go/types"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/pigfox/gopatina/internal/load"
@@ -40,12 +41,19 @@ import (
 // The kinds are the least fixed point of those rules, which does not
 // depend on the order the program is walked in.
 //
+// A function's result has the largest kind its return statements give it,
+// and a call of a function of the program has its result's kind; in a
+// multi-value assignment or return from such a call, each variable takes
+// its result's kind (step 2). fmt.Sprint, Sprintf and Sprintln of a bytes
+// operand are bytes.
+//
 // Step 1 translates a bytes value used only as follows, and refuses any
 // other use by name: stored in a local variable (declared, defined or
 // assigned), passed to a parameter of a function of the program called
 // directly, measured with len, indexed, sliced, compared (==, !=, <, <=,
-// >, >=) and printed by fmt.Println. Step 2 adds the rest of Go's string
-// operations.
+// >, >=) and printed by fmt.Println. Step 2 adds concatenation (+, +=),
+// range, []byte(s), returning one from a function of the program, and
+// fmt's Print, Sprint and Fprint families with %v, %s, %q, %x and %X.
 
 type strKind int
 
@@ -65,10 +73,14 @@ type GoStrPlan struct {
 	// Seeds are the s[i:j] and string(b) that make a GoStr.
 	Seeds map[ast.Expr]bool
 	// Why is, for each GoStr variable, the value stored in it that made
-	// it one, for -explain.
-	Why map[*types.Var]ast.Expr
-	// Params are the parameters among the program's string variables.
-	Params map[*types.Var]bool
+	// it one, for -explain; WhyVar the result it took, for a value of a
+	// multi-value call (step 2).
+	Why    map[*types.Var]ast.Expr
+	WhyVar map[*types.Var]*types.Var
+	// Params are the parameters among the program's string variables,
+	// and Results the results, each with its function's name (step 2).
+	Params  map[*types.Var]bool
+	Results map[*types.Var]string
 	// problems are the uses step 1 refuses, by node.
 	problems map[ast.Node]string
 }
@@ -102,13 +114,17 @@ type goStrAnalysis struct {
 	// odd says how a variable is defined other than by an assignment, a
 	// declaration or a direct call, which a GoStr cannot be.
 	odd map[*types.Var]string
-	// flows are the values stored in each variable.
-	flows []strFlow
+	// flows are the values stored in each variable, and tuples those of
+	// multi-value calls, whose types must match (step 2).
+	flows, tuples []strFlow
 }
 
 type strFlow struct {
 	v *types.Var
 	e ast.Expr
+	// res is set for a value that is a result of a call, or of a return
+	// of one, in a multi-value assignment: v takes res's kind.
+	res *types.Var
 	// cat is set for v += e: v's own value is part of the new one.
 	cat bool
 }
@@ -127,7 +143,7 @@ func (a *goStrAnalysis) strVar(e ast.Expr) *types.Var {
 	if !ok {
 		v, ok = a.info.Defs[id].(*types.Var)
 	}
-	if !ok || a.owner[v] == nil {
+	if !ok || a.owner[v] == nil || v.Name() == "_" {
 		return nil
 	}
 	return v
@@ -170,6 +186,18 @@ func (a *goStrAnalysis) kind(e ast.Expr) strKind {
 		if tv := a.info.Types[x.Fun]; tv.IsType() && len(x.Args) == 1 && isString(a.info.Types[x.Args[0]].Type) {
 			return a.kind(x.Args[0]) // string(s) of a named string
 		}
+		if sig, ok := a.programSig(x); ok && sig.Results().Len() == 1 && a.owner[sig.Results().At(0)] != nil {
+			return a.kinds[sig.Results().At(0)] // step 2
+		}
+		if name := fmtFunc(a.info, x); name == "Sprint" || name == "Sprintf" || name == "Sprintln" {
+			k := kindValid
+			for _, arg := range x.Args {
+				if isString(a.info.Types[arg].Type) && a.info.Types[arg].Value == nil {
+					k = max(k, a.kind(arg))
+				}
+			}
+			return k
+		}
 	case *ast.BinaryExpr:
 		if x.Op == token.ADD {
 			return max(a.kind(x.X), a.kind(x.Y))
@@ -178,13 +206,31 @@ func (a *goStrAnalysis) kind(e ast.Expr) strKind {
 	return kindValid
 }
 
+// programSig returns the signature of the function of the program e calls.
+func (a *goStrAnalysis) programSig(e *ast.CallExpr) (*types.Signature, bool) {
+	return (&goSliceAnalysis{pkg: a.pkg, info: a.info}).programCall(e)
+}
+
+// fmtFunc returns the name of the fmt function e calls, or "".
+func fmtFunc(info *types.Info, e *ast.CallExpr) string {
+	sel, ok := ast.Unparen(e.Fun).(*ast.SelectorExpr)
+	if !ok {
+		return ""
+	}
+	f, ok := info.Uses[sel.Sel].(*types.Func)
+	if !ok || f.Pkg() == nil || f.Pkg().Path() != "fmt" {
+		return ""
+	}
+	return f.Name()
+}
+
 // byteConversion reports whether e is string(b) of a []byte.
 func (a *goStrAnalysis) byteConversion(e *ast.CallExpr) bool {
 	return a.info.Types[e.Fun].IsType() && len(e.Args) == 1 && isString(a.info.Types[e].Type) && isByteSlice(a.info.Types[e.Args[0]].Type)
 }
 
 func (a *goStrAnalysis) run() *GoStrPlan {
-	p := &GoStrPlan{Vars: map[*types.Var]bool{}, Exprs: map[ast.Expr]bool{}, Seeds: map[ast.Expr]bool{}, Why: map[*types.Var]ast.Expr{}, Params: map[*types.Var]bool{}, problems: map[ast.Node]string{}}
+	p := &GoStrPlan{Vars: map[*types.Var]bool{}, Exprs: map[ast.Expr]bool{}, Seeds: map[ast.Expr]bool{}, Why: map[*types.Var]ast.Expr{}, WhyVar: map[*types.Var]*types.Var{}, Params: map[*types.Var]bool{}, Results: map[*types.Var]string{}, problems: map[ast.Node]string{}}
 	indirect := a.indirectFuncs()
 	a.eachFunc(func(fn ast.Node, typ *ast.FuncType, body *ast.BlockStmt) {
 		record := func(n ast.Node) bool {
@@ -201,13 +247,22 @@ func (a *goStrAnalysis) run() *GoStrPlan {
 		ast.Inspect(typ, record)
 		ast.Inspect(body, record)
 		a.params(p, fn, typ, indirect)
+		for _, v := range a.resultsOf(fn) {
+			if isString(v.Type()) {
+				a.owner[v], p.Results[v] = fn, funcName(fn)
+				if a.decl[v] == nil {
+					a.decl[v] = typ.Results
+				}
+			}
+		}
 	})
 	a.eachFunc(func(fn ast.Node, typ *ast.FuncType, body *ast.BlockStmt) {
+		results := a.resultsOf(fn)
 		ast.Inspect(body, func(n ast.Node) bool {
 			if lit, ok := n.(*ast.FuncLit); ok && lit != fn {
 				return false
 			}
-			a.flowsOf(n)
+			a.flowsOf(n, results)
 			return true
 		})
 	})
@@ -215,13 +270,16 @@ func (a *goStrAnalysis) run() *GoStrPlan {
 		changed = false
 		for _, f := range a.flows {
 			k := a.kind(f.e)
+			if f.res != nil {
+				k = a.kinds[f.res]
+			}
 			if f.cat {
 				k = max(k, a.kinds[f.v])
 			}
 			if a.raise(f.v, k) {
 				changed = true
 				if k == kindBytes {
-					p.Why[f.v] = f.e
+					p.Why[f.v], p.WhyVar[f.v] = f.e, f.res
 				}
 			}
 		}
@@ -231,8 +289,32 @@ func (a *goStrAnalysis) run() *GoStrPlan {
 			p.Vars[v] = true
 		}
 	}
-	a.check(p)
+	a.check(p, indirect)
 	return p
+}
+
+// funcName names function fn, a declaration or a literal.
+func funcName(fn ast.Node) string {
+	if d, ok := fn.(*ast.FuncDecl); ok {
+		return d.Name.Name
+	}
+	return "a function literal"
+}
+
+// resultsOf returns the results of function fn, a declaration or literal.
+func (a *goStrAnalysis) resultsOf(fn ast.Node) []*types.Var {
+	var sig *types.Signature
+	switch f := fn.(type) {
+	case *ast.FuncDecl:
+		sig = a.info.Defs[f.Name].(*types.Func).Signature()
+	case *ast.FuncLit:
+		sig = a.info.Types[f].Type.(*types.Signature)
+	}
+	var out []*types.Var
+	for i := 0; i < sig.Results().Len(); i++ {
+		out = append(out, sig.Results().At(i))
+	}
+	return out
 }
 
 // indirectFuncs returns the functions of the program that may be called
@@ -298,28 +380,36 @@ func (a *goStrAnalysis) params(p *GoStrPlan, fn ast.Node, typ *ast.FuncType, ind
 		f, _ := a.info.Defs[d.Name].(*types.Func)
 		open = f == nil || indirect[f]
 	}
-	for _, list := range []*ast.FieldList{typ.Params, typ.Results} {
-		if list == nil {
-			continue
-		}
-		for _, field := range list.List {
-			for _, name := range field.Names {
-				v, ok := a.info.Defs[name].(*types.Var)
-				if !ok || !isString(v.Type()) {
-					continue
-				}
-				p.Params[v] = list == typ.Params
-				if open || list == typ.Results {
-					a.kinds[v] = kindValid
-				}
+	for _, field := range typ.Params.List {
+		for _, name := range field.Names {
+			v, ok := a.info.Defs[name].(*types.Var)
+			if !ok || !isString(v.Type()) {
+				continue
+			}
+			p.Params[v] = true
+			if open {
+				a.kinds[v] = kindValid
 			}
 		}
 	}
 }
 
-// flowsOf records the values node n stores in local string variables.
-func (a *goStrAnalysis) flowsOf(n ast.Node) {
+// flowsOf records the values node n stores in local string variables, and
+// in results, the function's.
+func (a *goStrAnalysis) flowsOf(n ast.Node, results []*types.Var) {
 	switch s := n.(type) {
+	case *ast.ReturnStmt:
+		if len(s.Results) == len(results) {
+			for i, r := range s.Results {
+				if isString(results[i].Type()) {
+					a.flows = append(a.flows, strFlow{v: results[i], e: r})
+				}
+			}
+			return
+		}
+		if len(s.Results) == 1 {
+			a.tupleFlows(results, s.Results[0], "a return of a call")
+		}
 	case *ast.AssignStmt:
 		if len(s.Lhs) == len(s.Rhs) {
 			for i, l := range s.Lhs {
@@ -329,11 +419,11 @@ func (a *goStrAnalysis) flowsOf(n ast.Node) {
 			}
 			return
 		}
+		var lhs []*types.Var
 		for _, l := range s.Lhs {
-			if v := a.strVar(l); v != nil {
-				a.oddDef(v, "a multi-value assignment")
-			}
+			lhs = append(lhs, a.strVar(l))
 		}
+		a.tupleFlows(lhs, s.Rhs[0], "a multi-value assignment")
 	case *ast.ValueSpec:
 		for i, name := range s.Names {
 			v := a.strVar(name)
@@ -341,9 +431,14 @@ func (a *goStrAnalysis) flowsOf(n ast.Node) {
 			case v == nil:
 			case len(s.Values) == len(s.Names):
 				a.flows = append(a.flows, strFlow{v: v, e: s.Values[i]})
-			case len(s.Values) > 0:
-				a.oddDef(v, "a multi-value declaration")
 			}
+		}
+		if len(s.Values) == 1 && len(s.Names) > 1 {
+			var lhs []*types.Var
+			for _, name := range s.Names {
+				lhs = append(lhs, a.strVar(name))
+			}
+			a.tupleFlows(lhs, s.Values[0], "a multi-value declaration")
 		}
 	case *ast.RangeStmt:
 		for _, e := range []ast.Expr{s.Key, s.Value} {
@@ -380,6 +475,28 @@ func (a *goStrAnalysis) flowsOf(n ast.Node) {
 	}
 }
 
+// tupleFlows records the values of a multi-value call stored in vars,
+// which are nil where not a local string variable. A call of a function of
+// the program gives each its result; any other call is a definition by
+// how.
+func (a *goStrAnalysis) tupleFlows(vars []*types.Var, rhs ast.Expr, how string) {
+	c, _ := ast.Unparen(rhs).(*ast.CallExpr)
+	sig, ok := (*types.Signature)(nil), false
+	if c != nil {
+		sig, ok = a.programSig(c)
+	}
+	for i, v := range vars {
+		switch {
+		case v == nil:
+		case ok && a.owner[sig.Results().At(i)] != nil:
+			a.flows = append(a.flows, strFlow{v: v, e: rhs, res: sig.Results().At(i)})
+			a.tuples = append(a.tuples, strFlow{v: v, e: rhs, res: sig.Results().At(i)})
+		default:
+			a.oddDef(v, how)
+		}
+	}
+}
+
 func (a *goStrAnalysis) oddDef(v *types.Var, how string) {
 	a.raise(v, kindValid)
 	if a.odd[v] == "" {
@@ -389,33 +506,32 @@ func (a *goStrAnalysis) oddDef(v *types.Var, how string) {
 
 // check finds the GoStr expressions, and refuses the uses step 1 does not
 // translate.
-func (a *goStrAnalysis) check(p *GoStrPlan) {
+func (a *goStrAnalysis) check(p *GoStrPlan, indirect map[*types.Func]bool) {
 	for v := range p.Vars {
 		if how := a.odd[v]; how != "" {
-			p.problems[a.decl[v]] = "a string variable defined by " + how + " that also holds bytes that may not be valid UTF-8 (RFC 0024, step 2)"
+			p.problems[a.decl[v]] = "a string variable defined by " + how + " that also holds bytes that may not be valid UTF-8 (RFC 0024)"
+		}
+	}
+	for _, f := range a.tuples {
+		if p.Vars[f.v] != p.Vars[f.res] {
+			p.problems[f.e] = "a multi-value call whose string result is stored where a string that may not be valid UTF-8 is not, or the other way (RFC 0024)"
 		}
 	}
 	a.eachFunc(func(fn ast.Node, typ *ast.FuncType, body *ast.BlockStmt) {
-		if typ.Params != nil {
-			for _, field := range typ.Params.List {
-				for _, name := range field.Names {
-					v, _ := a.info.Defs[name].(*types.Var)
-					if !p.Vars[v] {
-						continue
-					}
-					if d, ok := fn.(*ast.FuncDecl); !ok || d.Recv != nil {
-						p.problems[name] = "a parameter of a method or a function literal that takes a string that may not be valid UTF-8 (RFC 0024, step 2)"
-					}
+		open := true
+		if d, ok := fn.(*ast.FuncDecl); ok {
+			open = d.Recv != nil || indirect[a.info.Defs[d.Name].(*types.Func)]
+		}
+		for _, field := range typ.Params.List {
+			for _, name := range field.Names {
+				if v, _ := a.info.Defs[name].(*types.Var); p.Vars[v] && open {
+					p.problems[name] = "a parameter of a method, a function literal, a function used as a value or a library's function that takes a string that may not be valid UTF-8 (RFC 0024)"
 				}
 			}
 		}
-		if typ.Results != nil {
-			for _, field := range typ.Results.List {
-				for _, name := range field.Names {
-					if v, _ := a.info.Defs[name].(*types.Var); p.Vars[v] {
-						p.problems[name] = "a string that may not be valid UTF-8 returned from a function (RFC 0024, step 2)"
-					}
-				}
+		for _, v := range a.resultsOf(fn) {
+			if p.Vars[v] && open {
+				p.problems[a.decl[v]] = "a method, a function literal, a function used as a value or a library's function that returns a string that may not be valid UTF-8 (RFC 0024)"
 			}
 		}
 		var stack []ast.Node
@@ -445,7 +561,7 @@ func (a *goStrAnalysis) check(p *GoStrPlan) {
 				}
 			case *ast.Ident:
 				if v := a.strVar(x); v != nil && a.owner[v] != fn && a.owner[v] != nil {
-					p.problems[x] = "a string that may not be valid UTF-8 captured by a function literal (RFC 0024, step 2)"
+					p.problems[x] = "a string that may not be valid UTF-8 captured by a function literal (RFC 0024)"
 					return true
 				}
 			}
@@ -468,20 +584,21 @@ func (a *goStrAnalysis) useProblem(stack []ast.Node) string {
 		}
 		e, i = stack[i].(ast.Expr), i-1
 	}
-	const other = "a string that may not be valid UTF-8 (RFC 0024), used other than stored in a local variable, passed to a function of the program, measured, indexed, sliced, compared or printed by fmt.Println, is not supported in patina mode yet (step 2)"
+	const other = "a string that may not be valid UTF-8 (RFC 0024), used other than stored in a local variable, passed to or returned from a function of the program, measured, indexed, sliced, concatenated, compared, ranged over, converted to []byte or printed by fmt,"
 	switch parent := stack[i].(type) {
 	case *ast.AssignStmt:
-		if parent.Tok == token.ADD_ASSIGN {
-			return "a string that may not be valid UTF-8 concatenated (RFC 0024, step 2)"
-		}
 		for j, l := range parent.Lhs {
 			if l == e {
 				return "" // stored into: its own flows
 			}
-			if parent.Rhs[j] == e && a.strVar(l) != nil {
+			if j < len(parent.Rhs) && parent.Rhs[j] == e && a.strVar(l) != nil {
 				return ""
 			}
 		}
+	case *ast.RangeStmt:
+		return "" // its X: the uses of a GoStr are its own
+	case *ast.ReturnStmt:
+		return ""
 	case *ast.ValueSpec:
 		return ""
 	case *ast.IndexExpr:
@@ -494,13 +611,9 @@ func (a *goStrAnalysis) useProblem(stack []ast.Node) string {
 		}
 	case *ast.BinaryExpr:
 		switch parent.Op {
-		case token.EQL, token.NEQ, token.LSS, token.LEQ, token.GTR, token.GEQ:
+		case token.EQL, token.NEQ, token.LSS, token.LEQ, token.GTR, token.GEQ, token.ADD:
 			return ""
-		case token.ADD:
-			return "a string that may not be valid UTF-8 concatenated (RFC 0024, step 2)"
 		}
-	case *ast.ReturnStmt:
-		return "a string that may not be valid UTF-8 returned from a function (RFC 0024, step 2)"
 	case *ast.CallExpr:
 		return a.argProblem(parent, e, stack[:i], other)
 	}
@@ -513,10 +626,11 @@ func (a *goStrAnalysis) argProblem(c *ast.CallExpr, e ast.Expr, outer []ast.Node
 			return ""
 		}
 	}
-	if sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr); ok {
-		if f, ok := a.info.Uses[sel.Sel].(*types.Func); ok && f.Pkg() != nil && f.Pkg().Path() == "fmt" && f.Name() == "Println" {
-			return ""
-		}
+	if tv := a.info.Types[c.Fun]; tv.IsType() && isByteSlice(tv.Type) {
+		return "" // []byte(s)
+	}
+	if name := fmtFunc(a.info, c); name != "" {
+		return a.fmtProblem(c, name, e, other)
 	}
 	sig, ok := (&goSliceAnalysis{pkg: a.pkg, info: a.info}).programCall(c)
 	if !ok {
@@ -524,7 +638,7 @@ func (a *goStrAnalysis) argProblem(c *ast.CallExpr, e ast.Expr, outer []ast.Node
 	}
 	switch outer[len(outer)-1].(type) {
 	case *ast.GoStmt, *ast.DeferStmt:
-		return "a string that may not be valid UTF-8 passed to a goroutine or a deferred call (RFC 0024, step 2)"
+		return "a string that may not be valid UTF-8 passed to a goroutine or a deferred call (RFC 0024)"
 	}
 	for i, arg := range c.Args {
 		if arg == e && i < sig.Params().Len() && !(sig.Variadic() && i >= sig.Params().Len()-1) {
@@ -544,4 +658,39 @@ func (c *checker) checkGoStrs() {
 	for _, n := range nodes {
 		c.unsupported(n, p.problems[n])
 	}
+}
+
+// fmtProblem checks a string that may not be valid UTF-8 printed by fmt
+// function name: an operand of Print, Sprint or Fprint, or their ln and f
+// forms, with %v, %s, %q, %x or %X and no flag, width or precision.
+func (a *goStrAnalysis) fmtProblem(c *ast.CallExpr, name string, e ast.Expr, other string) string {
+	base := name
+	if strings.HasPrefix(name, "Sprint") || strings.HasPrefix(name, "Fprint") {
+		base = "P" + name[2:]
+	}
+	if base != "Print" && base != "Println" && base != "Printf" {
+		return other
+	}
+	args := c.Args
+	if strings.HasPrefix(name, "F") {
+		args = args[1:]
+	}
+	if base != "Printf" {
+		return ""
+	}
+	verbs, _ := ParseFormat(constant.StringVal(a.info.Types[args[0]].Value))
+	k := 1
+	for _, v := range verbs {
+		if v.Verb == 0 || v.Verb == '%' {
+			continue
+		}
+		if k < len(args) && args[k] == e {
+			if strings.ContainsRune("vsqxX", v.Verb) && v.Width < 0 && v.Prec < 0 && !v.Minus && !v.Plus && !v.Zero && !v.Space && !v.Sharp {
+				return ""
+			}
+			return "a string that may not be valid UTF-8 printed with " + v.Spec + " (RFC 0024 takes %v, %s, %q, %x and %X without flags, width or precision)"
+		}
+		k++
+	}
+	return other
 }

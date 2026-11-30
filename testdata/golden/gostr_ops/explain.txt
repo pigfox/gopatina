@@ -1,0 +1,6 @@
+./main.go:13:11: parameter a is a shared borrow: join only reads it
+./main.go:13:14: parameter b is a shared borrow: join only reads it
+./main.go:16:10: parameter s is a shared borrow: cut only reads it
+./main.go:19:12: parameter b is a shared borrow: first only reads it
+./main.go:27:12: parameter s is a shared borrow: runes only reads it
+./main.go:88:20: copied grow for the loop: the body changes it, and Go ranges over the value it had when the loop started

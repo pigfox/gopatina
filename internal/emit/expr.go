@@ -843,6 +843,9 @@ func (g *gen) strOrd(e ast.Expr) node {
 
 // concat renders a chain of string + as one format! call.
 func (g *gen) concat(e *ast.BinaryExpr) node {
+	if g.isGoStr(e) {
+		return g.goStrConcat([]ast.Expr{e}) // RFC 0024, step 2
+	}
 	var parts []ast.Expr
 	var walk func(x ast.Expr)
 	walk = func(x ast.Expr) {

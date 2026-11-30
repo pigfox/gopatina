@@ -35,6 +35,28 @@ impl GoStr {
         GoStr(s[low as usize..high].into())
     }
 
+    /// x + y + ...: a new string of the parts' bytes.
+    pub fn concat(parts: &[&[u8]]) -> GoStr {
+        GoStr(parts.concat().into())
+    }
+
+    /// The byte offset and code point of each rune, as Go's range decodes
+    /// them: each byte that does not begin a valid UTF-8 sequence is
+    /// U+FFFD, of width 1.
+    pub fn runes(&self) -> impl Iterator<Item = (i64, i32)> + '_ {
+        let b = self.as_bytes();
+        let mut i = 0;
+        std::iter::from_fn(move || {
+            if i >= b.len() {
+                return None;
+            }
+            let start = i;
+            let (r, w) = decode_rune(&b[i..]);
+            i += w;
+            Some((start as i64, r))
+        })
+    }
+
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
     }
@@ -45,5 +67,21 @@ impl GoStr {
 
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+}
+
+/// The first rune of b and its width, as Go's utf8.DecodeRune gives them:
+/// U+FFFD of width 1 for a byte that does not begin a valid sequence.
+pub fn decode_rune(b: &[u8]) -> (i32, usize) {
+    let n = match b[0] {
+        0x00..=0x7f => 1,
+        0xc2..=0xdf => 2,
+        0xe0..=0xef => 3,
+        0xf0..=0xf4 => 4,
+        _ => return (0xfffd, 1),
+    };
+    match b.get(..n).map(std::str::from_utf8) {
+        Some(Ok(s)) => (s.chars().next().unwrap() as i32, n),
+        _ => (0xfffd, 1),
     }
 }

@@ -345,6 +345,9 @@ func (g *gen) resultType(fn *types.Func) string {
 		if g.ptrs != nil && g.ptrs.RetBorrow(fn) != nil {
 			t = g.borrowType(res.At(i).Type(), g.retRep(fn), g.life) // a borrow lent back (decision 4)
 		}
+		if g.goStr(res.At(i)) {
+			t = g.goStrType(borrow.Owned) // RFC 0024, step 2
+		}
 		ts = append(ts, t)
 	}
 	t := strings.Join(ts, ", ")
@@ -925,7 +928,7 @@ func (g *gen) returnValue(r *ast.ReturnStmt) node {
 	case subset.ReturnValue:
 		return g.errResult(r) // RFC 0012
 	case subset.ReturnOk:
-		vals := g.ownedAll(results[:len(results)-1])
+		vals := g.ownedResults(sig, results[:len(results)-1])
 		if len(vals) == 0 {
 			vals = []node{text("()")}
 		}
@@ -943,7 +946,21 @@ func (g *gen) returnValue(r *ast.ReturnStmt) node {
 	if len(results) == 0 {
 		return nil
 	}
-	return tuple(g.ownedAll(results))
+	return tuple(g.ownedResults(sig, results))
+}
+
+// ownedResults renders return values, each as its result is held: an
+// rt::GoStr for a GoStr result (RFC 0024, step 2).
+func (g *gen) ownedResults(sig *types.Signature, results []ast.Expr) []node {
+	var ns []node
+	for i, e := range results {
+		if i < sig.Results().Len() && g.goStr(sig.Results().At(i)) {
+			ns = append(ns, g.goStrOwned(e))
+			continue
+		}
+		ns = append(ns, g.owned(e))
+	}
+	return ns
 }
 
 func (g *gen) ownedAll(es []ast.Expr) []node {
@@ -1363,6 +1380,10 @@ func (g *gen) opAssign(s *ast.AssignStmt) {
 	lt := g.typeOf(l)
 	op := s.Tok.String()
 	switch {
+	case isStringType(lt) && g.isGoStr(l):
+		// s += x: a new GoStr of both (RFC 0024, step 2).
+		g.stmtLine(target+" = ", g.goStrConcat([]ast.Expr{l, r}), ";")
+		return
 	case isStringType(lt):
 		g.stmtLine(target+" += ", g.strArg(r), ";")
 		return
@@ -1790,6 +1811,18 @@ func (g *gen) rangeStmt(s *ast.RangeStmt) {
 	var iter node
 	var first []string
 	switch {
+	case isStringType(t) && g.isGoStr(s.X):
+		// Go decodes the bytes, an invalid one as U+FFFD of width 1 (RFC
+		// 0024, step 2).
+		x := g.goStrBytesOf(s.X)
+		if g.res.Ranges[s] == borrow.RangeIndex {
+			x = &call{recv: x, head: ".clone", open: "(", close: ")"}
+		}
+		pat = "_"
+		if key != "_" || value != "_" {
+			pat = "(" + key + ", " + value + ")"
+		}
+		iter = &call{recv: x, head: ".runes", open: "(", close: ")"}
 	case isStringType(t):
 		g.rt["runes"] = true
 		x := g.strRef(s.X)

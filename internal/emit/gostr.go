@@ -3,9 +3,9 @@ package emit
 import (
 	_ "embed"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"sort"
-	"strings"
 
 	"github.com/pigfox/gopatina/internal/borrow"
 	"github.com/pigfox/gopatina/internal/subset"
@@ -20,7 +20,10 @@ import (
 var goStrRs string
 
 func init() {
-	rtItems = append(rtItems, rtItem{name: "GoStr", code: goStrRs})
+	rtItems = append(rtItems,
+		rtItem{name: "GoStr", code: goStrRs},
+		rtItem{name: "quote_bytes", deps: []string{"quote", "GoStr"}, code: quoteBytesRs},
+	)
 }
 
 // goStr reports whether v is an rt::GoStr.
@@ -122,12 +125,63 @@ func (g *gen) ownedTo(lhs, rhs []ast.Expr) []node {
 	return ns
 }
 
-// printlnGoStr renders fmt.Println with a GoStr operand: its bytes are
-// written as they are (rt::write_bytes).
-func (g *gen) printlnGoStr(operands []ast.Expr) node {
-	format := strings.Repeat("%v ", len(operands))
-	verbs, _ := subset.ParseFormat(strings.TrimSuffix(format, " ") + "\n")
-	return g.writeBytes(nil, verbs, operands, "println!")
+// anyGoStr reports whether one of operands is a GoStr.
+func (g *gen) anyGoStr(operands []ast.Expr) bool {
+	for _, op := range operands {
+		if g.isGoStr(op) {
+			return true
+		}
+	}
+	return false
+}
+
+// fmtGoStr renders a fmt call with a GoStr operand: its parts as bytes,
+// written as they are (rt::write_bytes), or for Sprint and its kin made
+// into a new GoStr (RFC 0024, step 2).
+func (g *gen) fmtGoStr(writer ast.Expr, verbs []subset.Verb, operands []ast.Expr, macro string) node {
+	n := g.writeBytes(writer, verbs, operands, macro).(*call)
+	if macro != "format!" {
+		return n
+	}
+	g.rt["GoStr"] = true
+	return &call{head: "rt::GoStr::concat", open: "(", close: ")", args: n.args[1:]}
+}
+
+// goStrVerb renders a string printed with %v, %s, %q, %x or %X as bytes.
+func (g *gen) goStrVerb(v subset.Verb, op ast.Expr) node {
+	bytes := &call{recv: g.goStrBytesOf(op), head: ".as_bytes", open: "(", close: ")"}
+	var s node
+	switch v.Verb {
+	case 'q':
+		g.rt["quote_bytes"] = true
+		s = &call{head: "rt::quote_bytes", open: "(", close: ")", args: []node{bytes}}
+	case 'x', 'X':
+		g.rt["hex_bytes"] = true
+		s = &call{head: "rt::hex_bytes", open: "(", close: ")", args: []node{bytes, text(boolLit(v.Verb == 'X')), text("false")}}
+	default:
+		return bytes
+	}
+	return &call{recv: s, head: ".as_bytes", open: "(", close: ")"}
+}
+
+// goStrConcat renders the concatenation of strings xs, each of which may
+// itself be a +, as a new rt::GoStr of their bytes (RFC 0024, step 2).
+func (g *gen) goStrConcat(xs []ast.Expr) node {
+	g.rt["GoStr"] = true
+	var parts []node
+	var walk func(x ast.Expr)
+	walk = func(x ast.Expr) {
+		if b, ok := ast.Unparen(x).(*ast.BinaryExpr); ok && b.Op == token.ADD && g.info.Types[b].Value == nil {
+			walk(b.X)
+			walk(b.Y)
+			return
+		}
+		parts = append(parts, &call{recv: g.goStrBytesOf(x), head: ".as_bytes", open: "(", close: ")"})
+	}
+	for _, x := range xs {
+		walk(x)
+	}
+	return &call{head: "rt::GoStr::concat", open: "(", close: ")", args: []node{&call{head: "&", open: "[", close: "]", args: parts, array: true}}}
 }
 
 // goStrNotes are -explain's notes on the package's GoStrs: how many, and
@@ -151,14 +205,46 @@ func (g *gen) goStrNotes() {
 			from = "a slice that may cut a UTF-8 sequence"
 		case *ast.CallExpr:
 			from = "string(b) of bytes"
+			if !subset.GoStrs(g.pkg).Seeds[x] {
+				from = "a call's result"
+			}
+		case *ast.BinaryExpr:
+			from = "a concatenation"
 		case *ast.Ident:
 			from = x.Name + ", an rt::GoStr"
 		}
-		verb := "holds"
-		if p.Params[v] {
+		if r := p.WhyVar[v]; r != nil {
+			from = "a result of " + p.Results[r] // a multi-value call's
+		}
+		name, verb := v.Name(), "holds"
+		switch {
+		case p.Params[v]:
 			verb = "is passed"
+		case p.Results[v] != "":
+			name, verb = p.Results[v]+"'s result", "returns"
 		}
 		q := g.pkg.Fset.Position(e.Pos())
-		g.notes = append(g.notes, Note{Pos: g.pkg.Fset.Position(v.Pos()), Text: v.Name() + " is an rt::GoStr: it " + verb + " " + from + " (" + itoa(q.Line) + ":" + itoa(q.Column) + ")"})
+		g.notes = append(g.notes, Note{Pos: g.pkg.Fset.Position(v.Pos()), Text: name + " is an rt::GoStr: it " + verb + " " + from + " (" + itoa(q.Line) + ":" + itoa(q.Column) + ")"})
 	}
 }
+
+const quoteBytesRs = `/// Go's strconv.Quote of a string's bytes, which fmt's %q prints: as
+/// quote, with each byte that does not begin a valid UTF-8 sequence
+/// escaped as \xNN.
+pub fn quote_bytes(b: &[u8]) -> String {
+    let mut out = String::from("\"");
+    let mut i = 0;
+    while i < b.len() {
+        let (r, w) = decode_rune(&b[i..]);
+        if r == 0xfffd && w == 1 {
+            out.push_str(&format!("\\x{:02x}", b[i]));
+        } else {
+            let q = quote(std::str::from_utf8(&b[i..i + w]).unwrap());
+            out.push_str(&q[1..q.len() - 1]);
+        }
+        i += w;
+    }
+    out.push('"');
+    out
+}
+`

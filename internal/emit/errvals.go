@@ -1,6 +1,7 @@
 package emit
 
 import (
+	"github.com/pigfox/gopatina/internal/borrow"
 	"go/ast"
 	"go/constant"
 	"go/types"
@@ -100,9 +101,13 @@ func (g *gen) generalCall(ec *subset.ErrCall) {
 	var vals, zeros []string
 	for i, v := range ec.Values {
 		// The callee's result type: _ has none of its own.
-		t := g.info.TypeOf(ec.Call).(*types.Tuple).At(i).Type()
+		r := g.info.TypeOf(ec.Call).(*types.Tuple).At(i)
 		vals = append(vals, pattern(v))
-		zeros = append(zeros, g.zero(t).flat())
+		if g.goStr(r) {
+			zeros = append(zeros, g.goStrType(borrow.Owned)+"::default()") // RFC 0024, step 2
+			continue
+		}
+		zeros = append(zeros, g.zero(r.Type()).flat())
 	}
 	errPat := "_"
 	if ec.Err != nil {

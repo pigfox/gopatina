@@ -110,7 +110,10 @@
 // bytes, leads of a sequence cut short, 0xC0, 0xFF), and slices a word of
 // multibyte characters at random offsets, inside its sequences. It
 // measures, indexes, compares and prints them, and passes them to a
-// function that counts a byte. This part has a random stream of its own.
+// function that counts a byte; it concatenates them, ranges over them,
+// converts them to []byte, and prints them with fmt's %q, %x, %X, %s and
+// %v and through Sprint and Sprintf (RFC 0024, step 2). This part has a
+// random stream of its own.
 //
 // After the n programs, each batch ends with one more, its panic case,
 // numbered first+n: a program of the same kind that then, in most batches,
@@ -1605,4 +1608,15 @@ func (g *gen) bytesUses() {
 	if hi > lo {
 		g.line("fmt.Println(yc[%d], yc[%d:])", g.yr.IntN(hi-lo), g.yr.IntN(hi-lo+1))
 	}
+	// Step 2: range, concatenation, []byte(s) and fmt's verbs.
+	g.line("yj := ys + %q + yc", "+-"[g.yr.IntN(2):][:1])
+	g.line("yj += yw[%d:]", g.yr.IntN(len(w)+1))
+	g.line("for i, r := range yj {")
+	g.depth++
+	g.line("fmt.Print(i, \" \", r, \";\")")
+	g.depth--
+	g.line("}")
+	g.line("fmt.Printf(\"\\n%%q %%x %%X %%s|%%v\\n\", yj, yc, ys, yj, yc)")
+	g.line("yf := fmt.Sprint(ys, %d, yc) + fmt.Sprintf(\"%%q\", yc)", g.yr.IntN(100))
+	g.line("fmt.Println(yf, len(yf), []byte(yc), len([]byte(yj)))")
 }
