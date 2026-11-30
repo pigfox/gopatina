@@ -1,0 +1,263 @@
+# RFC 0022: Generics
+
+- **Status:** Draft
+- **Author(s):** GoPatina contributors
+- **Created:** 2026-11-29
+- **Discussion:** the pull request that adds this file
+- **Supersedes / superseded by:** answers
+  [RFC 0001's open question 6](0001-gopatina.md#open-questions)
+
+## Summary
+
+Patina mode translates Go's type parameters by monomorphization done in Go
+source. Before the checks run, each generic function or type that a program
+instantiates is expanded into one ordinary declaration per instantiation,
+with the type arguments in place of the type parameters, and the package is
+type-checked again. The subset checks, the borrow checker and the emitter
+then see only ordinary Go code, which they already translate exactly. A
+generic declaration that is never instantiated produces no Rust. Step 1
+takes generic functions, step 2 generic types and their methods, and step 3
+the standard library's generic functions that programs call most.
+
+## Motivation
+
+Generics are the largest area of Go that patina mode still refuses
+outright. In the parity corpus, four programs declare or call generic code
+(gotour/generics/index, gotour/generics/list, gobyexample/generics and
+gobyexample/range-over-iterators), and gobyexample/custom-errors calls
+`errors.AsType`, a generic function of the standard library. Every one is
+refused today: "a generic function", "a generic type", "a method on a
+generic type", "an instantiated generic function".
+
+Programs written since Go 1.18 use generics for small helpers like `Index`,
+`Map`, `Filter` and `Max`, and for container types. Code that uses them is
+refused as a whole, even when nothing else in it is outside the subset.
+
+## Guide-level explanation
+
+```go
+func Index[T comparable](s []T, x T) int {
+	for i, v := range s {
+		if v == x {
+			return i
+		}
+	}
+	return -1
+}
+
+func main() {
+	fmt.Println(Index([]int{10, 20, 15, -10}, 15))
+	fmt.Println(Index([]string{"foo", "bar", "baz"}, "hello"))
+}
+```
+
+is translated as if the program had been written
+
+```go
+func Index_int(s []int, x int) int { ... }
+func Index_string(s []string, x string) int { ... }
+
+func main() {
+	fmt.Println(Index_int([]int{10, 20, 15, -10}, 15))
+	fmt.Println(Index_string([]string{"foo", "bar", "baz"}, "hello"))
+}
+```
+
+and becomes
+
+```rust
+fn index_int(s: &[i64], x: i64) -> i64 { ... }
+fn index_string(s: &[String], x: &str) -> i64 { ... }
+```
+
+Each instance is checked and translated like any other function. `Index_int`
+takes `x` by value because an `int` is `Copy`, and `Index_string` borrows
+`x` because a `String` is not. The ownership rules, printing, integer
+wrapping and every other rule already built apply to each instance as they
+apply to hand-written code.
+
+A refusal inside an instance points at the generic source and names the
+instance: `main.go:12:3: ... (in Index[[]byte])`.
+
+## Reference-level explanation
+
+**The expansion** (a new package, `internal/mono`). After `load` has
+type-checked the program, the expansion finds every instantiation from
+`types.Info.Instances` in every package the program translates (RFC 0009).
+It works through them as a worklist: expanding `F[int]` substitutes `int`
+for `T` in the instantiations inside `F`'s body, so `G[T]` there becomes
+`G[int]`, which joins the list. Go rejects instantiation cycles that grow
+without bound, so the list ends.
+
+For each instance, the expansion writes the generic declaration again as Go
+source:
+- each type parameter replaced by its type argument, spelled with
+  `types.TypeString` against the declaring package;
+- the declaration renamed (see Naming);
+- every call or reference to an instance in the program replaced by the
+  new name, with explicit type arguments removed.
+
+The expanded files replace the originals, and the package is type-checked
+again. Each expanded declaration carries a `//line` directive, so positions
+in diagnostics, explain.txt and fma-sites.txt are the generic source's. The
+expansion keeps a map from each instance to its generic declaration and type
+arguments, which diagnostics use to name the instance.
+
+**Constants converted to a type parameter.** In generic code, `T(100)` is not
+a constant: the spec says a conversion of a constant to a type parameter
+gives a non-constant value. Written out for `int8`, `int8(100) + int8(100)`
+would be a constant expression, and an overflow error at compile time. In
+the generic code it wraps at run time. The expansion keeps Go's meaning by
+writing each such conversion as a call of an identity function of the
+instance's own type, `T_int8(100)`, which is not constant. The emitter
+writes the call as its argument, so the Rust shows `100_i8` and its
+arithmetic wraps as all run-time arithmetic does. Other expressions mean the
+same written out as in the generic code. Each needs the type parameter
+through a variable, and a variable is never a constant. Cases that might
+differ need a test against gc each, and the step 1 golden carries them.
+
+**Naming.** An instance is named after its declaration and its type
+arguments, joined by underscores, with each argument written as an
+identifier:
+- `Index[int]` becomes `Index_int`;
+- `Map[string, []int]` becomes `Map_string_slice_int`;
+- `Max[*Node]` becomes `Max_ptr_Node`;
+- a type from another package is prefixed with its package name.
+
+Such a name can collide with a declared name or another instance's name.
+Then, and only then, a number is added (`_2`). Rust's names follow from the
+Go names as they do today (`index_int`). Names are stable: the same program
+gives the same names, in the order of first instantiation in the source.
+
+**Uninstantiated generics.** A generic declaration that the program never
+instantiates produces no Rust, as gc emits no code for it. Go has already
+type-checked it, so it is not checked again. This accepts gotour/generics/list,
+which declares `List[T]` and never uses it.
+
+**What is refused**, by name:
+- a type argument that cannot be written at package level: a type declared
+  inside a function, or a struct type with unexported fields of another
+  package;
+- an instance whose expansion the subset refuses: the refusal is reported
+  at the generic source, with the instance named;
+- generic code in a library's exported API (RFC 0014): a Rust caller would
+  need Rust generics, which this RFC does not emit (decision 1);
+- each later step's features, until that step: generic types and methods
+  before step 2, generic functions of the standard library before step 3.
+
+**The steps' scope.**
+- **Step 1: generic functions.** Constraints are `any`, `comparable`,
+  `cmp.Ordered`, unions of types (`~int | ~float64`), and interfaces with
+  methods. Instantiation is explicit or inferred. The type arguments are
+  any types the subset takes. Corpus: gotour/generics/index,
+  gotour/generics/list (uninstantiated).
+- **Step 2: generic types and methods.** `type List[T any] struct`, its
+  methods and generic type aliases (Go 1.24). gobyexample/generics then
+  moves to its other refusal, the two owners of its linked list's tail
+  (RFC 0017).
+- **Step 3: generic functions of the standard library.** `slices.Index`,
+  `slices.Contains`, `slices.Max`, `slices.Min`, `slices.Reverse`,
+  `maps.Keys` and `maps.Values` where they return slices, `cmp.Compare`,
+  and `errors.AsType`. Each is written in Rust for each instance, as the
+  provided packages are (RFC 0011). gobyexample/custom-errors then moves to
+  its other refusal.
+
+## Decisions
+
+1. **Strategy: monomorphization in Go source (recommended), Rust generics
+   with trait bounds, or substituting types inside each pass.**
+   - Rust generics would keep one function per generic declaration, which
+     is closer to the source to read. But every rule GoPatina has is written
+     for concrete types: printing per static type, integer widths and
+     wrapping, Copy against move, owned pointers and boxes (RFC 0017),
+     interfaces (RFC 0012), NaN rules. They would all need a trait layer in
+     `rt` that does each generically, `rt::GoValue` with printing, zero
+     value, clone and wrapping arithmetic, and each one would need
+     re-proving.
+   - Substituting inside each pass gives the same Rust as expansion, but
+     touches every type query in subset, borrow and emit.
+   - Expansion reuses all of them unchanged. Go's observable behaviour is
+     per instantiation anyway. The cost is code size: one Rust function per
+     instance, as gc's stenciling also produces by GC shape.
+2. **Constants converted to a type parameter: an identity call per
+   instance (recommended), or refusing every such conversion.** Refusing is
+   simpler but refuses common code, such as `var zero T` compared with
+   `T(0)`, or `sum := T(0)`.
+3. **Names: readable names from the type arguments (recommended), or a
+   hash.** The emitted crate is meant to be read. A hash is stable but
+   tells the reader nothing.
+4. **Uninstantiated generic code: emit nothing (recommended), or check it
+   against the subset anyway.** Checking it would refuse programs for code
+   that never runs and has no Rust form.
+5. **Diagnostics: at the generic source with the instance named
+   (recommended), or at the expanded source.** The expanded source is not a
+   file the programmer has.
+6. **Libraries: refuse generic exported API (recommended), or emit Rust
+   generics only there.** Emitting Rust generics only for libraries would
+   bring decision 1's trait layer back for a few APIs. Until a library
+   needs it, the instances its own code uses are translated, and the
+   generic API is refused by name.
+
+## Steps
+
+1. Generic functions, with the expansion, naming, constant conversions and
+   diagnostics. Goldens: instances over ints of several widths (wrapping
+   through `T(c)`), strings, floats (NaN through `==` and `cmp.Ordered`),
+   structs, pointers and interfaces. They also cover nested and recursive
+   instantiation, inferred and explicit type arguments, and an
+   uninstantiated declaration. The program generator gains a generic helper
+   per program, with a stream of its own, called with two type arguments.
+2. Generic types and their methods, and generic type aliases.
+3. The standard library's generic functions listed above.
+
+## Testing
+
+Each step's goldens print every result and must equal Go's output, and no
+existing golden changes. A test expands every golden and parity program
+with generics, type-checks the expansion and compares the positions of its
+diagnostics with the generic source's. The constant-conversion cases each
+have a golden line checked against gc. The negative suite names each
+refusal above. Difftest's generic helpers compare instances against Go on
+every batch.
+
+## Compatibility
+
+Default mode is unchanged. No program patina mode accepts today changes,
+since every program with generic code is refused now. The step 1 refusals
+replace today's four generic refusals with narrower ones.
+
+## Drawbacks
+
+- One Rust function per instance: a generic helper called with ten type
+  arguments is ten functions in the crate. gc's own output has a similar
+  shape.
+- The emitted Rust does not show that `index_int` and `index_string` come
+  from one Go function, except through their names and explain.txt.
+- A second type-check of each package with generic code adds time to a
+  translation. It is bounded by the expanded source's size.
+
+## Prior art
+
+- gc compiles generics by GC-shape stenciling with dictionaries: one body
+  per shape (all pointer types share one), plus a dictionary for what
+  differs. Expansion per type argument is the simplest point on the same
+  line.
+- Rust monomorphizes its own generics after type-checking. Expansion before
+  the checks is the same idea, moved to where GoPatina's checks run.
+- C++ templates are instantiated as source, with errors reported in the
+  template. Decision 5 follows that model, and names the instance where
+  C++'s messages do not.
+
+## Unresolved questions
+
+- Whether step 3 should be done by expanding the standard library's own Go
+  source for those functions (like a program's own generics) instead of
+  writing them in Rust. Their source uses `unsafe` and internal packages in
+  places, so the recommendation is Rust, function by function.
+- How many instances a program may have before translation should warn.
+
+## Future possibilities
+
+- Rust generics for a library's API, when a library needs one (decision 6).
+- Range-over-function iterators (Go 1.23), which are generic in their
+  standard-library form (`iter.Seq[V]`), for gobyexample/range-over-iterators.
