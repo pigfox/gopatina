@@ -1,6 +1,8 @@
 # RFC 0022: Generics
 
-- **Status:** Draft
+- **Status:** Accepted (2026-11-29), with the recommended option on each of
+  the six decisions below and the conditions recorded under them. The
+  coordinator decided for the project lead.
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-29
 - **Discussion:** the pull request that adds this file
@@ -109,9 +111,9 @@ gives a non-constant value. Written out for `int8`, `int8(100) + int8(100)`
 would be a constant expression, and an overflow error at compile time. In
 the generic code it wraps at run time. The expansion keeps Go's meaning by
 writing each such conversion as a call of an identity function of the
-instance's own type, `T_int8(100)`, which is not constant. The emitter
-writes the call as its argument, so the Rust shows `100_i8` and its
-arithmetic wraps as all run-time arithmetic does. Other expressions mean the
+instance's own type, `T_int8(100)`, which is not constant. In Rust it
+is a function marked `#[inline(always)]` (decision 2), and the
+arithmetic on its result wraps as all run-time arithmetic does. Other expressions mean the
 same written out as in the generic code. Each needs the type parameter
 through a variable, and a variable is never a constant. Cases that might
 differ need a test against gc each, and the step 1 golden carries them.
@@ -198,6 +200,54 @@ which declares `List[T]` and never uses it.
    needs it, the instances its own code uses are translated, and the
    generic API is refused by name.
 
+### Decided (the coordinator, 2026-11-29)
+
+Each decision takes its recommended option, with these conditions:
+
+1. **Monomorphization in Go source** (`internal/mono`), then a second
+   type-check and the unchanged pipeline.
+2. **An identity call per instance** for each constant converted to a type
+   parameter, so it stays non-constant as in Go. In the emitted Rust the
+   function is `#[inline(always)]`, and the arithmetic keeps wrapping. A
+   golden line per integer width, `int8` through `uint64`, checks the wrap
+   against gc.
+3. **Readable names**, with `_2` only on a collision.
+   - Names are deterministic: the same program gives the same names on
+     every run and every machine.
+   - They never collide with a user's identifier. The existing collision
+     check covers expanded names too.
+   - A name is capped at about 60 characters. Past that it is a readable
+     prefix plus a short hash.
+4. **Never-instantiated generic declarations emit nothing**, as gc does.
+   go/types still type-checks them, as today, but the subset does not check
+   them.
+5. **Diagnostics at the generic source**, naming the instance
+   (`in Index[[]byte]`).
+6. **A generic exported API of a library is refused by name**, for now.
+   Emitting Rust generics for libraries is future work (Future
+   possibilities).
+
+Conditions on the whole RFC:
+
+- **Instance budget.** A program has at most 512 instances. Past the cap,
+  translation refuses by name, never silently. The debug output reports
+  the instance count.
+- **`comparable` with an interface type argument.** Go panics at run time
+  when it compares a dynamic value that is not comparable, such as a slice
+  in a `map[any]V` key or in `==` of two `any`. The translation keeps that
+  panic exactly or refuses by name. It never compiles into something that
+  behaves otherwise.
+- **Type switches on `T`** (`switch any(v).(type)`) and conversions through
+  `any` in generic bodies are covered by goldens after expansion.
+- **The zero value** (`var zero T`, `*new(T)`) has a golden per kind:
+  numeric, string, pointer, slice, map and struct.
+- **Methods of generic types that satisfy an interface** still dispatch
+  through the interface after expansion. One golden covers it (step 2).
+- **Difftest and progen.** progen gains the generic helper as proposed, a
+  difftest batch runs at each step, and defects stay at 0.
+- **Coverage reporting.** Generics counts as partial only once step 1 lands
+  with its goldens, not at this RFC.
+
 ## Steps
 
 1. Generic functions, with the expansion, naming, constant conversions and
@@ -258,6 +308,7 @@ replace today's four generic refusals with narrower ones.
 
 ## Future possibilities
 
-- Rust generics for a library's API, when a library needs one (decision 6).
+- Rust generics for a library's API (decision 6): future work, when a
+  library needs one. Until then such an API is refused by name.
 - Range-over-function iterators (Go 1.23), which are generic in their
   standard-library form (`iter.Seq[V]`), for gobyexample/range-over-iterators.
