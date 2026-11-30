@@ -1,6 +1,8 @@
 # RFC 0023: Standard packages from their Go source
 
-- **Status:** Draft
+- **Status:** Accepted (2026-11-30), with the recommended option on each of
+  the four decisions below and the conditions recorded under them. The
+  coordinator decided for the project lead.
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-30
 - **Discussion:** the pull request that adds this file
@@ -144,6 +146,44 @@ reached without the rest. It gives 486 diagnostics.
    test vectors and gc's output on the corpus's inputs check it.
    Translating `blockGeneric` from source alone would need its package's
    closure, which the audit rules out.
+
+### Decided (the coordinator, 2026-11-30)
+
+Each decision takes its recommended option, with these conditions:
+
+1. **Per package.** strconv and encoding/base64 are translated from
+   source; flag and crypto/sha256 are provided in Rust.
+2. **The closure rule**, as proposed. "Generic code nothing reaches" is
+   decided by a deterministic reachability pass from main and the exported
+   roots, with the same result on every run. The first call in the reach
+   chain is refused by name.
+3. **Exactness**, as proposed, and also:
+   - shortest round-trip float formatting (`'g'` and precision -1)
+     against gc on a large random float corpus, not only Go's vectors;
+   - ParseFloat of hex floats, of underscores with base 0, and bitSize
+     32 rounding;
+   - ParseInt and ParseUint at every bitSize boundary;
+   - AppendInt and AppendQuote, if they are reached;
+   - progen strconv calls in the difftest at each step, at 0 defects.
+4. **crypto/sha256, provided:** the hash only (`New`, `Write`, `Sum`,
+   `Sum256`, `Size`, `BlockSize`), checked with the FIPS 180-4 vectors and
+   with chunked writes of random lengths against gc.
+
+Conditions on the provided packages, flag and crypto/sha256:
+
+- **The provided API is minimal.** A function not provided is refused by
+  name, never stubbed.
+- **flag** reproduces Go's exact usage text and error messages, and exit
+  status 2, for bad flags and for `-h`. A table of argument vectors tests
+  it against gc. `os.Args` comes with it.
+- **Provided Rust code** is covered 100%, and passes clippy and rustfmt as
+  emitted code does.
+- **No new third-party crate** goes into emitted programs without asking
+  the coordinator first. A hand-written SHA-256 is fine.
+- **docs/compat.md** marks each package "from source" or "provided".
+
+**Order:** the mono alias fix first, then strconv in several runs, then
+encoding/base64, crypto/sha256 and flag.
 
 ## Steps
 
