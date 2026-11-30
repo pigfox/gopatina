@@ -49,7 +49,7 @@ func (a *analyzer) checkHeap(decls []*ast.FuncDecl) {
 		return
 	}
 	unsupported := func(n ast.Node, what string) {
-		d := diag.Errorf(a.pkg.Fset.Position(n.Pos()), "%s is not supported in patina mode yet", what)
+		d := diag.Errorf(a.pkg.Fset.Position(n.Pos()), "%s is not supported in patina mode yet", what).With(a.pkg.InstanceNotes(n.Pos())...)
 		a.report(n.Pos(), d.With("see docs/compat.md for what patina mode supports"))
 	}
 	for _, fd := range decls { // every one has a body (the subset checker)

@@ -1,0 +1,6 @@
+./main.go:5:6: a map type other than a variable's (RFC 0019) is not supported in patina mode yet
+    in Zero[map[string]int]
+    see docs/compat.md for what patina mode supports
+./main.go:6:6: a map variable z not made by make or a map literal where it is declared (a nil map; step 1 of RFC 0019) is not supported in patina mode yet
+    in Zero[map[string]int]
+    see docs/compat.md for what patina mode supports

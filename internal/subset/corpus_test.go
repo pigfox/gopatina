@@ -1,6 +1,7 @@
 package subset
 
 import (
+	"errors"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -38,6 +39,10 @@ func TestGoldenPrograms(t *testing.T) {
 func TestRejectPrograms(t *testing.T) {
 	for _, dir := range corpus(t, "reject") {
 		pkg, err := load.Dir(dir, dir)
+		var de *diag.Error
+		if errors.As(err, &de) {
+			continue // refused as it loads (RFC 0022: package mono)
+		}
 		if err != nil {
 			t.Fatal(err)
 		}

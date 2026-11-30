@@ -340,6 +340,15 @@ func merge(pkgs []*Package, main *Package) *Package {
 			m.Src[k] = v
 		}
 		mergeInfo(m.Info, p.Info)
+		if p.Generics != nil {
+			if m.Generics == nil {
+				m.Generics = &Generics{Identities: map[string]bool{}}
+			}
+			m.Generics.Instances = append(m.Generics.Instances, p.Generics.Instances...)
+			for n := range p.Generics.Identities {
+				m.Generics.Identities[n] = true
+			}
+		}
 	}
 	keep, via := reach(pkgs, main, m.Info)
 	m.Via = via
@@ -363,6 +372,7 @@ func newInfo() *types.Info {
 		Implicits:  map[ast.Node]types.Object{},
 		Selections: map[*ast.SelectorExpr]*types.Selection{},
 		Scopes:     map[ast.Node]*types.Scope{},
+		Instances:  map[*ast.Ident]types.Instance{},
 	}
 }
 
@@ -570,6 +580,11 @@ func filtered(f *ast.File, keep map[ast.Node]bool, info *types.Info) *ast.File {
 // checkWith parses and type-checks the files of one package of a program,
 // as import path path, with fset and imp shared by the program's packages.
 func checkWith(dir, cwd, path, goVersion string, srcs map[string][]byte, fset *token.FileSet, imp types.Importer) (*Package, error) {
+	return checkWithFiles(dir, cwd, path, goVersion, srcs, fset, imp, false)
+}
+
+// checkWithFiles is checkWith, of files already expanded (RFC 0022) or not.
+func checkWithFiles(dir, cwd, path, goVersion string, srcs map[string][]byte, fset *token.FileSet, imp types.Importer, expanded bool) (*Package, error) {
 	pkg := &Package{Dir: dir, GoVersion: goVersion, Fset: fset, Src: srcs, Info: newInfo(), Sizes: targetSizes()}
 	var paths []string
 	for p := range srcs {
@@ -601,6 +616,11 @@ func checkWith(dir, cwd, path, goVersion string, srcs map[string][]byte, fset *t
 	pkg.Types, _ = conf.Check(path, fset, pkg.Files, pkg.Info)
 	if len(diags) > 0 {
 		return nil, &diag.Error{Dir: cwd, Diags: diags}
+	}
+	if !expanded {
+		return expand(pkg, cwd, func(srcs map[string][]byte) (*Package, error) {
+			return checkWithFiles(dir, cwd, path, goVersion, srcs, fset, imp, true)
+		})
 	}
 	return pkg, nil
 }

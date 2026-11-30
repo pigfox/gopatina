@@ -10,6 +10,16 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Generic functions, step 1 of RFC 0022.** Each instantiation of a
+  program's generic function is written out as an ordinary Go function and
+  type-checked again (`internal/mono`), then translated like any other.
+  Constraints are `any`, `comparable`, `cmp.Ordered`, unions and method
+  sets, and type arguments may be inferred or explicit. A constant
+  converted to a type parameter stays a run-time value, as in Go, so it
+  wraps in a narrow type. Refusals inside an instance name it, and
+  `-explain` lists the instances. A generic function nothing instantiates
+  gives no Rust. The program generator gains a generic function per
+  program. Go Tour's generics/index and generics/list now match.
 - **Views of a slice's array, step 2 of RFC 0021.** `t := s[i:j]` of a
   slice whose capacity or nil-ness the program observes keeps the slice in
   a second variable as an `rt::View`. That is a shared borrow of `s`'s

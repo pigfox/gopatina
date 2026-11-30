@@ -1,6 +1,7 @@
 package borrow
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -32,6 +33,10 @@ func programs(t *testing.T, kind string) []string {
 func run(t *testing.T, dir string) (explain, errs string) {
 	t.Helper()
 	pkg, err := load.Dir(dir, dir)
+	var de *diag.Error
+	if errors.As(err, &de) && strings.Contains(err.Error(), "is not supported in patina mode") {
+		return "", err.Error() + "\n" // refused as it loads (RFC 0022: package mono)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

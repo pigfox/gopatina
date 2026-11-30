@@ -1,0 +1,6 @@
+./main.go:9:1: a labeled statement is not supported in patina mode yet
+    in Find[int]
+    see docs/compat.md for what patina mode supports
+./main.go:9:1: a labeled statement is not supported in patina mode yet
+    in Find[string]
+    see docs/compat.md for what patina mode supports

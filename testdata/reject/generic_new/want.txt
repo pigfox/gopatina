@@ -1,0 +1,6 @@
+./main.go:6:10: the new built-in is not supported in patina mode yet
+    in Zero[int]
+    see docs/compat.md for what patina mode supports
+./main.go:6:10: the new built-in is not supported in patina mode yet
+    in Zero[string]
+    see docs/compat.md for what patina mode supports

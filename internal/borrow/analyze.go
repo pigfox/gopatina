@@ -348,7 +348,7 @@ func (a *analyzer) allParams(fn *Func) []*Param {
 }
 
 func (a *analyzer) errorf(pos token.Pos, format string, args ...any) diag.Diagnostic {
-	return diag.Errorf(a.pkg.Fset.Position(pos), format, args...)
+	return diag.Errorf(a.pkg.Fset.Position(pos), format, args...).With(a.pkg.InstanceNotes(pos)...)
 }
 
 // report records an error, once per position.

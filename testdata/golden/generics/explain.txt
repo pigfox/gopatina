@@ -1,0 +1,17 @@
+./main.go:12:26: parameter s is a shared borrow: Index_int only reads it
+./main.go:12:26: parameter s is a shared borrow: Index_string only reads it
+./main.go:12:33: parameter x is a shared borrow: Index_string only reads it
+./main.go:12:26: parameter s is a shared borrow: Index_float64 only reads it
+./main.go:12:26: parameter s is a shared borrow: Index_Point only reads it
+./main.go:12:26: parameter s is a shared borrow: Index_any only reads it
+./main.go:12:33: parameter x is a shared borrow: Index_any only reads it
+./main.go:22:25: parameter a is owned: Max_string keeps it
+./main.go:22:28: parameter b is owned: Max_string keeps it
+./main.go:54:26: parameter s is a shared borrow: Count_string only reads it
+./main.go:54:33: parameter x is a shared borrow: Count_string only reads it
+./main.go:57:16: copied v into a composite literal: v is borrowed, so its value cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:54:26: parameter s is a shared borrow: Count_int only reads it
+./main.go:65:18: parameter v is a shared borrow: Kind_string only reads it
+./main.go:79:19: parameter v is a shared borrow: AsInt_string only reads it
+./main.go:96:23: parameter xs is a shared borrow: Join_Celsius only reads it
+./main.go:110:6: pointers of type *Point are never shared: each has one owner (RFC 0016)

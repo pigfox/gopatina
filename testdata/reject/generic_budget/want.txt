@@ -1,0 +1,2 @@
+./main.go:9:18: a program with more than 512 instances of generic functions (RFC 0022) is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
