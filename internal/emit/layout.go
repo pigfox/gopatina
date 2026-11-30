@@ -206,6 +206,11 @@ func lay(n node, col, ind int) string {
 // (such as ";" or " {").
 func layWith(n node, col, ind, suffix int) string {
 	f := n.flat()
+	if c, ok := n.(*call); ok {
+		if lit, links := structChain(c); lit != nil {
+			return structChainBroken(lit, links, ind, suffix) // issue #254
+		}
+	}
 	if c, ok := n.(*call); fits(n, f, col, suffix) || (ok && len(c.args) == 0 && !longChain(c)) {
 		return f // a call without arguments has nothing to break
 	}
@@ -226,6 +231,9 @@ func layBroken(n node, col, ind, suffix int) string {
 		}
 		return n.prefix + layBroken(n.x, col+len(n.prefix), ind, suffix)
 	case *call:
+		if lit, links := structChain(n); lit != nil {
+			return structChainBroken(lit, links, ind, suffix)
+		}
 		if root, links := chainOf(n); len(links) >= 2 {
 			return chainBroken(root, links, ind)
 		}
@@ -247,6 +255,9 @@ func fits(n node, f string, col, suffix int) bool {
 	switch n := n.(type) {
 	case *call:
 		if longChain(n) {
+			return false
+		}
+		if lit, _ := structChain(n); lit != nil {
 			return false
 		}
 		w := len(joinFlat(n.args))
@@ -489,6 +500,35 @@ func chainBroken(root node, links []*call, ind int) string {
 			b.WriteString(pad)
 		}
 		b.WriteString(l.flat())
+	}
+	return b.String()
+}
+
+// structChain returns the struct literal c's method chain starts from,
+// B { .. }.get(), with the chain's links, when the literal is too wide to
+// stay on one line, so that rustfmt breaks it; else nil.
+func structChain(c *call) (*structLit, []*call) {
+	root, links := chainOf(c)
+	lit, ok := root.(*structLit)
+	if !ok || len(links) == 0 || fits(lit, lit.flat(), 0, 0) {
+		return nil, nil
+	}
+	return lit, links
+}
+
+// structChainBroken renders a chain from a broken struct literal as
+// rustfmt does: the literal over lines, then each link on its own line at
+// the literal's indent, laid out as a call of its own; the last is
+// followed by suffix.
+func structChainBroken(lit *structLit, links []*call, ind, suffix int) string {
+	var b strings.Builder
+	b.WriteString(lit.broken(ind))
+	for i, l := range links {
+		last := 0
+		if i == len(links)-1 {
+			last = suffix
+		}
+		b.WriteString("\n" + strings.Repeat(" ", ind) + layWith(l, ind, ind, last))
 	}
 	return b.String()
 }
