@@ -305,6 +305,9 @@ func (g *gen) builtin(e *ast.CallExpr, name string) node {
 		return &call{recv: g.chanRef(e.Args[0]), head: ".cap", open: "(", close: ")"} // of a channel
 	case "close":
 		return &call{recv: g.chanRef(e.Args[0]), head: ".close", open: "(", close: ")"}
+	case "copy":
+		g.rt["copy"] = true // RFC 0021, step 3b
+		return &call{head: "rt::copy", open: "(", close: ")", args: []node{g.mutRef(e.Args[0]), g.ref(e.Args[1])}}
 	case "min", "max":
 		// Go's min/max take two or more arguments; Rust's take two, so
 		// fold from the left. Naming the type keeps an all-constant call
@@ -519,6 +522,11 @@ func (g *gen) std(e *ast.CallExpr, name string) node {
 		return &call{head: "std::process::exit", open: "(", close: ")", args: []node{code}}
 	case "slices.Clone", "bytes.Clone":
 		return method(g.sliceRef(a[0]), "to_vec")
+	case "slices.Equal":
+		// Rust's == of slices, of numbers, bools and strings: Go's (RFC
+		// 0021, step 3b).
+		whole := func(e ast.Expr) node { return atom{paren(g.sliceRef(e), precPostfix) + "[..]", precPostfix} }
+		return &binary{op: "==", l: whole(a[0]), r: whole(a[1]), p: precCmp, nonAssoc: true}
 	case "time.Sleep":
 		return g.sleep(a[0]) // RFC 0002, step 1
 	case "time.NewTimer": // time.After is a timer's channel (timerChan)
@@ -874,6 +882,10 @@ func (g *gen) verb(v subset.Verb, e ast.Expr) (spec string, arg node, lit string
 		arg = &call{head: "rt::Slice", open: "(", close: ")", args: []node{g.ref(e)}}
 	case isSlice(t):
 		g.rt["Slice"] = true
+		if inner, ok := t.Underlying().(*types.Slice).Elem().Underlying().(*types.Slice); ok {
+			g.rt["show_vec"] = true // [[e1 e2] [e3]] (RFC 0021, step 3b)
+			t = inner
+		}
 		switch g.rustType(t.Underlying().(*types.Slice).Elem()) {
 		case "i8", "i16", "u16", "u32", "u64":
 			g.rt["show_ints"] = true

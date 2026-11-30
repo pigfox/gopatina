@@ -810,6 +810,10 @@ func (c *checker) expr(e ast.Expr) {
 			c.exprs([]ast.Expr{e.Low, e.High}) // s = s[i:j] (RFC 0021, step 1)
 			return
 		}
+		if GoSlices(c.pkg).ViewExprs[e] {
+			c.exprs([]ast.Expr{e.Low, e.High, e.Max}) // a view, also of an array (RFC 0021, step 3b)
+			return
+		}
 		if GoSlices(c.pkg).Of(c.pkg.Info, e.X) {
 			return // refused by checkGoSlices
 		}
@@ -1049,7 +1053,43 @@ func (c *checker) stdCall(e *ast.CallExpr, name string) {
 		if what := sortProblem(c.pkg.Info, e, name); what != "" {
 			c.unsupported(e, what)
 		}
+	case name == "slices.Equal":
+		if what := elemsProblem(c.pkg.Info, e, name); what != "" {
+			c.unsupported(e, what)
+		}
 	}
+}
+
+// elemsProblem checks a call of name on slices: their elements are
+// numbers, booleans or strings, which Rust's == compares as Go's does (a
+// NaN equal to nothing).
+func elemsProblem(info *types.Info, e *ast.CallExpr, name string) string {
+	for _, a := range e.Args {
+		if elem := info.Types[a].Type.Underlying().(*types.Slice).Elem(); !goSliceElem(elem) {
+			return fmt.Sprintf("%s of a slice of %s (patina mode compares numbers, booleans and strings)", name, elem)
+		}
+	}
+	return ""
+}
+
+// copyProblem checks copy(dst, src) (RFC 0021, step 3b): two slice
+// variables, of numbers, booleans or strings, not the same one.
+func copyProblem(info *types.Info, e *ast.CallExpr) string {
+	dst, ok1 := ast.Unparen(e.Args[0]).(*ast.Ident)
+	src, ok2 := ast.Unparen(e.Args[1]).(*ast.Ident)
+	if !ok1 || !ok2 {
+		return "the copy built-in of other than two slice variables"
+	}
+	if info.Uses[dst] == info.Uses[src] {
+		return "the copy built-in of a slice into itself"
+	}
+	if _, ok := info.Types[src].Type.Underlying().(*types.Slice); !ok {
+		return "the copy built-in from a string"
+	}
+	if elem := info.Types[dst].Type.Underlying().(*types.Slice).Elem(); !goSliceElem(elem) {
+		return fmt.Sprintf("the copy built-in of a slice of %s (patina mode copies numbers, booleans and strings)", elem)
+	}
+	return ""
 }
 
 // sortProblem checks slices.Sort(s) or slices.IsSorted(s): s holds
@@ -1200,6 +1240,12 @@ func (c *checker) builtin(e *ast.CallExpr, name string) {
 			return
 		}
 		c.exprs(e.Args)
+	case "copy":
+		if what := copyProblem(info, e); what != "" {
+			c.unsupported(e, what)
+			return
+		}
+		c.exprs(e.Args)
 	case "clear":
 		c.unsupported(e, fmt.Sprintf("the %s built-in (Go 1.21)", name))
 	default:
@@ -1340,6 +1386,9 @@ func (c *checker) printProblem(t types.Type) string {
 		}
 		if isPrintableBasic(s.Elem()) {
 			return ""
+		}
+		if inner, ok := s.Elem().Underlying().(*types.Slice); ok && isPrintableBasic(inner.Elem()) && PrintMethod(s.Elem()) == nil {
+			return "" // [[e1 e2] [e3]] (RFC 0021, step 3b)
 		}
 	}
 	if _, ok := t.Underlying().(*types.Struct); ok {

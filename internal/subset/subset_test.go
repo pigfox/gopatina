@@ -126,6 +126,7 @@ func main() {
 	s := []int{1, 2}
 	s = append(s, 3)
 	s = slices.Clone(s)
+	fmt.Println(slices.Equal(s, s), [][]int{{1}, {2, 3}})
 	b := bytes.Clone([]byte("x"))
 	b = append(b, "yz"...)
 	var none []int = nil
@@ -290,7 +291,12 @@ func TestRejected(t *testing.T) {
 		{"address after go", "package main\nimport \"fmt\"\nfunc f(n int) {}\nfunc r(n int) int { return n }\nfunc main() { x := 1; c := make(chan int); go func() { c <- x }(); p := &x; fmt.Println(<-c, *p) }\n", "changing x after starting a goroutine that uses it (the goroutine has its own copy; RFC 0002, decision 3) is not supported"},
 		{"cap slice", "package main\nimport \"fmt\"\nfunc f(n int) {}\nfunc r(n int) int { return n }\nfunc main() { var s struct{ f []int }; fmt.Println(cap(s.f)) }\n", "the cap built-in of a value other than a channel is not supported"},
 		{"go literal result", "package main\nimport \"fmt\"\nfunc main() { c := make(chan int); go func() int { c <- 1; return 1 }(); fmt.Println(<-c) }\n", "a goroutine's function literal with parameters or results (step 1 of RFC 0002) is not supported"},
-		{"copy builtin", "package main\nimport \"fmt\"\nfunc main() { a, b := []int{1}, []int{2}; copy(a, b); fmt.Println(a) }\n", "the copy built-in is not supported"},
+		{"copy builtin", "package main\nimport \"fmt\"\nfunc main() { a, b := []int{1}, []int{2}; copy(a[1:], b); fmt.Println(a) }\n", "the copy built-in of other than two slice variables is not supported"},
+		{"copy into itself", "package main\nimport \"fmt\"\nfunc main() { a := []int{1}; copy(a, a); fmt.Println(a) }\n", "the copy built-in of a slice into itself is not supported"},
+		{"copy from a string", "package main\nimport \"fmt\"\nfunc main() { a, s := []byte{1}, \"x\"; copy(a, s); fmt.Println(a) }\n", "the copy built-in from a string is not supported"},
+		{"copy of structs", "package main\nimport \"fmt\"\ntype P struct{ X int }\nfunc main() { a, b := []P{{1}}, []P{{2}}; copy(a, b); fmt.Println(len(a)) }\n", "the copy built-in of a slice of main.P (patina mode copies numbers, booleans and strings) is not supported"},
+		{"print slices of slices of structs", "package main\nimport \"fmt\"\ntype P struct{ X int }\nfunc main() { fmt.Println([][]P{{{1}}}) }\n", "printing a value of type [][]main.P is not supported"},
+		{"slices.Equal of structs", "package main\nimport (\n\t\"fmt\"\n\t\"slices\"\n)\ntype P struct{ X int }\nfunc main() { a := []P{{1}}; fmt.Println(slices.Equal(a, a)) }\n", "slices.Equal of a slice of main.P (patina mode compares numbers, booleans and strings) is not supported"},
 		{"changed loop var in body", "package main\nimport \"fmt\"\nfunc main() { c := make(chan int, 3); for i := 0; i < 3; i++ { go func() { c <- i }(); i++ }; fmt.Println(<-c) }\n", "changing i after starting a goroutine that uses it (the goroutine has its own copy; RFC 0002, decision 3) is not supported"},
 		{"changed range var in body", "package main\nimport \"fmt\"\nfunc main() { c := make(chan int, 3); for _, x := range []int{1, 2} { go func() { c <- x }(); x = 5 }; fmt.Println(<-c) }\n", "changing x after starting a goroutine that uses it (the goroutine has its own copy; RFC 0002, decision 3) is not supported"},
 		{"waitgroup literal", "package main\nimport (\"fmt\"; \"sync\")\nfunc main() { wg := sync.WaitGroup{}; wg.Wait(); fmt.Println() }\n", "a WaitGroup wg other than var wg sync.WaitGroup (step 1b of RFC 0002) is not supported"},

@@ -30,12 +30,17 @@ var viewRs string
 //go:embed slice3.rs
 var slice3Rs string
 
+//go:embed arrayview.rs
+var arrayViewRs string
+
 func init() {
 	rtItems = append(rtItems,
 		rtItem{name: "grow_cap", code: sizeClassesRs + "\n" + growCapRs},
 		rtItem{name: "GoSlice", deps: []string{"grow_cap", "make_check"}, code: goSliceRs},
 		rtItem{name: "View", deps: []string{"GoSlice"}, code: viewRs},
 		rtItem{name: "ViewMut", deps: []string{"View"}, code: slice3Rs},
+		rtItem{name: "ArrayView", deps: []string{"ViewMut"}, code: arrayViewRs},
+		rtItem{name: "copy", code: copyRs},
 	)
 }
 
@@ -100,6 +105,15 @@ func (g *gen) goSliceInit(v *types.Var, e ast.Expr) node {
 			g.rt["ViewMut"] = true
 			head = strings.Replace(head, "view", "view3", 1)
 		}
+		if _, ok := g.typeOf(x.X).Underlying().(*types.Array); ok {
+			// A view of an array (step 3b).
+			g.rt["ArrayView"] = true
+			arr := g.ref(x.X)
+			if strings.HasSuffix(head, "_mut") {
+				arr = g.mutRef(x.X)
+			}
+			return &call{head: "rt::array" + strings.Replace(head, ".", "_", 1), open: "(", close: ")", args: append([]node{arr}, g.window(x)...)}
+		}
 		return &call{recv: g.value(x.X), head: head, open: "(", close: ")", args: g.window(x)}
 	}
 	if c, ok := ast.Unparen(e).(*ast.CallExpr); ok && len(c.Args) == 3 {
@@ -143,3 +157,14 @@ func (g *gen) goSliceNil(e *ast.BinaryExpr) node {
 	}
 	return n
 }
+
+// copyRs is copy(dst, src) of slices (RFC 0021, step 3b): as many
+// elements as both have, the count returned, as Go's copy.
+const copyRs = `/// copy(dst, src): the first min(len(dst), len(src)) elements of src into
+/// dst, and their count.
+pub fn copy<T: Clone>(dst: &mut [T], src: &[T]) -> i64 {
+    let n = dst.len().min(src.len());
+    dst[..n].clone_from_slice(&src[..n]);
+    n as i64
+}
+`

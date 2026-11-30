@@ -3,8 +3,8 @@
 - **Status:** Accepted (2026-11-28), with the recommended option on each of
   the six decisions below and the conditions recorded under them. The
   coordinator decided for the project lead. Steps 1 and 2 are built, and
-  step 3 in part (see "Step 1 as built", "Step 2 as built" and "Step 3a
-  as built" below).
+  step 3 in part (see "Step 1 as built", "Step 2 as built", "Step 3a as
+  built" and "Step 3b as built" below).
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-28
 - **Discussion:** the pull request that adds this file
@@ -328,6 +328,48 @@ exclusive views. 3b takes slice expressions passed to functions generally
 - **Byte-identical.** No golden before this step changed. The golden
   `goslice_step3` ends in a three-index panic, matched with Go's
   message and exit status.
+
+### Step 3b as built
+
+3b targets the corpus programs that were left one step from matching.
+It takes:
+- views of arrays;
+- the slice assignments, `copy` and `slices.Equal` that gobyexample/slices
+  needs.
+
+Slice expressions passed to functions generally, and writing through a
+parameter, are left for a later run.
+
+- **Views of arrays.** `t := a[i:j]` (or three-index) of a local array of
+  numbers, bools or strings is a view whose backing array is the array's
+  elements (`rt::array_view`, `array_view_mut`, `array_view3`,
+  `array_view3_mut`; item `ArrayView`). It follows every rule of step 2
+  and 3a: a change of the array while a view is used is refused, and so
+  is any use of it while a view written through is used. A view of a
+  package-level array, of a field, or of an array of other elements is
+  refused as before.
+- **Declarations and assignments.** A view may be declared with
+  `var t []T = s[i:j]`. It may be viewed again from the slice it views,
+  `t = s[i:j]`, which is its new window on the same array. A GoSlice may
+  be assigned `make(...)` or a literal, a change of it like any other.
+- **copy and slices.Equal.** `copy(dst, src)` of two different slice
+  variables of numbers, bools or strings is `rt::copy`, Go's count
+  included. The borrow checker records it as a change of `dst`. A view as
+  `dst` is a view written through, and a parameter that takes views is
+  refused as `dst`. `slices.Equal` of such slices is Rust's `==`, which
+  compares them as Go does, a NaN equal to nothing.
+- **Slices of slices** of printable values print as Go's `%v` does,
+  through a `Show` for `Vec` that only programs printing one include.
+- **A fix to step 3a.** A view's borrow lasts to the end of the statement
+  of its last use, as Rust's does there. So `fmt.Println(w, s)`, with `w`
+  written through, refuses the use of `s` by name, where 3a let the
+  program through to rustc (`view_mut_same_statement`).
+- **Corpus.** gobyexample/slices and Go Tour moretypes/slices now match.
+  moretypes/slices-pointers stays refused, by name: it writes through one
+  view of an array while another is still used, which no borrow can
+  express.
+- **Byte-identical.** No golden before this step changed. The new runtime
+  is in items of its own.
 
 ## Testing
 

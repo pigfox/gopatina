@@ -10,6 +10,16 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Views of arrays, copy and slices.Equal, step 3b of RFC 0021.** A view
+  may be of a local array, `t := primes[1:4]`, or declared with
+  `var t []T = s[i:j]`. A view may be viewed again from its slice, and a
+  slice may be assigned `make(...)` or a literal. `copy(dst, src)` and
+  `slices.Equal` work on slices of numbers, bools and strings, and slices
+  of slices print as Go prints them. A view written through now lasts to
+  the end of the statement of its last use, so a use of the slice later
+  in that statement is refused by name, as Rust would refuse it; step 3a
+  let it through to rustc. gobyexample/slices and Go Tour's
+  moretypes/slices now match.
 - **Three-index slices and views written through, step 3a of RFC 0021.**
   `s = s[i:j:k]` and `t := s[i:j:k]` end a slice's capacity at `k`, with
   Go's panics. A view written through while nothing else uses the

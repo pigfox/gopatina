@@ -2610,6 +2610,24 @@ impl Show for f64 {
 `,
 	},
 	{
+		name: "show_vec",
+		deps: []string{"Show"},
+		code: `/// A slice printed with Go's %v inside another: [e1 e2 ...].
+impl<T: Show> Show for Vec<T> {
+    fn show(&self, out: &mut String) {
+        out.push('[');
+        for (i, x) in self.iter().enumerate() {
+            if i > 0 {
+                out.push(' ');
+            }
+            x.show(out);
+        }
+        out.push(']');
+    }
+}
+`,
+	},
+	{
 		name: "show_array",
 		deps: []string{"Show"},
 		code: `/// An array printed with Go's %v: [e1 e2 ...], each element by its %v.

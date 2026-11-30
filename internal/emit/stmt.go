@@ -1099,6 +1099,11 @@ func (g *gen) assign(s *ast.AssignStmt) {
 			g.reslice(l, x) // RFC 0021
 			return
 		}
+		if p := subset.GoSlices(g.pkg); p.Assigns[s] || p.ViewAssigns[s] {
+			// s = make(...), s = []T{...} or t = s[i:j] again (step 3b)
+			g.stmtLine(g.varName(g.localVar(l.(*ast.Ident)))+" = ", g.goSliceInit(g.localVar(l.(*ast.Ident)), r), ";")
+			return
+		}
 		if id, ok := l.(*ast.Ident); ok {
 			if id.Name == "_" {
 				g.stmtLine("let _ = ", g.value(r), ";")

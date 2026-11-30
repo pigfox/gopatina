@@ -85,7 +85,7 @@ func TestGoSlicesSelective(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := len(GoSlices(pkg).Vars); n > 0 && !strings.HasSuffix(dir, "/goslices") && !strings.HasSuffix(dir, "/goslice_views") && !strings.HasSuffix(dir, "/goslice_step3") {
+		if n := len(GoSlices(pkg).Vars); n > 0 && !strings.HasPrefix(filepath.Base(dir), "goslice") {
 			t.Errorf("%s: %d GoSlices", dir, n)
 		}
 	}
@@ -164,7 +164,8 @@ func TestGoSlicesRejected(t *testing.T) {
 		{"three-index", "s := []int{1}; _ = s[0:1:1]; _ = cap(s)", "a slice expression other than s = s[i:j], s = s[i:j:k] and t := s[i:j] (step 3b) of s, " + obs},
 		{"append of another", "s := []int{1}; t := []int{2}; s = append(t, 1); _ = cap(s); _ = cap(t)", "an append other than s = append(s, x, ...) of t, " + obs},
 		{"nil declared", "var s []int = nil; _ = cap(s)", "a declaration other than var s []T, a literal or make of s, " + obs},
-		{"assigned", "s := []int{1}; t := []int{2}; s = t; _ = cap(s); _ = cap(t)", "an assignment other than s = s[i:j] and s = append(s, x, ...) of s, " + obs},
+		{"assigned", "s := []int{1}; t := []int{2}; s = t; _ = cap(s); _ = cap(t)", "an assignment other than s = s[i:j], s = append(s, x, ...), s = make(...) and s = []T{...} of s, " + obs},
+		{"assigned make", "var s []int; s = make([]int, 2); s = []int{3}; _ = cap(s)", ""},
 		{"assigned from", "s := []int{1}; t := []int{2}; t = s; _ = cap(s); _ = cap(t)", "a use other than len, cap"},
 		{"stack", "var s []int; s = append(s, 1); println(cap(s))", "an append to a slice whose capacity the program observes and that gc keeps on the stack, where the capacity follows gc's stack buffers (RFC 0021, decision 6), is not supported"},
 	}
@@ -218,7 +219,7 @@ func TestGoSliceViews(t *testing.T) {
 		{"variadic", "t := s[:1]; many(t)\n}\nfunc many(x ...[]int) {", "passing it to a variadic parameter of t, " + obs},
 		{"element of a view of a view written", "t := s[:2]; u := t[:1]; u[0] = 1", "a change through a view of a view or of a parameter (step 3 writes through a view of the slice itself) of u, " + obs},
 		{"element address", "t := s[:1]; p := &t[0]; _ = p", "the address of an element of a view of an array of t, " + obs},
-		{"parameter written", "t := s[:1]; change(t)\n}\nfunc change(x []int) { x[0] = 1", "a change through a parameter that takes views (step 3b) of x, " + obs},
+		{"parameter written", "t := s[:1]; change(t)\n}\nfunc change(x []int) { x[0] = 1", "a change through a parameter that takes views of x, " + obs},
 		{"three-index", "t := s[:1]; _ = t[0:1:1]", "a reslice of a view of an array other than u := t[i:j] (step 3b) of t, " + obs},
 		{"resliced view", "t := s[:1]; t = t[1:]", "a reslice of a view of an array other than u := t[i:j] (step 3b) of t, " + obs},
 		// Step 3: three indexes, and views written through.
@@ -230,7 +231,21 @@ func TestGoSliceViews(t *testing.T) {
 		{"another view", "t := s[:2]; w := s[1:3]; w[0] = 5; _ = cap(t)", "a view of s written through while t, another view of its array, is still used (RFC 0021, step 3), is not supported"},
 		{"of a view", "t := s[:3]; w := t[1:]; w[0] = 1", "a change through a view of a view or of a parameter"},
 		{"viewed again", "w := s[1:3]; w[0] = 5; u := w[:1]; _ = u", "a view of a view written through (step 3b) of w, " + obs},
-		{"assigned", "t := s[:1]; t = s; _ = cap(t)", "an assignment to a view of an array of t, " + obs},
+		{"assigned", "t := s[:1]; t = s; _ = cap(t)", "an assignment to a view of an array other than t = s[i:j] of the slice it views of t, " + obs},
+		// Step 3b.
+		{"viewed again", "t := s[:1]; t = s[1:]; fmt.Println(t)", ""},
+		{"viewed again from another", "o := []int{1}; t := s[:1]; t = o[:]; _ = cap(o); fmt.Println(t)", "an assignment to a view of an array other than t = s[i:j] of the slice it views of t, " + obs},
+		{"var view", "var t []int = s[1:]; fmt.Println(cap(t))", ""},
+		{"view of an array", "a := [3]int{1, 2, 3}; t := a[1:]; var u []int = a[:2:3]; fmt.Println(cap(t), cap(u))", ""},
+		{"array written through", "a := [3]int{1, 2, 3}; w := a[1:]; w[0] = 5; fmt.Println(a)", ""},
+		{"view of a package-level array", "_ = cap(s); t := pa[1:]; fmt.Println(t)\n}\nvar pa = [2]int{1, 2}\nfunc never() {", "a slice expression (s[i:j]) is not supported"},
+		{"view of a string", "x := \"abc\"; t := x[1:]; fmt.Println(t)", ""},
+		{"view of a field", "type Q struct{ a [2]int }; q := Q{}; t := q.a[:]; fmt.Println(t)", "a slice expression (s[i:j]) is not supported"},
+		{"view of an array of structs", "type P struct{ X int }; a := [1]P{{1}}; t := a[:]; fmt.Println(len(t))", "a slice expression (s[i:j]) is not supported"},
+		{"array changed", "a := [3]int{1, 2, 3}; t := a[1:]; a[0] = 5; fmt.Println(t)", "a change of a while t, a view of its array, is still used (RFC 0021, step 2)"},
+		{"copied into", "t := s[:2]; copy(t, s[1:]); _ = cap(t)", "the copy built-in of other than two slice variables"},
+		{"copy into a view", "w := s[:1]; o := []int{9}; copy(w, o); fmt.Println(w, cap(o))", ""},
+		{"copy into a parameter", "x := s[:1]; cp(x)\n}\nfunc cp(x []int) { o := []int{1}; copy(x, o); _ = cap(x)", "copying into a parameter that takes views of x, " + obs},
 		{"copied", "t := s[:1]; var u []int; u = t; _ = u", "copying a view of an array into another variable of t, " + obs},
 		{"literal parameter viewed", "f := func(x []int) { u := x[:1]; _ = cap(u) }; _ = f", "a parameter of a function literal of x, a slice whose capacity or nil-ness the program observes (RFC 0021, step 1)"},
 		{"captured", "t := s[:1]; f := func() { _ = cap(t) }; f()", "a view of an array used in a function literal of t, " + obs},

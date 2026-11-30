@@ -1,2 +1,2 @@
-./main.go:7:2: a change through a parameter that takes views (step 3b) of x, a slice whose capacity or nil-ness the program observes (RFC 0021, step 2), is not supported in patina mode yet
+./main.go:7:2: a change through a parameter that takes views of x, a slice whose capacity or nil-ness the program observes (RFC 0021, step 2), is not supported in patina mode yet
     see docs/compat.md for what patina mode supports

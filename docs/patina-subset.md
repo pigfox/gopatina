@@ -324,7 +324,19 @@ in Go's order. A view written through, `t[i] = x` or `t[i]++`, is an
 Nothing else may use the array while it is still used: neither the slice
 nor another view of its array. It may be read and passed to a function
 that takes views, lent as one. A view of a view, or a parameter, written
-through is refused (step 3b), as is a view of a view written through.
+through is refused, as is a view of a view written through. A view, read
+or written through, lasts to the end of the statement of its last use.
+
+**Arrays, copy and more (RFC 0021, step 3b).** A view may be of a local
+array of numbers, bools or strings, `t := primes[1:4]`: the array's
+elements are its backing array, under the same rules. A view may be
+declared with `var t []T = s[i:j]`, and viewed again from the slice it
+views, `t = s[i:j]`. A slice may be assigned `make(...)` or a literal.
+`copy(dst, src)` of two slice variables of numbers, bools or strings
+copies as many elements as both have and returns the count. Into a view,
+it makes the view one written through. `slices.Equal` compares slices of
+those elements, and a slice of slices of them prints as Go does,
+`[[0] [1 2]]`.
 
 Not supported yet, each with its own error: goroutines, channels and
 `select` beyond the steps of RFC 0002 below, maps beyond step 1 of RFC 0019 (below), closures and function values beyond step 1 of

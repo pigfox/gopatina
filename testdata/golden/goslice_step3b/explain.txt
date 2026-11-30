@@ -1,0 +1,2 @@
+./main.go:10:11: parameter name is a shared borrow: show only reads it
+./main.go:10:24: parameter x is a shared borrow: show only reads it
