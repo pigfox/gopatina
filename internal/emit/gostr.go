@@ -116,7 +116,7 @@ func (g *gen) goStrCompare(e *ast.BinaryExpr) node {
 func (g *gen) ownedTo(lhs, rhs []ast.Expr) []node {
 	var ns []node
 	for i, r := range rhs {
-		if id, ok := lhs[i].(*ast.Ident); ok && g.goStr(g.localVar(id)) {
+		if g.goStrPlace(lhs[i]) {
 			ns = append(ns, g.goStrOwned(r))
 			continue
 		}
@@ -248,3 +248,17 @@ pub fn quote_bytes(b: &[u8]) -> String {
     out
 }
 `
+
+// goStrPlace reports whether e, stored into, is a GoStr local or field.
+func (g *gen) goStrPlace(e ast.Expr) bool {
+	switch x := ast.Unparen(e).(type) {
+	case *ast.Ident:
+		return g.goStr(g.localVar(x))
+	case *ast.SelectorExpr:
+		if s := g.info.Selections[x]; s != nil {
+			v, _ := s.Obj().(*types.Var)
+			return g.goStr(v)
+		}
+	}
+	return false
+}

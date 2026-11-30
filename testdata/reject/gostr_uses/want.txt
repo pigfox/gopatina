@@ -1,9 +1,5 @@
 ./main.go:9:18: a parameter of a method, a function literal, a function used as a value or a library's function that takes a string that may not be valid UTF-8 (RFC 0024) is not supported in patina mode yet
     see docs/compat.md for what patina mode supports
-./main.go:28:14: a string that may not be valid UTF-8 (RFC 0024), used other than stored in a local variable, passed to or returned from a function of the program, measured, indexed, sliced, concatenated, compared, ranged over, converted to []byte or printed by fmt, is not supported in patina mode yet
-    see docs/compat.md for what patina mode supports
-./main.go:30:31: a string that may not be valid UTF-8 captured by a function literal (RFC 0024) is not supported in patina mode yet
-    see docs/compat.md for what patina mode supports
 ./main.go:32:9: a string variable defined by a range that also holds bytes that may not be valid UTF-8 (RFC 0024) is not supported in patina mode yet
     see docs/compat.md for what patina mode supports
 ./main.go:37:10: a string that may not be valid UTF-8 passed to a goroutine or a deferred call (RFC 0024) is not supported in patina mode yet

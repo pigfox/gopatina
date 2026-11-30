@@ -1,0 +1,6 @@
+main.go:9:2: rt::GoStr strings, holding bytes that may not be valid UTF-8 (RFC 0024): 5
+main.go:9:2: key is an rt::GoStr: it holds a slice that may cut a UTF-8 sequence (38:10)
+main.go:10:2: value is an rt::GoStr: it holds string(b) of bytes (29:33)
+main.go:17:2: name is an rt::GoStr: it holds string(b) of bytes (58:15)
+main.go:26:20: tag's result is an rt::GoStr: it returns a concatenation (26:36)
+main.go:66:2: s is an rt::GoStr: it holds string(b) of bytes (66:7)

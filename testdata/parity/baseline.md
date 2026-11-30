@@ -67,6 +67,7 @@
 | 1 | a pointer here (RFC N supports pointers in variables, parameters, results and fields) is not supported in patina mode yet | gotour/moretypes/struct-literals |
 | 1 | a promoted field is not supported in patina mode yet | gobyexample/struct-embedding |
 | 1 | a renamed or dot import is not supported in patina mode yet | gobyexample/string-functions |
+| 1 | a value holding a string that may not be valid UTF-N (in a field) made an interface value, which fmt prints through strings that must be valid (RFC N) is not supported in patina mode yet | gobyexample/xml |
 | 1 | a variadic function is not supported in patina mode yet | gobyexample/variadic-functions |
 | 1 | an embedded field is not supported in patina mode yet | gobyexample/struct-embedding |
 | 1 | calling a function value is not supported in patina mode yet | gobyexample/string-functions |

@@ -60,3 +60,4 @@ failing with no diagnostic, a defect of its own.
 | 2026-11-30 | strings sliced and slice expressions passed to functions (RFC 0023 step 2a): no program newly matches | 137 | 53 | 96 (70.1%) | 96 (70.1%) | 96 (70.1%) | 0 |
 | 2026-11-30 | rt::GoStr for strings that may not be valid UTF-8 (RFC 0024 step 1): no program newly matches | 137 | 53 | 96 (70.1%) | 96 (70.1%) | 96 (70.1%) | 0 |
 | 2026-11-30 | operations on rt::GoStr (RFC 0024 step 2): no program newly matches | 137 | 53 | 96 (70.1%) | 96 (70.1%) | 96 (70.1%) | 0 |
+| 2026-11-30 | GoStr in struct fields and closure captures (RFC 0024 containers, run 1): no program newly matches; xml gains the GoStr-field interface refusal | 137 | 53 | 96 (70.1%) | 96 (70.1%) | 96 (70.1%) | 0 |

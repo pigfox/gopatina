@@ -41,6 +41,14 @@ import (
 // The kinds are the least fixed point of those rules, which does not
 // depend on the order the program is walked in.
 //
+// A string field of a struct type the program declares has the largest
+// kind of the values stored in it, by assignment or in a composite
+// literal, as a local does (the containers, first run): a GoStr field is
+// an rt::GoStr in the struct. A value holding one may not become an
+// interface value (fmt prints those through rt::Show, which holds valid
+// strings), nor be a library's exported type or a struct a sync.Mutex
+// guards.
+//
 // A function's result has the largest kind its return statements give it,
 // and a call of a function of the program has its result's kind; in a
 // multi-value assignment or return from such a call, each variable takes
@@ -97,7 +105,7 @@ func GoStrs(pkg *load.Package) *GoStrPlan {
 	if p, ok := goStrCache[pkg]; ok {
 		return p
 	}
-	a := &goStrAnalysis{pkg: pkg, info: pkg.Info, kinds: map[*types.Var]strKind{}, owner: map[*types.Var]ast.Node{}, decl: map[*types.Var]ast.Node{}, odd: map[*types.Var]string{}}
+	a := &goStrAnalysis{pkg: pkg, info: pkg.Info, kinds: map[*types.Var]strKind{}, owner: map[*types.Var]ast.Node{}, decl: map[*types.Var]ast.Node{}, fieldOf: map[*types.Var]*ast.TypeSpec{}, odd: map[*types.Var]string{}}
 	p := a.run()
 	goStrCache[pkg] = p
 	return p
@@ -111,6 +119,9 @@ type goStrAnalysis struct {
 	owner map[*types.Var]ast.Node
 	// decl is each local string variable's declaration.
 	decl map[*types.Var]ast.Node
+	// fieldOf is the type declaration of each string field of a struct
+	// type the program declares.
+	fieldOf map[*types.Var]*ast.TypeSpec
 	// odd says how a variable is defined other than by an assignment, a
 	// declaration or a direct call, which a GoStr cannot be.
 	odd map[*types.Var]string
@@ -149,6 +160,57 @@ func (a *goStrAnalysis) strVar(e ast.Expr) *types.Var {
 	return v
 }
 
+// strField returns the string field e selects, x.f of a struct type the
+// program declares, or nil.
+func (a *goStrAnalysis) strField(e ast.Expr) *types.Var {
+	sel, ok := ast.Unparen(e).(*ast.SelectorExpr)
+	if !ok {
+		return nil
+	}
+	s := a.info.Selections[sel]
+	if s == nil || s.Kind() != types.FieldVal {
+		return nil
+	}
+	v := s.Obj().(*types.Var)
+	if a.fieldOf[v] == nil {
+		return nil
+	}
+	return v
+}
+
+// place returns the local string variable or the field e names, or nil.
+func (a *goStrAnalysis) place(e ast.Expr) *types.Var {
+	if v := a.strVar(e); v != nil {
+		return v
+	}
+	return a.strField(e)
+}
+
+// fields records the string fields of the struct types the program
+// declares.
+func (a *goStrAnalysis) fields() {
+	for _, file := range a.pkg.Files {
+		ast.Inspect(file, func(n ast.Node) bool {
+			ts, ok := n.(*ast.TypeSpec)
+			if !ok {
+				return true
+			}
+			st, ok := ts.Type.(*ast.StructType)
+			if !ok {
+				return true
+			}
+			for _, f := range st.Fields.List {
+				for _, name := range f.Names {
+					if v, ok := a.info.Defs[name].(*types.Var); ok && isString(v.Type()) {
+						a.fieldOf[v], a.decl[v] = ts, name
+					}
+				}
+			}
+			return true
+		})
+	}
+}
+
 func (a *goStrAnalysis) raise(v *types.Var, k strKind) bool {
 	if k > a.kinds[v] {
 		a.kinds[v] = k
@@ -172,6 +234,10 @@ func (a *goStrAnalysis) kind(e ast.Expr) strKind {
 	switch x := ast.Unparen(e).(type) {
 	case *ast.Ident:
 		if v := a.strVar(x); v != nil {
+			return a.kinds[v]
+		}
+	case *ast.SelectorExpr:
+		if v := a.strField(x); v != nil {
 			return a.kinds[v]
 		}
 	case *ast.SliceExpr:
@@ -232,6 +298,7 @@ func (a *goStrAnalysis) byteConversion(e *ast.CallExpr) bool {
 func (a *goStrAnalysis) run() *GoStrPlan {
 	p := &GoStrPlan{Vars: map[*types.Var]bool{}, Exprs: map[ast.Expr]bool{}, Seeds: map[ast.Expr]bool{}, Why: map[*types.Var]ast.Expr{}, WhyVar: map[*types.Var]*types.Var{}, Params: map[*types.Var]bool{}, Results: map[*types.Var]string{}, problems: map[ast.Node]string{}}
 	indirect := a.indirectFuncs()
+	a.fields()
 	a.eachFunc(func(fn ast.Node, typ *ast.FuncType, body *ast.BlockStmt) {
 		record := func(n ast.Node) bool {
 			if lit, ok := n.(*ast.FuncLit); ok && lit != fn {
@@ -413,7 +480,7 @@ func (a *goStrAnalysis) flowsOf(n ast.Node, results []*types.Var) {
 	case *ast.AssignStmt:
 		if len(s.Lhs) == len(s.Rhs) {
 			for i, l := range s.Lhs {
-				if v := a.strVar(l); v != nil {
+				if v := a.place(l); v != nil {
 					a.flows = append(a.flows, strFlow{v: v, e: s.Rhs[i], cat: s.Tok == token.ADD_ASSIGN})
 				}
 			}
@@ -447,8 +514,12 @@ func (a *goStrAnalysis) flowsOf(n ast.Node, results []*types.Var) {
 			}
 		}
 	case *ast.UnaryExpr:
-		if v := a.strVar(s.X); v != nil && s.Op == token.AND {
+		if v := a.place(s.X); v != nil && s.Op == token.AND {
 			a.oddDef(v, "a pointer to it")
+		}
+	case *ast.CompositeLit:
+		for f, e := range a.litFields(s) {
+			a.flows = append(a.flows, strFlow{v: f, e: e})
 		}
 	case *ast.CallExpr:
 		sig, ok := (&goSliceAnalysis{pkg: a.pkg, info: a.info}).programCall(s)
@@ -497,6 +568,38 @@ func (a *goStrAnalysis) tupleFlows(vars []*types.Var, rhs ast.Expr, how string) 
 	}
 }
 
+// litFields returns the string fields of the program's struct types that
+// composite literal lit sets, with their values.
+func (a *goStrAnalysis) litFields(lit *ast.CompositeLit) map[*types.Var]ast.Expr {
+	out := map[*types.Var]ast.Expr{}
+	u, ok := a.info.Types[lit].Type.Underlying().(*types.Struct)
+	if !ok {
+		return out
+	}
+	for i, el := range lit.Elts {
+		f, val := u.Field(min(i, u.NumFields()-1)), el
+		if kv, ok := el.(*ast.KeyValueExpr); ok {
+			f, _ = a.info.Uses[kv.Key.(*ast.Ident)].(*types.Var)
+			val = kv.Value
+		}
+		if a.fieldOf[f] != nil {
+			out[f] = val
+		}
+	}
+	return out
+}
+
+// setsField reports whether e is the value of a string field of the
+// program's struct types in composite literal lit.
+func (a *goStrAnalysis) setsField(lit *ast.CompositeLit, e ast.Expr) bool {
+	for _, v := range a.litFields(lit) {
+		if v == e {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *goStrAnalysis) oddDef(v *types.Var, how string) {
 	a.raise(v, kindValid)
 	if a.odd[v] == "" {
@@ -512,6 +615,20 @@ func (a *goStrAnalysis) check(p *GoStrPlan, indirect map[*types.Func]bool) {
 			p.problems[a.decl[v]] = "a string variable defined by " + how + " that also holds bytes that may not be valid UTF-8 (RFC 0024)"
 		}
 	}
+	for f := range a.fieldOf {
+		if !p.Vars[f] {
+			continue
+		}
+		ts := a.fieldOf[f]
+		obj := a.info.Defs[ts.Name].(*types.TypeName)
+		switch {
+		case a.pkg.Types.Name() != "main" && obj.Exported():
+			p.problems[a.decl[f]] = "a field of a library's exported type that holds a string that may not be valid UTF-8 (RFC 0024)"
+		case MutexField(obj.Type()) != nil:
+			p.problems[a.decl[f]] = "a field of a struct a sync.Mutex guards that holds a string that may not be valid UTF-8 (RFC 0024)"
+		}
+	}
+	a.ifaceProblems(p)
 	for _, f := range a.tuples {
 		if p.Vars[f.v] != p.Vars[f.res] {
 			p.problems[f.e] = "a multi-value call whose string result is stored where a string that may not be valid UTF-8 is not, or the other way (RFC 0024)"
@@ -559,11 +676,6 @@ func (a *goStrAnalysis) check(p *GoStrPlan, indirect map[*types.Func]bool) {
 				if a.byteConversion(x) {
 					p.Seeds[x] = true
 				}
-			case *ast.Ident:
-				if v := a.strVar(x); v != nil && a.owner[v] != fn && a.owner[v] != nil {
-					p.problems[x] = "a string that may not be valid UTF-8 captured by a function literal (RFC 0024)"
-					return true
-				}
 			}
 			if msg := a.useProblem(stack); msg != "" {
 				p.problems[e] = msg
@@ -591,12 +703,20 @@ func (a *goStrAnalysis) useProblem(stack []ast.Node) string {
 			if l == e {
 				return "" // stored into: its own flows
 			}
-			if j < len(parent.Rhs) && parent.Rhs[j] == e && a.strVar(l) != nil {
+			if j < len(parent.Rhs) && parent.Rhs[j] == e && a.place(l) != nil {
 				return ""
 			}
 		}
 	case *ast.RangeStmt:
 		return "" // its X: the uses of a GoStr are its own
+	case *ast.KeyValueExpr:
+		if lit, ok := stack[i-1].(*ast.CompositeLit); ok && parent.Value == e && a.setsField(lit, e) {
+			return "" // T{f: s}
+		}
+	case *ast.CompositeLit:
+		if a.setsField(parent, e) {
+			return "" // T{s}
+		}
 	case *ast.ReturnStmt:
 		return ""
 	case *ast.ValueSpec:
@@ -693,4 +813,145 @@ func (a *goStrAnalysis) fmtProblem(c *ast.CallExpr, name string, e ast.Expr, oth
 		k++
 	}
 	return other
+}
+
+// holdsGoStr reports whether a value of type t holds a GoStr field: a
+// struct with one, or a pointer, slice, array, map or struct of such.
+func holdsGoStr(p *GoStrPlan, t types.Type, seen map[types.Type]bool) bool {
+	if seen[t] {
+		return false
+	}
+	seen[t] = true
+	switch u := t.Underlying().(type) {
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if p.Vars[u.Field(i)] || holdsGoStr(p, u.Field(i).Type(), seen) {
+				return true
+			}
+		}
+	case *types.Pointer:
+		return holdsGoStr(p, u.Elem(), seen)
+	case *types.Slice:
+		return holdsGoStr(p, u.Elem(), seen)
+	case *types.Array:
+		return holdsGoStr(p, u.Elem(), seen)
+	case *types.Map:
+		return holdsGoStr(p, u.Key(), seen) || holdsGoStr(p, u.Elem(), seen)
+	}
+	return false
+}
+
+// ifaceProblems refuses each value holding a GoStr field that becomes an
+// interface value: passed to an interface parameter (fmt's operands among
+// them), converted, assigned, returned or put in a literal as one.
+func (a *goStrAnalysis) ifaceProblems(p *GoStrPlan) {
+	holds := map[types.Type]bool{}
+	for f := range a.fieldOf {
+		if p.Vars[f] {
+			holds[a.info.Defs[a.fieldOf[f].Name].(*types.TypeName).Type()] = true
+		}
+	}
+	if len(holds) == 0 {
+		return
+	}
+	check := func(e ast.Expr, to types.Type) {
+		if to == nil || !types.IsInterface(to) {
+			return
+		}
+		if t := a.info.Types[e].Type; t != nil && holdsGoStr(p, t, map[types.Type]bool{}) {
+			p.problems[e] = "a value holding a string that may not be valid UTF-8 (in a field) made an interface value, which fmt prints through strings that must be valid (RFC 0024)"
+		}
+	}
+	for _, file := range a.pkg.Files {
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.CallExpr:
+				if tv := a.info.Types[x.Fun]; tv.IsType() {
+					check(x.Args[0], tv.Type)
+					return true
+				}
+				// A call of a named func type has one underneath. A builtin's
+				// call with a constant result records none (go/types gives it
+				// the invalid type), and takes no interface value.
+				sig, ok := a.info.Types[x.Fun].Type.Underlying().(*types.Signature)
+				if !ok {
+					return true
+				}
+				for i, arg := range x.Args {
+					var to types.Type
+					switch {
+					case sig.Variadic() && i >= sig.Params().Len()-1 && !x.Ellipsis.IsValid():
+						to = sig.Params().At(sig.Params().Len() - 1).Type().(*types.Slice).Elem()
+					case i < sig.Params().Len():
+						to = sig.Params().At(i).Type()
+					}
+					check(arg, to)
+				}
+			case *ast.AssignStmt:
+				if len(x.Lhs) == len(x.Rhs) {
+					for i, l := range x.Lhs {
+						check(x.Rhs[i], a.info.Types[l].Type)
+					}
+				}
+			case *ast.ValueSpec:
+				if x.Type != nil && len(x.Values) == len(x.Names) {
+					for _, v := range x.Values {
+						check(v, a.info.Types[x.Type].Type)
+					}
+				}
+			case *ast.CompositeLit:
+				t := a.info.Types[x].Type.Underlying()
+				for i, el := range x.Elts {
+					val, to := el, types.Type(nil)
+					if kv, ok := el.(*ast.KeyValueExpr); ok {
+						val = kv.Value
+					}
+					switch u := t.(type) {
+					case *types.Slice:
+						to = u.Elem()
+					case *types.Array:
+						to = u.Elem()
+					case *types.Map:
+						to = u.Elem()
+					case *types.Struct:
+						if kv, ok := el.(*ast.KeyValueExpr); ok {
+							to = a.info.Uses[kv.Key.(*ast.Ident)].Type()
+						} else {
+							to = u.Field(i).Type()
+						}
+					}
+					check(val, to)
+				}
+			case *ast.FuncDecl:
+				a.returnsIface(x.Type, x.Body, check)
+			case *ast.FuncLit:
+				a.returnsIface(x.Type, x.Body, check)
+			}
+			return true
+		})
+	}
+}
+
+// returnsIface checks the values a function's returns make its results.
+func (a *goStrAnalysis) returnsIface(typ *ast.FuncType, body *ast.BlockStmt, check func(ast.Expr, types.Type)) {
+	if body == nil || typ.Results == nil {
+		return
+	}
+	var results []types.Type
+	for _, f := range typ.Results.List {
+		for range max(1, len(f.Names)) {
+			results = append(results, a.info.Types[f.Type].Type)
+		}
+	}
+	ast.Inspect(body, func(n ast.Node) bool {
+		if _, ok := n.(*ast.FuncLit); ok {
+			return false
+		}
+		if r, ok := n.(*ast.ReturnStmt); ok && len(r.Results) == len(results) {
+			for i, e := range r.Results {
+				check(e, results[i])
+			}
+		}
+		return true
+	})
 }

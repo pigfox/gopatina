@@ -1,0 +1,6 @@
+./main.go:15:6: pointers of type *node are never shared: each has one owner (RFC 0016)
+./main.go:26:10: parameter r is a shared borrow: tag only reads it
+./main.go:28:16: parameter b is a shared borrow: newRecord only reads it
+./main.go:41:32: copied r into a composite literal: r is used again on line 43; Go copies structs too, and nothing in this one can be shared, so a copy keeps the program's meaning
+./main.go:48:43: copied q.rec.key into a composite literal: q is also read by an earlier operand of the == operator; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:67:14: parameter t is a shared borrow: closure only reads it

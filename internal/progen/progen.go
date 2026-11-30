@@ -112,8 +112,9 @@
 // measures, indexes, compares and prints them, and passes them to a
 // function that counts a byte; it concatenates them, ranges over them,
 // converts them to []byte, and prints them with fmt's %q, %x, %X, %s and
-// %v and through Sprint and Sprintf (RFC 0024, step 2). This part has a
-// random stream of its own.
+// %v and through Sprint and Sprintf (RFC 0024, step 2); and keeps one in
+// a struct's field and in a closure that changes it (the containers). This
+// part has a random stream of its own.
 //
 // After the n programs, each batch ends with one more, its panic case,
 // numbered first+n: a program of the same kind that then, in most batches,
@@ -374,6 +375,7 @@ func (g *gen) program(b *strings.Builder) {
 	g.ptrDecls(b)
 	g.genericDecls(b)
 	fmt.Fprintf(b, "\n// RV%d takes views (RFC 0021, step 2).\nfunc RV%d(x []int) int {\n\treturn len(x)*100 + cap(x)\n}\n", g.k, g.k)
+	fmt.Fprintf(b, "\n// BR%d holds a string that may not be valid UTF-8 (RFC 0024).\ntype BR%d struct {\n\ts string\n\tn int\n}\n", g.k, g.k)
 	fmt.Fprintf(b, "\n// BY%d counts byte c in s, which may not be valid UTF-8 (RFC 0024).\nfunc BY%d(s string, c byte) int {\n\tn := 0\n\tfor i := 0; i < len(s); i++ {\n\t\tif s[i] == c {\n\t\t\tn++\n\t\t}\n\t}\n\treturn n\n}\n", g.k, g.k)
 
 	fmt.Fprintf(b, "\nfunc p%d() {\n", g.k)
@@ -1619,4 +1621,15 @@ func (g *gen) bytesUses() {
 	g.line("fmt.Printf(\"\\n%%q %%x %%X %%s|%%v\\n\", yj, yc, ys, yj, yc)")
 	g.line("yf := fmt.Sprint(ys, %d, yc) + fmt.Sprintf(\"%%q\", yc)", g.yr.IntN(100))
 	g.line("fmt.Println(yf, len(yf), []byte(yc), len([]byte(yj)))")
+	// The containers: a field, and a closure that captures and changes one.
+	g.line("yr := BR%d{s: yc, n: len(ys)}", g.k)
+	g.line("yr.s += ys[%d:]", g.yr.IntN(n+1))
+	g.line("yt := yr.s")
+	g.line("yadd := func() int {")
+	g.depth++
+	g.line("yj += yt")
+	g.line("return len(yj)")
+	g.depth--
+	g.line("}")
+	g.line("fmt.Printf(\"%%q %%d %%d %%q\\n\", yr.s, yr.n, yadd(), yj)")
 }
