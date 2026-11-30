@@ -2,7 +2,8 @@
 
 - **Status:** Accepted (2026-11-29), with the recommended option on each of
   the six decisions below and the conditions recorded under them. The
-  coordinator decided for the project lead.
+  coordinator decided for the project lead. Step 1 is built (see "Step 1
+  as built" below).
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-29
 - **Discussion:** the pull request that adds this file
@@ -259,6 +260,70 @@ Conditions on the whole RFC:
    per program, with a stream of its own, called with two type arguments.
 2. Generic types and their methods, and generic type aliases.
 3. The standard library's generic functions listed above.
+
+### Step 1 as built
+
+- **The expansion** (`internal/mono`, called from `internal/load` after
+  each package's type-check). The instances go into one more file of the
+  package, `gopatina_instances.go`, with the imports they use and the
+  identity functions. Each instance is preceded by a doc comment naming it
+  and a `//line` directive. Every edit inside an instance, and every
+  renamed use in the program's own files, is followed by a `/*line*/`
+  directive, so positions are the generic source's. `load` takes the
+  directives out of the comments it hands on, and keeps the original
+  sources for quoting.
+- **What is blanked out**, keeping every other position:
+  - generic functions nothing outside generic code instantiates;
+  - generic types that nothing instantiates outside their own declaration
+    and methods, with those methods;
+  - constraints with a type set that only blanked code uses, including
+    one used only by another such constraint;
+  - imports that only blanked code uses.
+
+  A library's exported generic functions stay (decision 6), with the
+  generic functions they use, and so do instantiated generic types (step
+  2). The subset checker refuses both by name.
+- **Instances inside instances.** The type arguments of an instantiation
+  inside a generic function are substituted with the outer instance's.
+  This covers pointers, slices, arrays, maps, channels, function and
+  struct types, and generic named types. The list of instances is a
+  worklist in source order, so names are deterministic.
+- **Names.** Instances are named after the function and their type
+  arguments. Basic types keep their names; other types are written
+  `ptr_`, `slice_`, `arrayN_`, `map_K_V`, `chan_`, `func`, `struct`,
+  `any`, `iface`, or `pkg_Name`. A name gets `_2` only on a collision with
+  any name the package declares or another instance's. A name longer than
+  60 characters is cut to 51, with `_` and 8 hex digits of a SHA-256 of
+  the instance added. Identity functions are named after the type
+  parameter in lower case (`t_int8`), so they never join a library's API.
+- **Debug output.** `-explain` prints each instance, at its generic
+  source, with its name, and the instance count against the budget of 512.
+- **The conditions, as tested:**
+  - **identity per width:** the `generics` golden's `Twice` and `Scale`
+    lines, `int8` through `uint64`, and `Pow` by recursion;
+  - **type switches and conversions through `any`:** its `Kind` and
+    `AsInt`;
+  - **zero values:** numeric, string, pointer, slice and struct kinds in
+    its `Zero`. A map's zero value, a nil map, is refused by RFC 0019's
+    rule (`testdata/reject/generic_zero_map`). `*new(T)` is refused, as
+    `new` is (`generic_new`).
+  - **`comparable` with `any`:** `Index[any]` in `generics`, and in
+    `generics_uncomparable` the panic Go gives for two `[]int` values,
+    matched exactly;
+  - **the budget** (`generic_budget`), local type arguments
+    (`generic_local_type`), refusals naming their instance
+    (`generic_in_instance`), and another package's generic function
+    (`generic_imported`);
+  - **progen:** each program declares `GA`, wrapping arithmetic and a
+    comparison, with constants converted to `T`, over every integer type.
+    It is called with two type arguments, one inferred and one explicit,
+    from a random stream of its own. That makes two instances a program,
+    so a difftest batch of 200 programs, 400 instances, stays within the
+    budget. The gates' difftest of 400 programs has 0 defects.
+- **Fixed on the way:** comparing a range element of a slice of interface
+  values with a borrowed interface value (`v == x` in `Index[any]`)
+  dereferenced only one side.
+- **Byte-identical.** No golden before this step changed.
 
 ## Testing
 

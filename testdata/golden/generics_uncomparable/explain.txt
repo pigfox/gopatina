@@ -1,0 +1,2 @@
+./main.go:5:26: parameter s is a shared borrow: Index_any only reads it
+./main.go:5:33: parameter x is a shared borrow: Index_any only reads it

@@ -271,6 +271,23 @@ goroutine takes a clone of it, which uses the same handles, as Go's
 goroutines share the one closure. A closure that changes what it uses is
 refused, by name.
 
+**Generic functions (RFC 0022, step 1).** Before the checks run, each
+instantiation of a generic function of the program's own package is
+written out as an ordinary function, named after the function and its type
+arguments (`Index[int]` is `Index_int`, in Rust `index_int`). The package
+is then type-checked again, so every rule here applies to each instance as
+to the program's own code. A refusal in an instance points at the generic
+source and names the instance (`in Index[[]byte]`). A constant converted to
+a type parameter, `T(100)`, stays a run-time value as in Go: an identity
+function of the type argument, `#[inline(always)]` in Rust. A generic
+declaration nothing instantiates gives no Rust, and nor does a constraint
+only generic code uses. These are refused, by name:
+- a type argument declared inside a function;
+- more than 512 instances in a program;
+- a generic function another package instantiates;
+- a library's exported generic API;
+- generic types and their methods (step 2).
+
 **Capacity and nil slices (RFC 0021, step 1).** A local slice or
 parameter of numbers, bools or strings whose capacity or nil-ness the
 program observes (`cap(s)`, `s == nil`, `s != nil`, `s = s[i:j]`) is an
@@ -297,7 +314,7 @@ returning one, passing one to a goroutine, and keeping one in a struct.
 Not supported yet, each with its own error: goroutines, channels and
 `select` beyond the steps of RFC 0002 below, maps beyond step 1 of RFC 0019 (below), closures and function values beyond step 1 of
 RFC 0018 (below), the interface
-cases listed under [Interfaces](#interfaces), generics, `defer` other than of a print or a function literal (below), labels and `goto`,
+cases listed under [Interfaces](#interfaces), generics other than RFC 0022's step 1 (below), `defer` other than of a print or a function literal (below), labels and `goto`,
 `fallthrough`, a `break` that leaves a `switch` before the end of its case,
 slicing (`s[i:j]`) other than the self-reslice and the views of RFC 0021, steps 1 and 2 (below), arrays other than those below, package-level variables of slice type
 that the program changes (and the other cases RFC 0010 lists), embedded fields,

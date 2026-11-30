@@ -21,6 +21,7 @@ import (
 	"github.com/pigfox/gopatina/internal/emit"
 	"github.com/pigfox/gopatina/internal/fma"
 	"github.com/pigfox/gopatina/internal/load"
+	"github.com/pigfox/gopatina/internal/mono"
 	"github.com/pigfox/gopatina/internal/subset"
 )
 
@@ -62,6 +63,13 @@ func (s *Session) Check(dir string) (*load.Package, *borrow.Result, error) {
 			return nil, nil, ErrFailed
 		}
 		return nil, nil, err
+	}
+	if s.Explain && pkg.Generics != nil {
+		for _, in := range pkg.Generics.Instances {
+			p := pkg.Fset.Position(in.From)
+			fmt.Fprintf(s.Stderr, "%s:%d:%d: %s written out as %s (RFC 0022)\n", diag.RelPath(s.Cwd, p.Filename), p.Line, p.Column, in.Of, in.Name)
+		}
+		fmt.Fprintf(s.Stderr, "%d instances of generic functions, of at most %d (RFC 0022)\n", len(pkg.Generics.Instances), mono.Budget)
 	}
 	s.findFused(pkg)
 	if ds := subset.Check(pkg); len(ds) > 0 {

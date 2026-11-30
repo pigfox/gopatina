@@ -449,10 +449,15 @@ func (g *gen) ifaceCompare(e *ast.BinaryExpr) node {
 }
 
 // ifaceBorrow reports whether interface operand e is a local variable
-// bound to a borrow (&Iface): a parameter lent, or a lent copy.
+// bound to a borrow (&Iface): a parameter lent, a lent copy, or a range
+// element.
 func (g *gen) ifaceBorrow(e ast.Expr) bool {
 	id, ok := ast.Unparen(e).(*ast.Ident)
-	return ok && g.localVar(id) != nil && g.bindingOf(g.localVar(id)) == bRef && !g.boxedExpr(e)
+	if !ok || g.localVar(id) == nil || g.boxedExpr(e) {
+		return false
+	}
+	b := g.bindingOf(g.localVar(id))
+	return b == bRef || b == bRefElem // a range's element, borrowed, too
 }
 
 // ifaceOperand renders an operand of an interface comparison.

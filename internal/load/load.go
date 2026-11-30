@@ -26,6 +26,7 @@ import (
 	"github.com/pigfox/gopatina/internal/diag"
 	"github.com/pigfox/gopatina/internal/fma"
 	"github.com/pigfox/gopatina/internal/goescape"
+	"github.com/pigfox/gopatina/internal/mono"
 )
 
 // BuildTag is the build tag both patina flags set, so a package can carry a
@@ -86,6 +87,100 @@ type Package struct {
 	// unknown. Both are nil when it was not asked for.
 	Escapes    *goescape.Report
 	EscapesErr error
+
+	// Generics is how the package's generic functions were written out
+	// (RFC 0022, package mono), or nil when it has none.
+	Generics *Generics
+}
+
+// Generics records the expansion of a package's generic functions.
+type Generics struct {
+	Instances  []Instance
+	Identities map[string]bool // the identity functions' names (decision 2)
+}
+
+// An Instance is the declaration of one instance of a generic function, in
+// the expanded source.
+type Instance struct {
+	From, To token.Pos
+	Of       string // Index[[]byte]
+	Name     string // its name in the expanded source: Index_slice_byte
+}
+
+// InstanceAt returns the instance whose declaration holds pos, as Go
+// writes it (Index[[]byte]), or "".
+func (p *Package) InstanceAt(pos token.Pos) string {
+	if p.Generics == nil {
+		return ""
+	}
+	for _, in := range p.Generics.Instances {
+		if in.From <= pos && pos < in.To {
+			return in.Of
+		}
+	}
+	return ""
+}
+
+// InstanceNotes returns the note naming the instance pos is in, for a
+// diagnostic there (RFC 0022, decision 5), or none.
+func (p *Package) InstanceNotes(pos token.Pos) []string {
+	if of := p.InstanceAt(pos); of != "" {
+		return []string{"in " + of}
+	}
+	return nil
+}
+
+// dropDirectives takes the expansion's /*line*/ directives out of f's
+// comments, so no pass takes them for the program's own.
+func dropDirectives(f *ast.File) {
+	var groups []*ast.CommentGroup
+	for _, cg := range f.Comments {
+		var list []*ast.Comment
+		for _, c := range cg.List {
+			if !strings.HasPrefix(c.Text, "/*line ") && !strings.HasPrefix(c.Text, "//line ") {
+				list = append(list, c)
+			}
+		}
+		if cg.List = list; len(list) > 0 {
+			groups = append(groups, cg)
+		}
+	}
+	f.Comments = groups
+}
+
+// expand writes out the generic functions of pkg, type-checked from srcs,
+// and type-checks the result again with recheck (RFC 0022). A package
+// without generic code is returned as it is.
+func expand(pkg *Package, cwd string, recheck func(map[string][]byte) (*Package, error)) (*Package, error) {
+	exp, refusals := mono.Expand(pkg.Fset, pkg.Files, pkg.Info, pkg.Types, pkg.Src, pkg.Name != "main")
+	if len(refusals) > 0 {
+		var ds []diag.Diagnostic
+		for _, r := range refusals {
+			ds = append(ds, diag.Errorf(pkg.Fset.Position(r.Pos), "%s is not supported in patina mode yet", r.What).With("see docs/compat.md for what patina mode supports"))
+		}
+		return nil, &diag.Error{Dir: cwd, Diags: ds}
+	}
+	if exp == nil {
+		return pkg, nil
+	}
+	out, err := recheck(exp.Srcs)
+	if err != nil {
+		return nil, fmt.Errorf("the program's generic functions, written out, do not type-check (RFC 0022): %w", err)
+	}
+	out.Src = pkg.Src
+	for _, f := range out.Files {
+		dropDirectives(f)
+	}
+	g := &Generics{Identities: exp.Identities}
+	for _, f := range out.Files {
+		if tf := out.Fset.File(f.Package); tf.Name() == exp.File {
+			for _, in := range exp.Instances {
+				g.Instances = append(g.Instances, Instance{From: tf.Pos(in.Start), To: tf.Pos(in.End), Of: in.Of, Name: in.Name})
+			}
+		}
+	}
+	out.Generics = g
+	return out, nil
 }
 
 // stdImporter imports standard-library packages from export data. It is
@@ -215,8 +310,14 @@ func targetSizes() types.Sizes {
 	return types.SizesFor("gc", runtime.GOARCH)
 }
 
-// check parses and type-checks the files of a package.
+// check parses and type-checks the files of a package, and writes out its
+// generic functions (RFC 0022).
 func check(dir, cwd, goVersion string, srcs map[string][]byte) (*Package, error) {
+	return checkFiles(dir, cwd, goVersion, srcs, false)
+}
+
+// checkFiles is check, of files already expanded or not.
+func checkFiles(dir, cwd, goVersion string, srcs map[string][]byte, expanded bool) (*Package, error) {
 	pkg := &Package{Dir: dir, GoVersion: goVersion, Fset: token.NewFileSet(), Src: srcs}
 	var paths []string
 	for p := range srcs {
@@ -243,6 +344,7 @@ func check(dir, cwd, goVersion string, srcs map[string][]byte) (*Package, error)
 		Implicits:  map[ast.Node]types.Object{},
 		Selections: map[*ast.SelectorExpr]*types.Selection{},
 		Scopes:     map[ast.Node]*types.Scope{},
+		Instances:  map[*ast.Ident]types.Instance{},
 	}
 	pkg.Sizes = targetSizes()
 	conf := types.Config{
@@ -263,6 +365,11 @@ func check(dir, cwd, goVersion string, srcs map[string][]byte) (*Package, error)
 	pkg.PkgOf = map[*ast.File]*types.Package{}
 	for _, f := range pkg.Files {
 		pkg.PkgOf[f] = pkg.Types
+	}
+	if !expanded {
+		return expand(pkg, cwd, func(srcs map[string][]byte) (*Package, error) {
+			return checkFiles(dir, cwd, goVersion, srcs, true)
+		})
 	}
 	return pkg, nil
 }

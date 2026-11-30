@@ -302,7 +302,7 @@ func addressOf(e ast.Expr) bool {
 func (c *checker) checkPtrs() {
 	p := Ptrs(c.pkg)
 	for _, e := range p.ownerErrors() {
-		c.diags = append(c.diags, diag.Errorf(c.pkg.Fset.Position(e.pos), "%s", e.msg).With(e.notes...))
+		c.diags = append(c.diags, diag.Errorf(c.pkg.Fset.Position(e.pos), "%s", e.msg).With(c.pkg.InstanceNotes(e.pos)...).With(e.notes...))
 	}
 	reported := len(p.ownerErrors()) > 0 || len(p.Interior) > 0
 	for _, sh := range p.shared {

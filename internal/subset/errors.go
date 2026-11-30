@@ -234,7 +234,7 @@ func returnsError(sig *types.Signature) bool {
 }
 
 func (c *errChecker) errorf(n ast.Node, format string, args ...any) {
-	d := diag.Errorf(c.pkg.Fset.Position(n.Pos()), format, args...)
+	d := diag.Errorf(c.pkg.Fset.Position(n.Pos()), format, args...).With(c.pkg.InstanceNotes(n.Pos())...)
 	c.diags = append(c.diags, d.With(
 		"patina mode lowers Go errors to Rust's Result, which needs each error checked",
 		"right after the call: v, err := f(); if err != nil { ... }"))

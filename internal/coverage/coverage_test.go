@@ -125,6 +125,13 @@ type gen2[P, Q any] struct {
 	q Q
 }
 
+// Instantiated, so they and their methods stay for step 2 of RFC 0022 to
+// translate; a generic type nothing instantiates gives no Rust.
+var (
+	_ gen[int]
+	_ gen2[int, string]
+)
+
 func ok(a int) int { return a + 1 }
 
 func usesMap() int {

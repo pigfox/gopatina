@@ -112,6 +112,9 @@ func (g *gen) funcDecl(fd *ast.FuncDecl) {
 	if ret != "" {
 		ret = " -> " + ret
 	}
+	if g.identity(fd) {
+		g.line("#[inline(always)]") // a constant converted to a type parameter (RFC 0022, decision 2)
+	}
 	head := vis + "fn " + g.funcs[obj] + generics + "("
 	// The body first, into its own buffer: an Option<&mut T> parameter is
 	// mut only if the body reborrows it (as_mut, as_deref_mut).

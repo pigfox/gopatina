@@ -104,12 +104,12 @@ func (c *checker) explainReach() {
 }
 
 func (c *checker) errorf(n ast.Node, format string, args ...any) {
-	c.diags = append(c.diags, diag.Errorf(c.pkg.Fset.Position(n.Pos()), format, args...))
+	c.diags = append(c.diags, diag.Errorf(c.pkg.Fset.Position(n.Pos()), format, args...).With(c.pkg.InstanceNotes(n.Pos())...))
 }
 
 // unsupported reports a construct that patina mode does not support yet.
 func (c *checker) unsupported(n ast.Node, what string) {
-	d := diag.Errorf(c.pkg.Fset.Position(n.Pos()), "%s is not supported in patina mode yet", what)
+	d := diag.Errorf(c.pkg.Fset.Position(n.Pos()), "%s is not supported in patina mode yet", what).With(c.pkg.InstanceNotes(n.Pos())...)
 	c.diags = append(c.diags, d.With(seeCompat))
 }
 
@@ -275,7 +275,12 @@ func (c *checker) typeSpec(s *ast.TypeSpec, top bool) {
 
 func (c *checker) funcDecl(d *ast.FuncDecl) {
 	if d.Type.TypeParams != nil {
-		c.unsupported(d.Name, "a generic function (Go 1.18)")
+		// Package mono wrote out every other generic function (RFC 0022).
+		if Library(c.pkg) {
+			c.unsupported(d.Name, "a generic function in a library's exported API (RFC 0022, decision 6)")
+		} else {
+			c.unsupported(d.Name, "an exported generic function of a package the program imports (RFC 0022, step 1)")
+		}
 		return
 	}
 	if d.Body == nil {
