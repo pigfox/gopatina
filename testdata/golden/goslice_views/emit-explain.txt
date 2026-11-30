@@ -1,0 +1,1 @@
+main.go:71:2: loop specialized: usize for i (proven non-negative; the arithmetic cannot wrap)

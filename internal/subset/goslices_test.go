@@ -85,7 +85,7 @@ func TestGoSlicesSelective(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := len(GoSlices(pkg).Vars); n > 0 && !strings.HasSuffix(dir, "/goslices") {
+		if n := len(GoSlices(pkg).Vars); n > 0 && !strings.HasSuffix(dir, "/goslices") && !strings.HasSuffix(dir, "/goslice_views") {
 			t.Errorf("%s: %d GoSlices", dir, n)
 		}
 	}
@@ -159,8 +159,8 @@ func TestGoSlicesRejected(t *testing.T) {
 		{"fmt scan", "var s []int; _ = cap(s); fmt.Sscan(\"1\", s)", "a use other than len, cap"},
 		{"range assigned", "var s []int; _ = cap(s); for _, s = range [][]int{{1}} {}", "a use other than len, cap"},
 		{"returned", "var s []int; _ = cap(s); _ = func() []int { return nil }; ret(s)", ""},
-		{"view", "s := []int{1}; t := s[1:]; _ = cap(s); _ = t", "a slice expression other than s = s[i:j] (a view of the array, step 2) of s, " + obs},
-		{"view of another", "s := []int{1}; t := []int{2}; s = t[1:]; _ = cap(s); _ = cap(t)", "a slice expression other than s = s[i:j] (a view of the array, step 2) of t, " + obs},
+		{"sliced into an argument", "s := []int{1}; take(s[1:]); _ = cap(s)", "a slice expression other than s = s[i:j] and t := s[i:j] (step 3) of s, " + obs},
+		{"view of another", "s := []int{1}; t := []int{2}; s = t[1:]; _ = cap(s); _ = cap(t)", "a slice expression other than s = s[i:j] and t := s[i:j] (step 3) of t, " + obs},
 		{"three-index", "s := []int{1}; s = s[0:1:1]; _ = cap(s)", "a three-index slice (step 3) of s, " + obs},
 		{"append of another", "s := []int{1}; t := []int{2}; s = append(t, 1); _ = cap(s); _ = cap(t)", "an append other than s = append(s, x, ...) of t, " + obs},
 		{"nil declared", "var s []int = nil; _ = cap(s)", "a declaration other than var s []T, a literal or make of s, " + obs},
@@ -174,6 +174,70 @@ func TestGoSlicesRejected(t *testing.T) {
 			got := check(t, src)
 			if tt.want == "" {
 				tt.want = "a use other than len, cap, indexing, range, printing, s = s[i:j], s = append(s, x, ...), comparing with nil or passing to a parameter of s, " + obs
+			}
+			if !strings.Contains(got, tt.want) {
+				t.Errorf("diagnostics do not contain %q:\n%s", tt.want, got)
+			}
+		})
+	}
+}
+
+// TestGoSliceViews checks the views of step 2: what a view may do, and
+// the uses and changes refused by name, among them decision 3's suite.
+func TestGoSliceViews(t *testing.T) {
+	escapesAll(t, &goescape.Report{Appends: map[goescape.Pos]bool{}}, nil)
+	const obs = "a slice whose capacity or nil-ness the program observes (RFC 0021, step 2), is not supported"
+	changed := func(o, v string) string {
+		return "a change of " + o + " while " + v + ", a view of its array, is still used (RFC 0021, step 2), is not supported"
+	}
+	tests := []struct{ name, body, want string }{
+		// What a view may do, and changes the liveness rule allows.
+		{"reads", "t := s[:1]; u := t[0:2]; fmt.Println(len(t), cap(u), t[0], t == nil, nil != u); for _, x := range t { _ = x }; take(t); two(1, u); take(s); var w []int; x := w[:0]; take(x)", ""},
+		{"changed before", "s[0] = 5; t := s[:1]; _ = cap(t)", ""},
+		{"changed after", "t := s[:1]; _ = cap(t); s[0] = 5; s = append(s, 1); s[1]++", ""},
+		{"declared in the loop", "for i := 0; i < 2; i++ { t := s[:1]; _ = cap(t); s[0] = i }", ""},
+		{"loop without the view", "t := s[:1]; _ = cap(t); for i := 0; i < 2; i++ { s[0] = i }", ""},
+		// Decision 3: the owner changed while the view is used.
+		{"element changed", "t := s[:1]; s[0] = 5; _ = cap(t)", changed("s", "t")},
+		{"element incremented", "t := s[:1]; s[0]++; _ = cap(t)", changed("s", "t")},
+		{"appended", "t := s[:1]; s = append(s, 1); _ = cap(t)", changed("s", "t")},
+		{"resliced", "t := s[:1]; s = s[1:]; _ = cap(t)", changed("s", "t")},
+		{"in a loop", "t := s[:1]; for i := 0; i < 2; i++ { _ = cap(t); s[0] = i }", changed("s", "t")},
+		{"through a view of a view", "t := s[:2]; u := t[:1]; s[0] = 1; _ = cap(u)", changed("s", "u")},
+		{"two views", "t := s[:1]; u := s[:2]; s[0] = 1; _ = cap(t); _ = cap(u)", changed("s", "t")},
+		// Decision 3: a view outliving its owner, in a goroutine, in a struct.
+		{"returned", "_ = tail()\n}\nfunc tail() []int {\n\ts := []int{1, 2}\n\tt := s[1:]\n\treturn t", "returning a view of an array, which would outlive the array's owner of t, " + obs},
+		{"go", "t := s[:1]; go take(t)", "passing a view of an array to a goroutine of t, " + obs},
+		{"go literal", "t := s[:1]; go func() { _ = cap(t) }()", "a view of an array used in a goroutine of t, " + obs},
+		{"in a struct", "t := s[:1]; _ = struct{ p []int }{t}", "a view of an array in a struct or other composite value of t, " + obs},
+		{"in a keyed struct", "t := s[:1]; _ = struct{ p []int }{p: t}", "a view of an array in a struct or other composite value of t, " + obs},
+		// The other uses step 2 refuses.
+		{"parenthesized", "t := s[:1]; _ = cap((t))", "a parenthesized use of t, " + obs},
+		{"append", "t := s[:1]; t = append(t, 1)", "an append to a view of an array (RFC 0021, decision 4) of t, " + obs},
+		{"defer", "t := s[:1]; defer take(t)", "passing a view of an array in a defer statement of t, " + obs},
+		{"variadic", "t := s[:1]; many(t)\n}\nfunc many(x ...[]int) {", "passing it to a variadic parameter of t, " + obs},
+		{"element written", "t := s[:1]; t[0] = 1", "a change through a view of an array (step 3) of t, " + obs},
+		{"element incremented in a view", "t := s[:1]; t[0]++", "a change through a view of an array (step 3) of t, " + obs},
+		{"element address", "t := s[:1]; p := &t[0]; _ = p", "the address of an element of a view of an array of t, " + obs},
+		{"parameter written", "t := s[:1]; change(t)\n}\nfunc change(x []int) { x[0] = 1", "a change through a view of an array (step 3) of x, " + obs},
+		{"three-index", "t := s[:1]; _ = t[0:1:1]", "a three-index slice (step 3) of t, " + obs},
+		{"resliced view", "t := s[:1]; t = t[1:]", "a reslice of a view of an array other than u := t[i:j] (step 3) of t, " + obs},
+		{"assigned", "t := s[:1]; t = s; _ = cap(t)", "an assignment to a view of an array of t, " + obs},
+		{"copied", "t := s[:1]; var u []int; u = t; _ = u", "copying a view of an array into another variable of t, " + obs},
+		{"literal parameter viewed", "f := func(x []int) { u := x[:1]; _ = cap(u) }; _ = f", "a parameter of a function literal of x, a slice whose capacity or nil-ness the program observes (RFC 0021, step 1)"},
+		{"captured", "t := s[:1]; f := func() { _ = cap(t) }; f()", "a view of an array used in a function literal of t, " + obs},
+		{"range assigned", "t := s[:1]; for _, t = range [][]int{{1}} {}; _ = cap(t)", "a use of a view of an array other than len, cap, reading an element, range, printing, u := t[i:j], comparing with nil or passing to a parameter of t, " + obs},
+		{"as an interface", "t := s[:1]; var x any = t; _ = x", "a use of a view of an array other than len, cap"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			src := "package main\nimport \"fmt\"\nvar _ = fmt.Sprint\nfunc take(x []int) { _ = cap(x) }\nfunc two(n int, x []int) { take(x) }\nfunc main() {\n\ts := []int{1, 2, 3}\n\t_ = cap(s)\n\t" + tt.body + "\n}\n"
+			got := check(t, src)
+			if tt.want == "" {
+				if strings.Contains(got, "RFC 0021, step") {
+					t.Errorf("refused:\n%s", got)
+				}
+				return
 			}
 			if !strings.Contains(got, tt.want) {
 				t.Errorf("diagnostics do not contain %q:\n%s", tt.want, got)

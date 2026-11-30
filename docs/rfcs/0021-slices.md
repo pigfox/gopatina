@@ -2,8 +2,8 @@
 
 - **Status:** Accepted (2026-11-28), with the recommended option on each of
   the six decisions below and the conditions recorded under them. The
-  coordinator decided for the project lead. Step 1 is built (see "Step 1
-  as built" below).
+  coordinator decided for the project lead. Steps 1 and 2 are built (see
+  "Step 1 as built" and "Step 2 as built" below).
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-28
 - **Discussion:** the pull request that adds this file
@@ -245,7 +245,50 @@ unlock more programs than generics.
   other than `goslices` has a GoSlice, and `TestGolden` holds each crate
   byte for byte. No existing golden changed.
 - **Not yet.** progen and the difftest generator gain reslices and `cap`
-  with step 2, before views ship (decision 3).
+  with step 2, before views ship (decision 3), as step 2 does.
+
+### Step 2 as built
+
+- **Views** (`internal/subset/goslices.go`). `t := s[i:j]`, two indexes,
+  of a GoSlice or a view `s` declares a view. It joins `t` with `s`, and
+  it is a seed, since `t[:j]` may reach past its length. In a class with a
+  view, every parameter is a view too, so one function takes both. A view
+  is passed as itself (`rt::View` is `Copy`), and a GoSlice is lent as one
+  (`s.as_view()`). `rt::View` holds `&[T]`, the whole array, with its own
+  window. `View::view` gives a view of the same array, so `u := t[i:j]`
+  borrows the GoSlice, not `t`.
+- **What a view does.** It is read with `len` and `cap`, indexed, ranged
+  over, printed, compared with nil, passed to a parameter, and sliced into
+  another view. It is never changed. Writing an element, `append`
+  (decision 4), a reslice into itself and an assignment to it are refused,
+  and wait for step 3.
+- **Liveness** (decision 3). A change of a GoSlice is refused while a view
+  of its array, directly or through other views, is still used. That is
+  between the view's declaration and its last use, or inside a loop that
+  uses the view without declaring it. A change is an assignment to the
+  slice (`append` or a reslice), an assignment to an element, or `++` or
+  `--` of one. These are the places where Rust's borrow checker would
+  reject the shared borrow. A view declared in a loop is a new one each
+  iteration.
+- **The negative suite** (`testdata/reject/view_*`). Each case is refused
+  by name:
+  - a write through the owner while a view is live (`view_owner_changed`,
+    and in a loop, `view_loop_changed`);
+  - a view outliving its owner (`view_returned`);
+  - a view passed to a goroutine (`view_to_goroutine`);
+  - a view in a returned struct (`view_in_struct`);
+  - an append to a view (`view_appended`, decision 4).
+- **Generated programs.** Each progen program now makes a slice, with a
+  length and a capacity or as a literal, and calls `cap` on it. It
+  reslices the slice into itself within the capacity, and views it twice
+  with every shape of bounds. It passes the slice and its views to a
+  function that takes views, and changes the slice only after their last
+  use. It also makes a nil slice and a view of it. A panic case may
+  reslice out of range, to test Go's message. No program appends into
+  these slices, so a batch needs no escape analysis on any Go release.
+- **Byte-identical.** No golden before step 2 changed.
+  `TestGoSlicesSelective` allows GoSlices only in `goslices` and the new
+  `goslice_views`.
 
 ## Testing
 

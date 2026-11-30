@@ -253,6 +253,9 @@ func (g *gen) arg(a ast.Expr, p *borrow.Param) node {
 	if name, ok := g.hoisted[a]; ok {
 		return text(name)
 	}
+	if g.sliceView(p.Var) {
+		return g.viewArg(a) // RFC 0021, step 2
+	}
 	if g.ownPtr(p.Var.Type()) && (p.Mode == borrow.Ref || p.Mode == borrow.RefMut) {
 		return g.ptrAs(a, g.paramRep(p.Var)) // RFC 0017, step 2; a call made first is its local
 	}

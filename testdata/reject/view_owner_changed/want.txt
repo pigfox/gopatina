@@ -1,0 +1,2 @@
+./main.go:9:2: a change of s while t, a view of its array, is still used (RFC 0021, step 2), is not supported in patina mode yet
+    see docs/compat.md for what patina mode supports
