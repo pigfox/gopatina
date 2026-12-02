@@ -547,6 +547,11 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- **A closure no longer blocks a multiply-add through a local it does
+  not name.** On arm64, where gc fuses `p := a * b` with a later `p + c`,
+  any function literal in the function made the fusion a refusal, so the
+  darwin/arm64 difftest refused every generated program once progen
+  added a closure (#266). Only a closure that names the local counts now.
 - **Two shapes clippy refused.** A `for { ...; break }` with no other
   break or continue runs once, and is now a block, not a loop that never
   loops (`never_loop`). A range whose integer or bool element is only
