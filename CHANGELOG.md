@@ -10,6 +10,12 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **A darwin/arm64 refusal gate.** `scripts/gates.sh` now also writes
+  the difftest's programs (seed 1, 0-399) with the new
+  `gopatina-difftest -write <dir>`, and emits each batch with
+  `GOOS=darwin GOARCH=arm64 gopatina build -emit-rust`; the gate fails if
+  patina mode refuses any of them for that target. Nothing is built or
+  run there; `difftest-arm64.yml` still runs them on macOS by hand.
 - **Strings that may not be valid UTF-8 in slice and array elements and
   in map keys and values, the second containers run of RFC 0024.** The
   place is the container's type: when such a string is stored in an
