@@ -10,6 +10,12 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **A darwin/arm64 refusal gate.** `scripts/gates.sh` now also writes
+  the difftest's programs (seed 1, 0-399) with the new
+  `gopatina-difftest -write <dir>`, and emits each batch with
+  `GOOS=darwin GOARCH=arm64 gopatina build -emit-rust`; the gate fails if
+  patina mode refuses any of them for that target. Nothing is built or
+  run there; `difftest-arm64.yml` still runs them on macOS by hand.
 - **The parity baseline checks each program, not only the totals.**
   `gopatina-parity -baseline` (and so `scripts/gates.sh --parity` and the
   parity workflow) now also fails when a program tested in both runs ends
