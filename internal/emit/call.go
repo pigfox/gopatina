@@ -345,7 +345,7 @@ func (g *gen) builtin(e *ast.CallExpr, name string) node {
 		}
 		return g.makeSlice(e)
 	case "delete":
-		return &call{recv: g.place(e.Args[0]), head: ".remove", open: "(", close: ")", args: []node{g.mapKey(e.Args[1])}}
+		return &call{recv: g.place(e.Args[0]), head: ".remove", open: "(", close: ")", args: []node{g.mapKey(e.Args[0], e.Args[1])}}
 	}
 	// panic(v). The marker lets the runtime hook tell a Go panic apart from
 	// Rust's own runtime messages, which it translates to Go's text.
@@ -918,7 +918,7 @@ func (g *gen) verb(v subset.Verb, e ast.Expr) (spec string, arg node, lit string
 			x = &call{recv: g.goStrBytesOf(str), head: ".as_bytes", open: "(", close: ")"}
 		}
 		if lit, ok := ast.Unparen(e).(*ast.CompositeLit); ok && len(lit.Elts) == 0 {
-			x = text("&Vec::<" + g.rustType(t.Underlying().(*types.Slice).Elem()) + ">::new()")
+			x = text("&Vec::<" + g.elemRust(t, t.Underlying().(*types.Slice).Elem()) + ">::new()")
 		}
 		arg = &call{head: "rt::Slice", open: "(", close: ")", args: []node{x}}
 	case isInt(t):
@@ -1117,7 +1117,8 @@ func (g *gen) makeSlice(e *ast.CallExpr) node {
 	size := text(strconv.FormatInt(g.pkg.Sizes.Sizeof(elem), 10))
 	isConst := func(x ast.Expr) bool { return g.info.Types[x].Value != nil }
 	vec := func(n string) node {
-		return &call{head: "vec!", open: "[", close: "]", args: []node{atom{g.typedZero(elem).flat() + "; " + n, precAtom}}}
+		z := g.elemZero(g.info.Types[e.Args[0]].Type, elem)
+		return &call{head: "vec!", open: "[", close: "]", args: []node{atom{z.flat() + "; " + n, precAtom}}}
 	}
 	helper := func(name string, args ...ast.Expr) node {
 		g.rt[name] = true

@@ -54,7 +54,7 @@ func (g *gen) sliceView(v *types.Var) bool { return v != nil && subset.GoSlices(
 // goSliceType returns the Rust type of GoSlice v.
 func (g *gen) goSliceType(v *types.Var) string {
 	g.rt["GoSlice"] = true
-	elem := g.rustType(v.Type().Underlying().(*types.Slice).Elem())
+	elem := g.elemRust(v.Type(), v.Type().Underlying().(*types.Slice).Elem())
 	if subset.GoSlices(g.pkg).ViewMuts[v] {
 		g.rt["ViewMut"] = true
 		return "rt::ViewMut<'_, " + elem + ">" // written through (step 3)

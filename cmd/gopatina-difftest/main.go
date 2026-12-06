@@ -17,7 +17,7 @@
 // usage: gopatina-difftest [-seed S] [-start K] [-programs N] [-per P]
 //
 //	[-jobs J] [-gopatina PATH] [-go PATH] [-work DIR] [-failures DIR]
-//	[-timeout D]
+//	[-timeout D] [-write DIR]
 //
 // Programs are numbered start, start+1, ...; program k depends only on the
 // seed and k, so a run can be split across machines by -start and resumed.
@@ -34,6 +34,10 @@
 // small. Its disk use is bounded while it runs (disk.go): -gocache-max
 // caps the Go build cache, and below -min-free percent free on its disk
 // the run stops, saying where to resume.
+// With -write DIR it only writes each batch's source to a directory of
+// its own under DIR (b<first>: go.mod, lib/lib.go, main.go), names it on
+// standard output, and builds nothing, for tools that build the same
+// programs another way (scripts/gates.sh emits them for darwin/arm64).
 // The exit status is 0 with no defects, 3 with defects, 1 on an error (such
 // as a program the Go toolchain itself does not build or run cleanly, which
 // is a generator bug) and 2 on bad usage. See docs/QUALITY.md.
@@ -79,6 +83,7 @@ type config struct {
 	seed                          uint64
 	start, programs, per, jobs    int
 	gopatina, goCmd, work, failed string
+	write                         string // -write: write the batches' sources here, and stop
 	gocache                       string // the run's own GOCACHE
 	timeout                       time.Duration
 	buildTimeout                  time.Duration // build time allowed per program of a batch
@@ -160,12 +165,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.IntVar(&c.goroutines, "goroutines", 10, "run every Nth batch's main in a goroutine too (RFC 0002; 0: never)")
 	fs.Int64Var(&c.gocacheMax, "gocache-max", 2048, "MiB the run's Go build cache may take before it is cleared")
 	fs.Float64Var(&c.minFree, "min-free", 15, "percent of the working directory's disk that must stay free: below it the run stops")
+	fs.StringVar(&c.write, "write", "", "write each batch's source to a directory of its own under this one (b<first>), and build nothing")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if fs.NArg() != 0 || c.programs < 1 || c.per < 1 || c.jobs < 1 || c.start < 0 || c.gocacheMax < 1 {
 		fmt.Fprintln(stderr, "usage: gopatina-difftest [flags]; -programs, -per, -jobs and -gocache-max must be positive")
 		return 2
+	}
+	if c.write != "" {
+		return writeAll(c, stdout, stderr)
 	}
 	// Builds run in each batch's directory, so a relative path to a tool
 	// would not be found there; a bare name is looked up in PATH.
@@ -387,12 +396,8 @@ func batch(c config, first, n int) (outcome, error) {
 		return o, err
 	}
 	defer os.RemoveAll(dir)
-	src := progen.Batch(c.seed, first, n)
-	lib := progen.Lib(c.seed, first, n)
-	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module "+progen.Module+"\n\ngo 1.25\n"), 0o644)
-	os.MkdirAll(filepath.Join(dir, "lib"), 0o755)
-	os.WriteFile(filepath.Join(dir, "lib", "lib.go"), []byte(lib), 0o644)
-	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(src), 0o644); err != nil {
+	src, err := writeBatch(c, dir, first, n)
+	if err != nil {
 		return o, err
 	}
 	goBin, refBin, pBin := filepath.Join(dir, "go.bin"), filepath.Join(dir, "goref.bin"), filepath.Join(dir, "patina.bin")
@@ -566,6 +571,36 @@ func segments(out []byte) map[int]string {
 		}
 	}
 	return seg
+}
+
+// writeBatch writes batch first..first+n-1 to dir, a module of its own:
+// go.mod, lib/lib.go and main.go. It returns main.go's source.
+func writeBatch(c config, dir string, first, n int) (string, error) {
+	src := progen.Batch(c.seed, first, n)
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module "+progen.Module+"\n\ngo 1.25\n"), 0o644)
+	os.MkdirAll(filepath.Join(dir, "lib"), 0o755)
+	os.WriteFile(filepath.Join(dir, "lib", "lib.go"), []byte(progen.Lib(c.seed, first, n)), 0o644)
+	return src, os.WriteFile(filepath.Join(dir, "main.go"), []byte(src), 0o644)
+}
+
+// writeAll is -write: each batch's source in a directory of its own under
+// c.write, named on standard output, one a line, and nothing built. Other
+// tools then build the same programs, such as the gate that emits them for
+// another target (scripts/gates.sh).
+func writeAll(c config, stdout, stderr io.Writer) int {
+	for first := c.start; first < c.start+c.programs; first += c.per {
+		dir := filepath.Join(c.write, fmt.Sprintf("b%d", first))
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			fmt.Fprintln(stderr, "gopatina-difftest:", err)
+			return 1
+		}
+		if _, err := writeBatch(c, dir, first, min(c.per, c.start+c.programs-first)); err != nil {
+			fmt.Fprintln(stderr, "gopatina-difftest:", err)
+			return 1
+		}
+		fmt.Fprintln(stdout, dir)
+	}
+	return 0
 }
 
 // firstLine is the first line of standard error, the part of a panic that

@@ -28,12 +28,16 @@ func (g *gen) mapIndex(e ast.Expr) (*ast.IndexExpr, bool) {
 // mapType renders map type t.
 func (g *gen) mapType(t *types.Map) string {
 	g.rt["Map"] = true
-	return "rt::Map<" + g.rustType(t.Key()) + ", " + g.rustType(t.Elem()) + ">"
+	return "rt::Map<" + g.keyRust(t, t.Key()) + ", " + g.elemRust(t, t.Elem()) + ">"
 }
 
-// mapKey renders key k of a map as the reference get and remove take: a
-// &str for a string, else a reference to the key, typed.
-func (g *gen) mapKey(k ast.Expr) node {
+// mapKey renders key k of map m as the reference get and remove take: a
+// &rt::GoStr where its keys are GoStrs, a &str for a string, else a
+// reference to the key, typed.
+func (g *gen) mapKey(m, k ast.Expr) node {
+	if g.keyGoStr(g.typeOf(m)) {
+		return g.goStrRef(k) // RFC 0024, the containers
+	}
 	tv := g.info.Types[k]
 	if isStringType(tv.Type) {
 		n := g.strRef(k)
@@ -52,7 +56,7 @@ func (g *gen) mapKey(k ast.Expr) node {
 // missing key.
 func (g *gen) mapGet(ix *ast.IndexExpr) node {
 	g.rt["map_get"] = true
-	return &call{head: "rt::map_get", open: "(", close: ")", args: []node{g.ref(ix.X), g.mapKey(ix.Index)}}
+	return &call{head: "rt::map_get", open: "(", close: ")", args: []node{g.ref(ix.X), g.mapKey(ix.X, ix.Index)}}
 }
 
 // mapLit renders a map literal, its entries inserted in source order.
@@ -64,7 +68,8 @@ func (g *gen) mapLit(e *ast.CompositeLit) node {
 	var pairs []node
 	for _, el := range e.Elts {
 		kv := el.(*ast.KeyValueExpr)
-		pairs = append(pairs, &call{open: "(", close: ")", args: []node{g.owned(kv.Key), g.owned(kv.Value)}})
+		t := g.typeOf(e)
+		pairs = append(pairs, &call{open: "(", close: ")", args: []node{g.keyOwned(t, kv.Key), g.elemOwned(t, kv.Value)}})
 	}
 	return &call{head: "rt::Map::from_iter", open: "(", close: ")", args: []node{&call{open: "[", close: "]", args: pairs, array: true}}}
 }
@@ -101,7 +106,8 @@ func (g *gen) mapStmt(s ast.Stmt) bool {
 		return false
 	}
 	if as.Tok == token.ASSIGN {
-		g.stmtLine("", &call{recv: g.place(ix.X), head: ".insert", open: "(", close: ")", args: []node{g.owned(ix.Index), g.owned(as.Rhs[0])}}, ";")
+		mt := g.typeOf(ix.X)
+		g.stmtLine("", &call{recv: g.place(ix.X), head: ".insert", open: "(", close: ")", args: []node{g.keyOwned(mt, ix.Index), g.elemOwned(mt, as.Rhs[0])}}, ";")
 		return true
 	}
 	g.mapUpdate(ix, as.Tok.String(), g.value(as.Rhs[0]))
@@ -111,7 +117,7 @@ func (g *gen) mapStmt(s ast.Stmt) bool {
 // mapUpdate writes m[k] op= v, which Go reads as the zero value for a
 // missing key: *m.entry(k).or_default() op= v.
 func (g *gen) mapUpdate(ix *ast.IndexExpr, op string, v node) {
-	entry := &call{recv: &call{recv: g.place(ix.X), head: ".entry", open: "(", close: ")", args: []node{g.owned(ix.Index)}}, head: ".or_default", open: "(", close: ")"}
+	entry := &call{recv: &call{recv: g.place(ix.X), head: ".entry", open: "(", close: ")", args: []node{g.keyOwned(g.typeOf(ix.X), ix.Index)}}, head: ".or_default", open: "(", close: ")"}
 	g.stmtLine("*", entry, " "+op+" "+v.flat()+";")
 }
 
@@ -137,7 +143,7 @@ func (g *gen) commaOk(s *ast.AssignStmt, ix *ast.IndexExpr) {
 	if s.Tok == token.DEFINE {
 		head = "let " + head
 	}
-	g.stmtLine(head, &call{head: "rt::map_get_ok", open: "(", close: ")", args: []node{g.ref(ix.X), g.mapKey(ix.Index)}}, ";")
+	g.stmtLine(head, &call{head: "rt::map_get_ok", open: "(", close: ")", args: []node{g.ref(ix.X), g.mapKey(ix.X, ix.Index)}}, ";")
 }
 
 // mapShow renders %v of the map that p references, of type t.

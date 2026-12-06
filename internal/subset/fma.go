@@ -192,7 +192,14 @@ func (c *checker) onlyMul(fd *ast.FuncDecl, v *types.Var) *ast.BinaryExpr {
 				sets += 2 // its address: it may change through it
 			}
 		case *ast.FuncLit:
-			sets += 2 // a closure may change what it captures
+			// A closure may change what it captures; one that does not
+			// name v leaves it alone.
+			ast.Inspect(s.Body, func(n ast.Node) bool {
+				if id, ok := n.(*ast.Ident); ok && is(id) {
+					sets += 2
+				}
+				return true
+			})
 		}
 		return true
 	})

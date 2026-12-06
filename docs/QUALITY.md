@@ -284,7 +284,11 @@ prints `&{Hello}` (interface-values, interface-values-with-nil).
 The parity workflow runs it every Monday and on demand, not on pull
 requests; it fails when fewer programs are accepted, compiled or matched
 than in the baseline (counts, not rates: a program may move between
-skipped and tested). A change that raises the numbers updates the
+skipped and tested). It also fails when a program tested in both ends
+at an earlier stage than in the baseline (crashed, refused, not
+compiled, mismatched, matched, worst first) or stops being clippy
+clean, even when the counts hold: a refusal by name that becomes a
+crash is a regression the totals hide. A change that raises the numbers updates the
 baseline in the same pull request. Each such change adds a row to
 `testdata/parity/history.md`, so the trend shows.
 

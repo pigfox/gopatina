@@ -10,6 +10,29 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **A darwin/arm64 refusal gate.** `scripts/gates.sh` now also writes
+  the difftest's programs (seed 1, 0-399) with the new
+  `gopatina-difftest -write <dir>`, and emits each batch with
+  `GOOS=darwin GOARCH=arm64 gopatina build -emit-rust`; the gate fails if
+  patina mode refuses any of them for that target. Nothing is built or
+  run there; `difftest-arm64.yml` still runs them on macOS by hand.
+- **Strings that may not be valid UTF-8 in slice and array elements and
+  in map keys and values, the second containers run of RFC 0024.** The
+  place is the container's type: when such a string is stored in an
+  element (by a literal, an assignment, `+=` or `append`) or used as a
+  key, that type's strings are `rt::GoStr` everywhere in the package, and
+  a range or a `v, ok := m[k]` over it defines GoStrs. Such a type may not
+  come from or go to another package (`strings.Split`, `strings.Join`,
+  `os.Args`), become an interface value, be taken out of one, be held by
+  a global (the third run) or a struct a `sync.Mutex` guards, be passed
+  in `go` or `defer`, or be seen by a library's users; each is refused
+  by name, as are a pointer to such an element and `m[k] += s` of such a
+  value.
+- **The parity baseline checks each program, not only the totals.**
+  `gopatina-parity -baseline` (and so `scripts/gates.sh --parity` and the
+  parity workflow) now also fails when a program tested in both runs ends
+  at an earlier stage than in the baseline, a refusal turned into a
+  crash say, or stops being clippy clean, though the counts hold.
 - **Strings that may not be valid UTF-8 in struct fields and closures,
   the first containers run of RFC 0024.** A string field of the program's
   own struct types is an `rt::GoStr` when such a string is stored in it,
@@ -542,6 +565,11 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- **A closure no longer blocks a multiply-add through a local it does
+  not name.** On arm64, where gc fuses `p := a * b` with a later `p + c`,
+  any function literal in the function made the fusion a refusal, so the
+  darwin/arm64 difftest refused every generated program once progen
+  added a closure (#266). Only a closure that names the local counts now.
 - **Two shapes clippy refused.** A `for { ...; break }` with no other
   break or continue runs once, and is now a block, not a loop that never
   loops (`never_loop`). A range whose integer or bool element is only

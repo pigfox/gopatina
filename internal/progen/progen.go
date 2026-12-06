@@ -113,8 +113,9 @@
 // function that counts a byte; it concatenates them, ranges over them,
 // converts them to []byte, and prints them with fmt's %q, %x, %X, %s and
 // %v and through Sprint and Sprintf (RFC 0024, step 2); and keeps one in
-// a struct's field and in a closure that changes it (the containers). This
-// part has a random stream of its own.
+// a struct's field and in a closure that changes it (the containers); and
+// keeps them in array elements and as map keys and values (the
+// containers' second run). This part has a random stream of its own.
 //
 // After the n programs, each batch ends with one more, its panic case,
 // numbered first+n: a program of the same kind that then, in most batches,
@@ -1632,4 +1633,32 @@ func (g *gen) bytesUses() {
 	g.depth--
 	g.line("}")
 	g.line("fmt.Printf(\"%%q %%d %%d %%q\\n\", yr.s, yr.n, yadd(), yj)")
+	// The containers' second run: array elements, and map keys and
+	// values; what is printed does not depend on a map's order.
+	// Arrays rather than slices: the programs also take []string from
+	// strings.Split, and a container type holds GoStrs everywhere or nowhere.
+	g.line("yl := [3]string{yc, ys[%d:]}", g.yr.IntN(n+1))
+	g.line("yl[2] = yj")
+	g.line("yl[%d] += yw[%d:]", g.yr.IntN(3), g.yr.IntN(len(w)+1))
+	g.line("var ya [2]string")
+	g.line("ya[%d] = yl[%d]", g.yr.IntN(2), g.yr.IntN(3))
+	g.line("ym := map[string]int{yc: 1}")
+	g.line("ym[ys]++")
+	g.line("ym[yl[%d]] += %d", g.yr.IntN(3), 1+g.yr.IntN(9))
+	g.line("yv := map[int]string{%d: yl[0]}", g.yr.IntN(9))
+	g.line("yv[len(yc)] = ya[%d]", g.yr.IntN(2))
+	g.line("yn := 0")
+	g.line("for k, v := range ym {")
+	g.depth++
+	g.line("yn += len(k) * v")
+	g.depth--
+	g.line("}")
+	g.line("for i, x := range yl {")
+	g.depth++
+	g.line("yn += (i + 1) * len(x)")
+	g.depth--
+	g.line("}")
+	g.line("yg, yok := yv[len(yc)]")
+	g.line("delete(ym, yc)")
+	g.line("fmt.Printf(\"%%q %%q %%q %%q %%q %%d %%d %%q %%v %%q\\n\", yl[0], yl[1], yl[2], ya[0], ya[1], yn, len(ym), yg, yok, yv[%d])", g.yr.IntN(9))
 }

@@ -200,6 +200,11 @@ func TestFusionLocal(t *testing.T) {
 			t.Errorf("%s: %s", name, errs)
 		}
 	}
+	// A closure in the function that does not name the local: accepted.
+	srcLit := "package main\n\nimport \"fmt\"\n\nfunc f(a, b, c float64) float64 {\n\tp := a * b\n\tg := func() float64 { return c }\n\treturn p + g() // site\n}\n\nfunc main() { fmt.Println(f(1, 2, 3)) }\n"
+	if pkg, errs := fused(t, srcLit, arm64, fma.Site{Pos: at(t, srcLit, "// site", "+", 0)}); errs != "" || len(pkg.Fusions) != 1 {
+		t.Errorf("closure that does not capture: %s %v", errs, pkg.Fusions)
+	}
 	// In a case of a switch: accepted.
 	src0 := "package main\n\nimport \"fmt\"\n\nfunc f(a, b, c float64) float64 {\n\tswitch {\n\tcase c > 0:\n\t\tp := a * b\n\t\treturn p + c // site\n\t}\n\treturn 0\n}\n\nfunc main() { fmt.Println(f(1, 2, 3)) }\n"
 	if _, errs := fused(t, src0, arm64, fma.Site{Pos: at(t, src0, "// site", "+", 0)}); errs != "" {

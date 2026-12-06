@@ -1,0 +1,8 @@
+./main.go:17:14: parameter w is a shared borrow: collect only reads it
+./main.go:26:12: parameter xs is a shared borrow: total only reads it
+./main.go:35:14: parameter xs is a shared borrow: longest only reads it
+./main.go:39:11: copied xs[i] into best: xs[i] is an element of xs, and an element cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:77:29: copied cuts[1] into a composite literal: cuts[1] is an element of cuts, and an element cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:77:38: copied cuts[2] into a composite literal: cuts[2] is an element of cuts, and an element cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:78:28: copied xs[0] into append: xs[0] is an element of xs, and an element cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:102:19: copied c into byLen[len(c)]: c is borrowed, so its value cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning

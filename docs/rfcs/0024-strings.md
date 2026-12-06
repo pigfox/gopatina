@@ -368,6 +368,66 @@ maps; then globals. Each is refused by name until its run.
 - **Fuzzing.** Each progen program keeps a byte string in a struct field,
   `+=`s it, and changes another in a closure that captures it.
 
+**Second run: elements and maps.**
+
+- **The place is the container's type.** A slice is shared by every value
+  that aliases it, and a value moves freely between the variables,
+  fields, parameters and results of its type. So each slice, array or map
+  type whose elements (or keys) are strings has one element place (and
+  one key place), as a field is one place for every struct value. Types
+  with the same underlying type share it, since Go assigns one to the
+  other. Its kind is the largest of the values stored in any value of the
+  type, and at least `valid`: a container may also be made where no store
+  is seen, by another package. A GoStr place makes that type's strings
+  `rt::GoStr` everywhere in the package (`Vec<rt::GoStr>`,
+  `[rt::GoStr; N]`, `rt::Map<rt::GoStr, V>`).
+- **Stores.** `x[i] = s`, `x[i] += s`, `m[k] = s`, a composite literal
+  (keyed or not), `append(xs, s, ...)`, and for keys any `m[k]`,
+  `delete(m, k)` and a literal's keys. A GoStr is stored with its bytes; a
+  valid string with `GoStr::of`. A missing element or map value is
+  `GoStr::default()`, the empty string. Map keys compare and hash by their
+  bytes, as Go's do.
+- **Reads.** `x[i]` and `m[k]` are GoStrs. A variable defined by a range
+  over the container, or by `v, ok := m[k]`, takes the element's (or
+  key's) kind. A generic function of the package needs nothing more: the
+  loader has made each instance a function of its own.
+- **Refused, by name:**
+  - a value of such a type (or holding one) passed to or returned from
+    another package (`strings.Split`, `strings.Join`, `sort.Strings`), or
+    read from another package's variable (`os.Args`), or held by a named
+    type of another package (`sort.StringSlice`);
+  - made an interface value (fmt's operands among them), or taken out of
+    one by a type assertion or a type switch;
+  - held by a global (the third run), by a struct a `sync.Mutex` guards,
+    or by a library's exported function, type or variable;
+  - passed in `go` or `defer`;
+  - a pointer to such an element;
+  - a variable a range or a lookup defines from a container whose
+    strings are Strings, that then holds bytes;
+  - a multi-value result stored in such an element when its kind differs
+    from the element's, or when it comes from another package;
+  - `m[k] += s` of a GoStr map value.
+
+  Since a type's strings are GoStrs everywhere or nowhere, a package that
+  stores such bytes in a `[]string` and also takes a `[]string` from
+  `strings.Split` is refused. Such programs were refused before this run
+  too (any GoStr stored in an element was), so none regresses; converting
+  at those boundaries is left for later.
+- **Golden** `gostr_elements` covers cuts of a word appended to a slice,
+  ranged over and passed to functions; a literal, an assignment, `+=`,
+  `append`, `make` and `copy`; comparisons and slices of elements; an
+  array; a slice in a struct field; a map with GoStr keys (`++`, lookup,
+  `v, ok`, `delete`, range) and one with GoStr values (missing keys
+  included). Its output is byte-identical to gc's. No other golden
+  changed. The reject golden `gostr_uses` changed one message: a range
+  variable over a `[]string` that then holds bytes now gets the new,
+  narrower refusal.
+- **Fuzzing.** Each progen program keeps its byte strings in a `[3]string`
+  array and as keys and values of maps, changes them, ranges over them,
+  looks them up and deletes one. Arrays rather than slices: the programs
+  also take `[]string` from `strings.Split`, which this run refuses beside
+  a GoStr slice.
+
 ## Testing
 
 - Goldens per step: invalid bytes printed, ranged over, quoted and

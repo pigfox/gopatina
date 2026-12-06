@@ -324,6 +324,10 @@ func recordCache(t *testing.T, tool, log string) string {
 func TestRunLeavesNothing(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
+	// The go env of targetFuses runs with the caller's GOCACHE, which is
+	// not a build; unset, it records nothing. CONTRIBUTING suggests a
+	// private GOCACHE on a shared machine, which this test must survive.
+	t.Setenv("GOCACHE", "")
 	log := filepath.Join(t.TempDir(), "gocache.log")
 	g := recordCache(t, fakeTool(t, "go", false, "x", "true"), log)
 	p := recordCache(t, fakeTool(t, "gopatina", false, "x", "true"), log)
@@ -412,5 +416,54 @@ func TestFusingReference(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
 	if len(lines) < 2 || strings.Contains(lines[0], "-N -l") || !strings.Contains(lines[1], "-N -l") || !strings.Contains(lines[0], "goref.bin") {
 		t.Errorf("builds:\n%s", data)
+	}
+}
+
+// TestWrite: -write writes each batch's module, names it, and builds
+// nothing (no go or gopatina is given that could run).
+func TestWrite(t *testing.T) {
+	dir := t.TempDir()
+	code, out, errs := difftest("-programs", "5", "-per", "3", "-start", "2", "-write", dir, "-go", "/nonexistent/go", "-gopatina", "/nonexistent/gopatina")
+	if code != 0 {
+		t.Fatalf("code %d: %s", code, errs)
+	}
+	want := filepath.Join(dir, "b2") + "\n" + filepath.Join(dir, "b5") + "\n"
+	if out != want {
+		t.Errorf("stdout %q, want %q", out, want)
+	}
+	for b, markers := range map[string][]string{"b2": {"#2", "#4", "#5"}, "b5": {"#5", "#6", "#7"}} {
+		src, err := os.ReadFile(filepath.Join(dir, b, "main.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range markers {
+			if !strings.Contains(string(src), `fmt.Println("`+m+`")`) {
+				t.Errorf("%s/main.go lacks marker %s", b, m)
+			}
+		}
+		for _, f := range []string{"go.mod", filepath.Join("lib", "lib.go")} {
+			if _, err := os.Stat(filepath.Join(dir, b, f)); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+}
+
+// TestWriteErrors: a batch directory that cannot be made, or a main.go
+// that cannot be written, fails the run.
+func TestWriteErrors(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := difftest("-programs", "1", "-write", file); code != 1 || !strings.Contains(errs, "not a directory") {
+		t.Errorf("unmakeable dir: code %d, stderr %s", code, errs)
+	}
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "b0", "main.go"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := difftest("-programs", "1", "-write", dir); code != 1 || !strings.Contains(errs, "main.go") {
+		t.Errorf("unwritable main.go: code %d, stderr %s", code, errs)
 	}
 }

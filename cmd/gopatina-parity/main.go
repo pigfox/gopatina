@@ -34,7 +34,9 @@
 // to a fingerprint (the message with the program's own names, numbers and
 // quoted text replaced), with the programs it covers, largest first. -md
 // writes the same as Markdown. With -baseline, a run with fewer accepted,
-// compiled or matched programs than the baseline report exits 3.
+// compiled or matched programs than the baseline report exits 3, as does
+// one where a program tested in both ends at an earlier stage (refused to
+// crashed, say) or stops being clippy clean, even when the counts hold.
 //
 // The exit status is 0, 3 below the baseline, 1 on an error and 2 on bad
 // usage. See docs/QUALITY.md.
@@ -726,5 +728,34 @@ func belowBaseline(r report, file string) ([]string, error) {
 			below = append(below, fmt.Sprintf("%s %d programs (baseline %d)", k.name, k.now, k.was))
 		}
 	}
-	return below, nil
+	return append(below, stagesBelow(r.Results, base.Results)...), nil
+}
+
+// rank orders the stages a tested program ends at, worst first: a crash is
+// worse than a refusal by name, and each later step got further through.
+var rank = map[string]int{crashed: 0, refused: 1, notBuilt: 2, mismatched: 3, matched: 4}
+
+// stagesBelow returns the programs tested in both now and was that end at
+// an earlier stage, or stop being clippy clean, than they did in was. A
+// program skipped in either is left out: one whose output only sometimes
+// varies may move between skipped and tested.
+func stagesBelow(now, was []result) []string {
+	old := map[string]result{}
+	for _, w := range was {
+		old[w.Name] = w
+	}
+	var below []string
+	for _, n := range now {
+		w, ok := old[n.Name]
+		if !ok || n.Stage == skipped || w.Stage == skipped {
+			continue
+		}
+		switch {
+		case rank[n.Stage] < rank[w.Stage]:
+			below = append(below, fmt.Sprintf("%s %s (baseline %s)", n.Name, n.Stage, w.Stage))
+		case w.Linted && w.LintClean && n.Linted && !n.LintClean:
+			below = append(below, fmt.Sprintf("%s not clippy clean (baseline clean)", n.Name))
+		}
+	}
+	return below
 }

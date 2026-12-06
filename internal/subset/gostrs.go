@@ -89,6 +89,10 @@ type GoStrPlan struct {
 	// and Results the results, each with its function's name (step 2).
 	Params  map[*types.Var]bool
 	Results map[*types.Var]string
+	// Elems are the element and key places that hold GoStrs, and
+	// Containers their types (the containers' second run).
+	Elems      map[*types.Var]bool
+	Containers []*GoStrContainer
 	// problems are the uses step 1 refuses, by node.
 	problems map[ast.Node]string
 }
@@ -105,7 +109,7 @@ func GoStrs(pkg *load.Package) *GoStrPlan {
 	if p, ok := goStrCache[pkg]; ok {
 		return p
 	}
-	a := &goStrAnalysis{pkg: pkg, info: pkg.Info, kinds: map[*types.Var]strKind{}, owner: map[*types.Var]ast.Node{}, decl: map[*types.Var]ast.Node{}, fieldOf: map[*types.Var]*ast.TypeSpec{}, odd: map[*types.Var]string{}}
+	a := &goStrAnalysis{pkg: pkg, info: pkg.Info, kinds: map[*types.Var]strKind{}, owner: map[*types.Var]ast.Node{}, decl: map[*types.Var]ast.Node{}, fieldOf: map[*types.Var]*ast.TypeSpec{}, odd: map[*types.Var]string{}, synth: map[*types.Var]*strContainer{}}
 	p := a.run()
 	goStrCache[pkg] = p
 	return p
@@ -128,6 +132,12 @@ type goStrAnalysis struct {
 	// flows are the values stored in each variable, and tuples those of
 	// multi-value calls, whose types must match (step 2).
 	flows, tuples []strFlow
+	// containers are the string containers' places, synth the places
+	// themselves, and binds the variables a range or a map lookup defines
+	// from them (the containers' second run).
+	containers []*strContainer
+	synth      map[*types.Var]*strContainer
+	binds      []strFlow
 }
 
 type strFlow struct {
@@ -178,12 +188,16 @@ func (a *goStrAnalysis) strField(e ast.Expr) *types.Var {
 	return v
 }
 
-// place returns the local string variable or the field e names, or nil.
+// place returns the local string variable, the field or the element
+// place e names, or nil.
 func (a *goStrAnalysis) place(e ast.Expr) *types.Var {
 	if v := a.strVar(e); v != nil {
 		return v
 	}
-	return a.strField(e)
+	if v := a.strField(e); v != nil {
+		return v
+	}
+	return a.elemPlace(e)
 }
 
 // fields records the string fields of the struct types the program
@@ -239,6 +253,10 @@ func (a *goStrAnalysis) kind(e ast.Expr) strKind {
 	case *ast.SelectorExpr:
 		if v := a.strField(x); v != nil {
 			return a.kinds[v]
+		}
+	case *ast.IndexExpr:
+		if v := a.elemPlace(x); v != nil {
+			return a.kinds[v] // the containers' second run
 		}
 	case *ast.SliceExpr:
 		if isString(a.info.Types[x.X].Type) && a.kind(x.X) == kindASCII {
@@ -296,7 +314,7 @@ func (a *goStrAnalysis) byteConversion(e *ast.CallExpr) bool {
 }
 
 func (a *goStrAnalysis) run() *GoStrPlan {
-	p := &GoStrPlan{Vars: map[*types.Var]bool{}, Exprs: map[ast.Expr]bool{}, Seeds: map[ast.Expr]bool{}, Why: map[*types.Var]ast.Expr{}, WhyVar: map[*types.Var]*types.Var{}, Params: map[*types.Var]bool{}, Results: map[*types.Var]string{}, problems: map[ast.Node]string{}}
+	p := &GoStrPlan{Vars: map[*types.Var]bool{}, Exprs: map[ast.Expr]bool{}, Seeds: map[ast.Expr]bool{}, Why: map[*types.Var]ast.Expr{}, WhyVar: map[*types.Var]*types.Var{}, Params: map[*types.Var]bool{}, Results: map[*types.Var]string{}, Elems: map[*types.Var]bool{}, problems: map[ast.Node]string{}}
 	indirect := a.indirectFuncs()
 	a.fields()
 	a.eachFunc(func(fn ast.Node, typ *ast.FuncType, body *ast.BlockStmt) {
@@ -352,10 +370,11 @@ func (a *goStrAnalysis) run() *GoStrPlan {
 		}
 	}
 	for v, k := range a.kinds {
-		if k == kindBytes {
+		if k == kindBytes && a.synth[v] == nil {
 			p.Vars[v] = true
 		}
 	}
+	a.containerPlan(p)
 	a.check(p, indirect)
 	return p
 }
@@ -464,6 +483,7 @@ func (a *goStrAnalysis) params(p *GoStrPlan, fn ast.Node, typ *ast.FuncType, ind
 // flowsOf records the values node n stores in local string variables, and
 // in results, the function's.
 func (a *goStrAnalysis) flowsOf(n ast.Node, results []*types.Var) {
+	a.containerFlows(n)
 	switch s := n.(type) {
 	case *ast.ReturnStmt:
 		if len(s.Results) == len(results) {
@@ -488,7 +508,7 @@ func (a *goStrAnalysis) flowsOf(n ast.Node, results []*types.Var) {
 		}
 		var lhs []*types.Var
 		for _, l := range s.Lhs {
-			lhs = append(lhs, a.strVar(l))
+			lhs = append(lhs, a.place(l))
 		}
 		a.tupleFlows(lhs, s.Rhs[0], "a multi-value assignment")
 	case *ast.ValueSpec:
@@ -508,6 +528,9 @@ func (a *goStrAnalysis) flowsOf(n ast.Node, results []*types.Var) {
 			a.tupleFlows(lhs, s.Values[0], "a multi-value declaration")
 		}
 	case *ast.RangeStmt:
+		if a.rangeFlows(s) {
+			return // over a string container
+		}
 		for _, e := range []ast.Expr{s.Key, s.Value} {
 			if v := a.strVar(e); v != nil {
 				a.oddDef(v, "a range")
@@ -516,6 +539,9 @@ func (a *goStrAnalysis) flowsOf(n ast.Node, results []*types.Var) {
 	case *ast.UnaryExpr:
 		if v := a.place(s.X); v != nil && s.Op == token.AND {
 			a.oddDef(v, "a pointer to it")
+			if a.synth[v] != nil && a.decl[v] == nil {
+				a.decl[v] = s // an element's place has no declaration
+			}
 		}
 	case *ast.CompositeLit:
 		for f, e := range a.litFields(s) {
@@ -551,6 +577,9 @@ func (a *goStrAnalysis) flowsOf(n ast.Node, results []*types.Var) {
 // the program gives each its result; any other call is a definition by
 // how.
 func (a *goStrAnalysis) tupleFlows(vars []*types.Var, rhs ast.Expr, how string) {
+	if a.lookupFlow(vars, rhs) {
+		return // v, ok := m[k]
+	}
 	c, _ := ast.Unparen(rhs).(*ast.CallExpr)
 	sig, ok := (*types.Signature)(nil), false
 	if c != nil {
@@ -564,6 +593,9 @@ func (a *goStrAnalysis) tupleFlows(vars []*types.Var, rhs ast.Expr, how string) 
 			a.tuples = append(a.tuples, strFlow{v: v, e: rhs, res: sig.Results().At(i)})
 		default:
 			a.oddDef(v, how)
+			if a.synth[v] != nil && a.decl[v] == nil {
+				a.decl[v] = rhs // an element's place has no declaration
+			}
 		}
 	}
 }
@@ -629,8 +661,9 @@ func (a *goStrAnalysis) check(p *GoStrPlan, indirect map[*types.Func]bool) {
 		}
 	}
 	a.ifaceProblems(p)
+	a.containerProblems(p)
 	for _, f := range a.tuples {
-		if p.Vars[f.v] != p.Vars[f.res] {
+		if (p.Vars[f.v] || p.Elems[f.v]) != p.Vars[f.res] {
 			p.problems[f.e] = "a multi-value call whose string result is stored where a string that may not be valid UTF-8 is not, or the other way (RFC 0024)"
 		}
 	}
@@ -700,6 +733,9 @@ func (a *goStrAnalysis) useProblem(stack []ast.Node) string {
 	switch parent := stack[i].(type) {
 	case *ast.AssignStmt:
 		for j, l := range parent.Lhs {
+			if l == e && parent.Tok == token.ADD_ASSIGN && a.mapElem(e) {
+				return containerMapCat // m[k] += s
+			}
 			if l == e {
 				return "" // stored into: its own flows
 			}
@@ -713,9 +749,12 @@ func (a *goStrAnalysis) useProblem(stack []ast.Node) string {
 		if lit, ok := stack[i-1].(*ast.CompositeLit); ok && parent.Value == e && a.setsField(lit, e) {
 			return "" // T{f: s}
 		}
+		if lit, ok := stack[i-1].(*ast.CompositeLit); ok && a.container(a.info.Types[lit].Type) != nil {
+			return "" // []string{i: s}, map[string]T{s: v}
+		}
 	case *ast.CompositeLit:
-		if a.setsField(parent, e) {
-			return "" // T{s}
+		if a.setsField(parent, e) || a.container(a.info.Types[parent].Type) != nil {
+			return "" // T{s}, []string{s}
 		}
 	case *ast.ReturnStmt:
 		return ""
@@ -724,6 +763,9 @@ func (a *goStrAnalysis) useProblem(stack []ast.Node) string {
 	case *ast.IndexExpr:
 		if parent.X == e {
 			return ""
+		}
+		if c := a.container(a.info.Types[parent.X].Type); c != nil && c.isMap() && c.key != nil {
+			return "" // m[s]
 		}
 	case *ast.SliceExpr:
 		if parent.X == e {
@@ -748,6 +790,14 @@ func (a *goStrAnalysis) argProblem(c *ast.CallExpr, e ast.Expr, outer []ast.Node
 	}
 	if tv := a.info.Types[c.Fun]; tv.IsType() && isByteSlice(tv.Type) {
 		return "" // []byte(s)
+	}
+	switch a.builtin(c) {
+	case "append":
+		if c.Args[0] != e && !c.Ellipsis.IsValid() {
+			return "" // append(xs, s)
+		}
+	case "delete":
+		return "" // delete(m, s)
 	}
 	if name := fmtFunc(a.info, c); name != "" {
 		return a.fmtProblem(c, name, e, other)
@@ -851,15 +901,20 @@ func (a *goStrAnalysis) ifaceProblems(p *GoStrPlan) {
 			holds[a.info.Defs[a.fieldOf[f].Name].(*types.TypeName).Type()] = true
 		}
 	}
-	if len(holds) == 0 {
+	if len(holds) == 0 && len(p.Containers) == 0 {
 		return
 	}
 	check := func(e ast.Expr, to types.Type) {
 		if to == nil || !types.IsInterface(to) {
 			return
 		}
-		if t := a.info.Types[e].Type; t != nil && holdsGoStr(p, t, map[types.Type]bool{}) {
+		t := a.info.Types[e].Type
+		switch {
+		case t == nil:
+		case holdsGoStr(p, t, map[types.Type]bool{}):
 			p.problems[e] = "a value holding a string that may not be valid UTF-8 (in a field) made an interface value, which fmt prints through strings that must be valid (RFC 0024)"
+		case holdsContainer(p, t, map[types.Type]bool{}):
+			p.problems[e] = "a value holding a string that may not be valid UTF-8 (in an element or a map key) made an interface value, which fmt prints through strings that must be valid (RFC 0024)"
 		}
 	}
 	for _, file := range a.pkg.Files {

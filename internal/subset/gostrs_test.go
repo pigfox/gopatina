@@ -134,8 +134,6 @@ func TestGoStrsRejected(t *testing.T) {
 		{"printf extra", "fmt.Printf(\"%d\", 1, string(b))", other},
 		{"function value result", "f := mk; _ = f", "a method, a function literal, a function used as a value or a library's function that returns"},
 		{"function value", "f := take; f(\"x\"); take(string(b))", "a parameter of a method, a function literal, a function used as a value"},
-		{"element", "_ = []string{string(b)}", other},
-		{"map value", "_ = map[int]string{1: string(b)}", other},
 		{"pair from another package", "s, ok := os.LookupEnv(\"X\"); s = string(b); _ = ok; fmt.Println(s)", "a string variable defined by a multi-value assignment that also holds bytes"},
 		{"var pair", "var s, ok = os.LookupEnv(\"X\"); s = string(b); _ = ok; fmt.Println(s)", "a string variable defined by a multi-value declaration that also holds bytes"},
 		{"address", "s := \"x\"; p := &s; s = string(b); _ = p", "a string variable defined by a pointer to it that also holds bytes"},
@@ -193,6 +191,11 @@ func reachedBySeed(pkg *load.Package, p *GoStrPlan, v *types.Var) bool {
 				if sel, ok := e.(*ast.SelectorExpr); ok && pkg.Info.Selections[sel] != nil {
 					if u, _ := pkg.Info.Selections[sel].Obj().(*types.Var); p.Vars[u] && !seen[u] {
 						next = u // a field
+					}
+				}
+				if ix, ok := e.(*ast.IndexExpr); ok {
+					if c := p.containerOf(pkg.Info.TypeOf(ix.X)); c != nil && c.Elem && !seen[c.elemVar] {
+						next = c.elemVar // an element (the containers' second run)
 					}
 				}
 				if c, ok := e.(*ast.CallExpr); ok {

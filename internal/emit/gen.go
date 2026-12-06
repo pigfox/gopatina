@@ -897,9 +897,9 @@ func (g *gen) rustType(t types.Type) string {
 		}
 		return "String"
 	case *types.Slice:
-		return "Vec<" + g.rustType(t.Elem()) + ">"
+		return "Vec<" + g.elemRust(t, t.Elem()) + ">"
 	case *types.Array:
-		return "[" + g.rustType(t.Elem()) + "; " + itoa(int(t.Len())) + "]" // arrays.go
+		return "[" + g.elemRust(t, t.Elem()) + "; " + itoa(int(t.Len())) + "]" // arrays.go
 	case *types.Map:
 		return g.mapType(t) // RFC 0019
 	case *types.Chan:
@@ -964,12 +964,12 @@ func (g *gen) paramType(t types.Type, m borrow.Mode) string {
 		case isStringType(elem):
 			return "&str"
 		case isSlice(elem):
-			return "&[" + g.rustType(elem.Underlying().(*types.Slice).Elem()) + "]"
+			return "&[" + g.elemRust(elem, elem.Underlying().(*types.Slice).Elem()) + "]"
 		}
 		return "&" + base
 	case borrow.RefMut:
 		if isSlice(elem) {
-			return "&mut [" + g.rustType(elem.Underlying().(*types.Slice).Elem()) + "]"
+			return "&mut [" + g.elemRust(elem, elem.Underlying().(*types.Slice).Elem()) + "]"
 		}
 		return "&mut " + base
 	}
