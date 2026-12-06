@@ -283,15 +283,21 @@ pub fn quote_bytes(b: &[u8]) -> String {
 }
 `
 
-// goStrPlace reports whether e, stored into, is a GoStr local, field or
-// element.
+// goStrPlace reports whether e, stored into, is a GoStr local, global,
+// field or element.
 func (g *gen) goStrPlace(e ast.Expr) bool {
 	switch x := ast.Unparen(e).(type) {
 	case *ast.IndexExpr:
 		return g.elemGoStr(g.typeOf(x.X))
 	case *ast.Ident:
+		if v := g.globalOf(x); v != nil {
+			return g.goStr(v) // RFC 0024, the containers' third run
+		}
 		return g.goStr(g.localVar(x))
 	case *ast.SelectorExpr:
+		if v := g.globalOf(x); v != nil {
+			return g.goStr(v) // pkg.V
+		}
 		if s := g.info.Selections[x]; s != nil {
 			v, _ := s.Obj().(*types.Var)
 			return g.goStr(v)

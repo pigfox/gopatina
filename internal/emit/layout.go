@@ -226,6 +226,11 @@ func layBroken(n node, col, ind, suffix int) string {
 	f := n.flat()
 	switch n := n.(type) {
 	case *addrOf:
+		if lit, ok := n.x.(*structLit); ok && n.prefix == "|| " {
+			// A struct literal body is block-like: rustfmt breaks inside it,
+			// || T {, with no braces of the closure's own.
+			return n.prefix + lit.broken(ind)
+		}
 		if n.prefix == "|| " {
 			// rustfmt writes a closure whose body does not fit on the line
 			// as a block: || {, the body on its own lines, }.
@@ -284,6 +289,11 @@ func fits(n node, f string, col, suffix int) bool {
 					return false
 				}
 			}
+			return fits(a, a.flat(), 0, 0)
+		}
+		if a, ok := loneClosure(n); ok {
+			// A lone closure is held to its body's own widths, not to the
+			// call's: LazyLock::new(|| ...) stays on one line when it fits.
 			return fits(a, a.flat(), 0, 0)
 		}
 		// rustfmt holds the arguments to their own widths too: a struct
@@ -564,4 +574,14 @@ func isTuple(n node) bool {
 func macroLink(c *call, col int) bool {
 	m, ok := c.recv.(*call)
 	return ok && m.recv == nil && strings.HasSuffix(m.head, "!") && !fits(m, m.flat(), col, 0)
+}
+
+// loneClosure returns the argument of call c when it is c's only one and a
+// closure with no parameters, || x.
+func loneClosure(c *call) (*addrOf, bool) {
+	if len(c.args) != 1 {
+		return nil, false
+	}
+	a, ok := c.args[0].(*addrOf)
+	return a, ok && a.prefix == "|| "
 }

@@ -141,6 +141,23 @@ fn greet(s: &str, n: i64) -> String {
     format!("{}{}", s, format!("{}", n))
 }
 
+thread_local! {
+    static RAW: std::cell::RefCell<rt::GoStr> = std::cell::RefCell::new(rt::GoStr::default());
+}
+
+/// keep keeps s in raw.
+fn keep(s: rt::GoStr) {
+    RAW.set(s);
+}
+
+/// cutRaw returns raw's first byte and the rest.
+fn cut_raw() -> (rt::GoStr, rt::GoStr) {
+    (
+        rt::GoStr::slice(RAW.with_borrow(|v| v.clone()).as_bytes(), 0, Some(1)),
+        rt::GoStr::slice(RAW.with_borrow(|v| v.clone()).as_bytes(), 1, None),
+    )
+}
+
 fn tally() -> i64 {
     let call = next();
     COUNT.get() + call
@@ -263,6 +280,52 @@ fn main() {
         n,
         COUNT.get() & (COUNT.get() + 1),
         STAT.get().n,
+    );
+    keep(rt::GoStr::from_bytes(&vec![b'r', 255]));
+    let mut raw = RAW.with_borrow(|v| v.clone());
+    raw = rt::GoStr::concat(&[
+        raw.clone().as_bytes(),
+        rt::substr(&NAME, 1, Some(2)).as_bytes(),
+    ]);
+    RAW.set(raw);
+    rt::write_bytes(
+        &mut std::io::stdout(),
+        &[
+            rt::quote_bytes(RAW.with_borrow(|v| v.clone()).as_bytes()).as_bytes(),
+            " ".as_bytes(),
+            format!("{}", RAW.with_borrow(|v| v.clone()).len() as i64).as_bytes(),
+            " ".as_bytes(),
+            format!(
+                "{}",
+                RAW.with_borrow(|v| v.clone()).as_bytes() < (*NAME).as_bytes(),
+            )
+            .as_bytes(),
+            "\n".as_bytes(),
+        ],
+    );
+    let mut rest: rt::GoStr = rt::GoStr::default();
+    let call_15 = cut_raw();
+    let mut raw = RAW.with_borrow(|v| v.clone());
+    (raw, rest) = call_15;
+    RAW.set(raw);
+    rt::write_bytes(
+        &mut std::io::stdout(),
+        &[
+            rt::quote_bytes(RAW.with_borrow(|v| v.clone()).as_bytes()).as_bytes(),
+            " ".as_bytes(),
+            rt::quote_bytes(rest.as_bytes()).as_bytes(),
+            "\n".as_bytes(),
+        ],
+    );
+    RAW.set(rt::GoStr::of("plain"));
+    rt::write_bytes(
+        &mut std::io::stdout(),
+        &[
+            rt::quote_bytes(RAW.with_borrow(|v| v.clone()).as_bytes()).as_bytes(),
+            " ".as_bytes(),
+            rt::hex_bytes(RAW.with_borrow(|v| v.clone()).as_bytes(), false, false).as_bytes(),
+            "\n".as_bytes(),
+        ],
     );
 }
 

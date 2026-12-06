@@ -129,7 +129,7 @@ func TestGoStrContainersRejected(t *testing.T) {
 		{"joined", "_ = strings.Join([]string{string(b)}, \",\")", containerOut},
 		{"split", "xs := strings.Split(\"a,b\", \",\"); xs[0] = string(b)", containerOut},
 		{"another package's variable", "xs := os.Args; xs[0] = string(b)", containerOut},
-		{"global", "names = append(names, string(b))", containerGlobal},
+		{"changed global", "names = append(names, string(b))", "a package-level variable of type []string that the program changes"},
 		{"go", "xs := []string{string(b)}; go keep(xs)", containerGo},
 		{"defer", "xs := []string{string(b)}; defer keep(xs)", containerGo},
 		{"asserted", "var x any = 1; xs := x.([]string); xs = append(xs, string(b))", containerAssert},
@@ -243,7 +243,7 @@ var Shown []string
 `
 	got := check(t, src)
 	for _, at := range []string{"main.go:4:6", "main.go:12:6", "main.go:15:15", "main.go:26:5"} {
-		if !strings.Contains(got, "./"+at+": "+containerLib) && !strings.Contains(got, "./"+at+": "+containerGlobal) {
+		if !strings.Contains(got, "./"+at+": "+containerLib) {
 			t.Errorf("no refusal at %s:\n%s", at, got)
 		}
 	}

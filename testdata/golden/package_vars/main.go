@@ -1,7 +1,7 @@
 // Package-level variables (RFC 0010): Go's initialization order (d, b, c,
 // a below), read-only tables, changed counters of several kinds, a changed
-// string, and gc's order of calls and reads in one expression (calls
-// first).
+// string, one that may hold bytes that are not valid UTF-8 (RFC 0024),
+// and gc's order of calls and reads in one expression (calls first).
 package main
 
 import "fmt"
@@ -87,6 +87,16 @@ func fresh() []int { return []int{1, 2} }
 
 func greet(s string, n int) string { return s + fmt.Sprint(n) }
 
+// raw is changed, and may hold bytes that are not valid UTF-8: an
+// rt::GoStr (RFC 0024).
+var raw string
+
+// keep keeps s in raw.
+func keep(s string) { raw = s }
+
+// cutRaw returns raw's first byte and the rest.
+func cutRaw() (string, string) { return raw[:1], raw[1:] }
+
 func tally() int { return count + next() }
 
 func record(x float64) {
@@ -128,4 +138,12 @@ func main() {
 	m := len([]byte(log)) + count
 	fmt.Println(twice(next()), count, limit, m)
 	fmt.Println(ok, vs, count, len(log), len(empty), n, count&(count+1), stat.N)
+	keep(string([]byte{'r', 0xff}))
+	raw += name[1:2]
+	fmt.Printf("%q %d %v\n", raw, len(raw), raw < name)
+	var rest string
+	raw, rest = cutRaw()
+	fmt.Printf("%q %q\n", raw, rest)
+	raw = "plain"
+	fmt.Printf("%q %x\n", raw, raw)
 }

@@ -129,6 +129,9 @@ func (g *gen) globalDecl(s *ast.ValueSpec) {
 		}
 		v := g.info.Defs[n].(*types.Var)
 		name, vis, rt := g.gnames[v], g.vis(v.Exported()), g.rustType(v.Type())
+		if g.goStr(v) {
+			rt = g.goStrType(borrow.Owned) // RFC 0024, the containers' third run
+		}
 		sentinel := g.api != nil && g.api.sentinel[v] != ""
 		if sentinel {
 			vis = "" // its pub function is the API (RFC 0014)
@@ -154,15 +157,21 @@ func (g *gen) globalDecl(s *ast.ValueSpec) {
 		case g.globals[v] == subset.GlobalStatic:
 			g.fnContext()
 			var init node
-			if i < len(s.Values) {
+			switch {
+			case g.goStr(v):
+				// Nothing assigns a static, so a GoStr one has an initializer.
+				init = &addrOf{"|| ", g.goStrOwned(s.Values[i])}
+			case i < len(s.Values):
 				init = &addrOf{"|| ", g.owned(s.Values[i])}
 				if f := init.(*addrOf).x.flat(); f == "rt::Map::default()" {
 					init = text("rt::Map::default") // an empty map literal (RFC 0019), not || rt::Map::default()
 				}
-			} else if z := g.zero(v.Type()).flat(); strings.HasSuffix(z, "::new()") || strings.HasSuffix(z, "::default()") {
-				init = text(strings.TrimSuffix(z, "()")) // Vec::new, not || Vec::new()
-			} else {
-				init = &addrOf{"|| ", text(z)}
+			default:
+				if z := g.zero(v.Type()).flat(); strings.HasSuffix(z, "::new()") || strings.HasSuffix(z, "::default()") {
+					init = text(strings.TrimSuffix(z, "()")) // Vec::new, not || Vec::new()
+				} else {
+					init = &addrOf{"|| ", text(z)}
+				}
 			}
 			lazy := &call{head: "std::sync::LazyLock::new", open: "(", close: ")", args: []node{init}}
 			g.stmtLine(vis+"static "+name+": std::sync::LazyLock<"+rt+"> = ", lazy, ";")
@@ -171,6 +180,14 @@ func (g *gen) globalDecl(s *ast.ValueSpec) {
 			// a lock, with a thread-local cell's get, set and with_borrow.
 			g.rt["Shared"] = true
 			typ, zero := rt, g.constZero(v.Type())
+			if g.goStr(v) {
+				// An rt::GoStr has no const constructor: the lock is made on
+				// first use, and used through the LazyLock as it is (RFC
+				// 0024, the containers' third run).
+				g.line(vis + "static " + name + ": std::sync::LazyLock<rt::Shared<" + rt + ">> =")
+				g.line("    std::sync::LazyLock::new(|| rt::Shared::new(rt::GoStr::default()));")
+				break
+			}
 			if g.globals[v] == subset.GlobalString {
 				typ, zero = "String", "String::new()"
 			}
@@ -178,6 +195,12 @@ func (g *gen) globalDecl(s *ast.ValueSpec) {
 		case g.globals[v] == subset.GlobalCell:
 			g.line("thread_local! {")
 			g.line("    " + vis + "static " + name + ": std::cell::Cell<" + rt + "> = const { std::cell::Cell::new(" + g.constZero(v.Type()) + ") };")
+			g.line("}")
+		case g.goStr(v):
+			// An rt::GoStr has no const constructor: the thread-local is
+			// made on first use (RFC 0024, the containers' third run).
+			g.line("thread_local! {")
+			g.line("    " + vis + "static " + name + ": std::cell::RefCell<" + rt + "> = std::cell::RefCell::new(rt::GoStr::default());")
 			g.line("}")
 		default: // GlobalString
 			g.line("thread_local! {")
@@ -296,7 +319,7 @@ func (g *gen) globalStmt(s ast.Stmt, lhs []ast.Expr, write func()) bool {
 	roots := g.changedRoots(lhs)
 	if as, ok := s.(*ast.AssignStmt); ok && as.Tok == token.ASSIGN && len(as.Lhs) == 1 && len(roots) == 1 && g.globalOf(as.Lhs[0]) == roots[0] {
 		g.hoistCalls(s, false)
-		g.stmtLine(g.globalName(roots[0])+".set(", g.owned(as.Rhs[0]), ");")
+		g.stmtLine(g.globalName(roots[0])+".set(", g.ownedTo(as.Lhs, as.Rhs)[0], ");")
 		return true
 	}
 	// A changed variable is read before the statement, so every call of

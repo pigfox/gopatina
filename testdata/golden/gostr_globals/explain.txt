@@ -1,0 +1,4 @@
+./main.go:54:11: parameter s is a shared borrow: mend only reads it
+./main.go:54:14: parameter suffix is a shared borrow: mend only reads it
+./main.go:59:11: parameter done is a shared borrow: fill only reads it
+./main.go:65:12: parameter xs is a shared borrow: total only reads it

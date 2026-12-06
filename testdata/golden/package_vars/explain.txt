@@ -3,3 +3,5 @@
 ./main.go:76:11: parameter s is owned: note keeps it
 ./main.go:81:11: parameter xs is an exclusive borrow: grow changes it, and the caller sees the change
 ./main.go:88:12: parameter s is a shared borrow: greet only reads it
+./main.go:95:11: parameter s is owned: keep keeps it
+./main.go:95:29: moved s into raw: s is not used afterwards

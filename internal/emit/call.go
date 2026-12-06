@@ -747,8 +747,11 @@ func (g *gen) verb(v subset.Verb, e ast.Expr) (spec string, arg node, lit string
 		}
 		g.rt["quote"] = true
 		var s node = &addrOf{"&", g.display(e)}
-		if m != nil {
+		switch v := g.globalOf(e); {
+		case m != nil:
 			s = &addrOf{"&", g.printCall(e, t, m)}
+		case v != nil && g.globals[v] == subset.GlobalStatic && g.galias[v] == "" && !g.localStatic(v):
+			s = g.ref(e) // &S, not &*S, which clippy's explicit_auto_deref refuses
 		}
 		spec := "{}"
 		if v.Width >= 0 {
