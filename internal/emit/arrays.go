@@ -16,11 +16,20 @@ import (
 // arrayZero renders the zero value of array type a: [zero; N], or one
 // made per element for strings (String is not Copy).
 func (g *gen) arrayZero(a *types.Array) node {
-	z := g.zero(a.Elem())
+	z := g.arrayElemZero(a)
 	if borrow.KindOf(a.Elem()) == borrow.Copy {
 		return text("[" + z.flat() + "; " + strconv.FormatInt(a.Len(), 10) + "]")
 	}
 	return text("std::array::from_fn(|_| " + z.flat() + ")")
+}
+
+// arrayElemZero renders the zero value of an element of array type a:
+// an rt::GoStr's where its strings are GoStrs (RFC 0024, the containers).
+func (g *gen) arrayElemZero(a *types.Array) node {
+	if g.elemGoStr(a) {
+		return text(g.goStrType(borrow.Owned) + "::default()")
+	}
+	return g.zero(a.Elem())
 }
 
 // arrayLit renders array literal e of type a: every element in its place,
@@ -37,13 +46,13 @@ func (g *gen) arrayLit(e *ast.CompositeLit, a *types.Array) node {
 		if inner, ok := ast.Unparen(val).(*ast.CompositeLit); ok && inner.Type == nil {
 			elems[at] = g.compositeOf(inner, a.Elem()) // {1, 2} inside [2][2]int{...}
 		} else {
-			elems[at] = g.owned(val)
+			elems[at] = g.elemOwned(a, val)
 		}
 		at++
 	}
 	for i := range elems {
 		if elems[i] == nil {
-			elems[i] = g.zero(a.Elem())
+			elems[i] = g.arrayElemZero(a)
 		}
 	}
 	return &call{open: "[", close: "]", args: elems, array: true}

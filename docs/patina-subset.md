@@ -365,7 +365,12 @@ refused by name for now, as are `strings` functions and flags or widths
 on its verbs. A string field of the program's own struct types may hold
 one too, an `rt::GoStr` field, and a closure may capture one. A value
 holding such a field may not become an interface value, which is how fmt
-prints it. `-explain` lists each GoStr and the value that made it one.
+prints it. The elements of a slice or array, and the keys and values of
+a map, may hold one too: a container type whose strings may hold such
+bytes has `rt::GoStr` strings everywhere in the package, so a value of
+that type may not come from or go to another package (`strings.Split`,
+`strings.Join`, `os.Args`), become an interface value or be held by a
+global. `-explain` lists each GoStr and the value that made it one.
 
 **Arrays, copy and more (RFC 0021, step 3b).** A view may be of a local
 array of numbers, bools or strings, `t := primes[1:4]`: the array's
