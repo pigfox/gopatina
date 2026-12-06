@@ -14,7 +14,8 @@
 #                       <out-dir>/parity.json and parity.md
 #   --no-rust           skip the GOPATINA_RUST_TESTS suites (cargo, rustfmt,
 #                       clippy), for a quick run
-#   --no-difftest       skip the differential test of generated programs
+#   --no-difftest       skip the differential test of generated programs, and
+#                       their -emit-rust for darwin/arm64 (refusals only)
 #
 # Each gate prints one line, "ok <gate>" or "FAIL <gate>"; the script exits
 # 1 if any gate failed. Logs go to a temporary directory it names.
@@ -79,6 +80,19 @@ if [ "$difftest" = 1 ]; then
       sed -n '/^{/,$p' "$logs/difftest.json" | jq -e '.defects == 0 and .go_disagreements == 0 and .lint_failed == 0' >/dev/null
   }
   gate difftest difftest
+  # The same programs translated for darwin/arm64, a target no gate here
+  # can run: -emit-rust only, so what it checks is that patina mode
+  # refuses none of them there (gc fuses multiply-adds on arm64, and the
+  # fusion sites are found with gc for darwin/arm64, internal/fma).
+  emit_darwin_arm64() {
+    go build -o "$logs/gopatina" ./cmd/gopatina &&
+      go run ./cmd/gopatina-difftest -seed 1 -start 0 -programs 400 -per 200 -write "$logs/darwin-arm64" >"$logs/darwin-arm64.dirs" || return 1
+    local d
+    while read -r d; do
+      (cd "$d" && GOOS=darwin GOARCH=arm64 "$logs/gopatina" build -emit-rust -o "$d/crate" .) || return 1
+    done <"$logs/darwin-arm64.dirs"
+  }
+  gate emit-darwin-arm64 emit_darwin_arm64
 fi
 if [ -n "$parity" ]; then
   mkdir -p "$parity"

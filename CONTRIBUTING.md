@@ -34,8 +34,9 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
    `feat/short-name`, `fix/short-name`, `docs/short-name`, `ci/short-name`.
 3. Make your change. Keep it focused: one logical change per pull request.
 4. Run the same checks CI runs. `scripts/gates.sh` runs all of them (gofmt,
-   vet, the race tests with the 100% coverage check, the Rust suites and the
-   difftest; `--parity <dir>` adds the parity run) with the Go release
+   vet, the race tests with the 100% coverage check, the Rust suites, the
+   difftest and the difftest's programs emitted for darwin/arm64;
+   `--parity <dir>` adds the parity run) with the Go release
    `.go-version` pins, through `GOTOOLCHAIN`, as CI does: gc's float
    multiply-add fusion differs between Go releases, so another installed Go
    can pass what CI rejects. By hand:
@@ -70,6 +71,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
    | `GOPATINA_RUST_TESTS=1 go test ./internal/patina` | every golden crate builds, passes clippy and prints what Go prints |
    | `GOPATINA_RUST_TESTS=1 go test ./examples/... ./internal/emit` | the committed example crates (examples/rust-interop/rules, examples/hello/rust) match a fresh `-emit-rust`, and the case tables build |
    | difftest, seed 1, programs 0-399 | 0 mismatched, 0 build or lint failures, 0 Go disagreements |
+   | the same programs, `GOOS=darwin GOARCH=arm64 gopatina build -emit-rust` | none is refused (nothing is built or run; `difftest-arm64.yml` runs them on macOS, by hand) |
    | CI | every check green, including the bench job when code generation changed |
 
    On a shared machine, run the long ones at `nice -n 19` with a private
