@@ -185,35 +185,26 @@ func (g *gen) goStrConcat(xs []ast.Expr) node {
 }
 
 // goStrNotes are -explain's notes on the package's GoStrs: how many, and
-// for each the value that may hold bytes that are not valid UTF-8.
+// for each the value that may hold bytes that are not valid UTF-8. The
+// element and key places of containers count too (the containers' second
+// run), each noted where the value that made it one is stored.
 func (g *gen) goStrNotes() {
 	p := subset.GoStrs(g.pkg)
 	var vars []*types.Var
 	for v := range p.Vars {
 		vars = append(vars, v)
 	}
-	if len(vars) == 0 {
-		return
+	type place struct {
+		pos  token.Pos
+		text string
 	}
-	sort.Slice(vars, func(i, j int) bool { return vars[i].Pos() < vars[j].Pos() })
-	g.notes = append(g.notes, Note{Pos: g.pkg.Fset.Position(vars[0].Pos()), Text: "rt::GoStr strings, holding bytes that may not be valid UTF-8 (RFC 0024): " + itoa(len(vars))})
+	var places []place
 	for _, v := range vars {
 		e := p.Why[v]
-		from := "a value"
-		switch x := ast.Unparen(e).(type) {
-		case *ast.SliceExpr:
-			from = "a slice that may cut a UTF-8 sequence"
-		case *ast.CallExpr:
-			from = "string(b) of bytes"
-			if !subset.GoStrs(g.pkg).Seeds[x] {
-				from = "a call's result"
-			}
-		case *ast.BinaryExpr:
-			from = "a concatenation"
-		case *ast.Ident:
-			from = x.Name + ", an rt::GoStr"
-		}
-		if r := p.WhyVar[v]; r != nil {
+		from := g.goStrWhy(e)
+		if r := p.WhyVar[v]; r != nil && p.Elems[r] {
+			from = "an element or a key of a container of rt::GoStr" // a range or a lookup
+		} else if r != nil {
 			from = "a result of " + p.Results[r] // a multi-value call's
 		}
 		name, verb := v.Name(), "holds"
@@ -223,9 +214,52 @@ func (g *gen) goStrNotes() {
 		case p.Results[v] != "":
 			name, verb = p.Results[v]+"'s result", "returns"
 		}
-		q := g.pkg.Fset.Position(e.Pos())
-		g.notes = append(g.notes, Note{Pos: g.pkg.Fset.Position(v.Pos()), Text: name + " is an rt::GoStr: it " + verb + " " + from + " (" + itoa(q.Line) + ":" + itoa(q.Column) + ")"})
+		places = append(places, place{v.Pos(), name + " is an rt::GoStr: it " + verb + " " + from + " (" + g.goStrAt(e) + ")"})
 	}
+	for _, c := range p.Containers {
+		typ := types.TypeString(c.Type, types.RelativeTo(g.pkg.Types))
+		if c.Elem {
+			places = append(places, place{c.ElemWhy.Pos(), "the elements of " + typ + " are rt::GoStr: they hold " + g.goStrWhy(c.ElemWhy) + " (" + g.goStrAt(c.ElemWhy) + ")"})
+		}
+		if c.Key {
+			places = append(places, place{c.KeyWhy.Pos(), "the keys of " + typ + " are rt::GoStr: they hold " + g.goStrWhy(c.KeyWhy) + " (" + g.goStrAt(c.KeyWhy) + ")"})
+		}
+	}
+	if len(places) == 0 {
+		return
+	}
+	sort.SliceStable(places, func(i, j int) bool { return places[i].pos < places[j].pos })
+	g.notes = append(g.notes, Note{Pos: g.pkg.Fset.Position(places[0].pos), Text: "rt::GoStr strings, holding bytes that may not be valid UTF-8 (RFC 0024): " + itoa(len(places))})
+	for _, pl := range places {
+		g.notes = append(g.notes, Note{Pos: g.pkg.Fset.Position(pl.pos), Text: pl.text})
+	}
+}
+
+// goStrWhy describes value e, stored in a GoStr.
+func (g *gen) goStrWhy(e ast.Expr) string {
+	from := "a value"
+	switch x := ast.Unparen(e).(type) {
+	case *ast.SliceExpr:
+		from = "a slice that may cut a UTF-8 sequence"
+	case *ast.CallExpr:
+		from = "string(b) of bytes"
+		if !subset.GoStrs(g.pkg).Seeds[x] {
+			from = "a call's result"
+		}
+	case *ast.BinaryExpr:
+		from = "a concatenation"
+	case *ast.Ident:
+		from = x.Name + ", an rt::GoStr"
+	case *ast.IndexExpr:
+		from = "an element, an rt::GoStr"
+	}
+	return from
+}
+
+// goStrAt is e's line and column.
+func (g *gen) goStrAt(e ast.Expr) string {
+	q := g.pkg.Fset.Position(e.Pos())
+	return itoa(q.Line) + ":" + itoa(q.Column)
 }
 
 const quoteBytesRs = `/// Go's strconv.Quote of a string's bytes, which fmt's %q prints: as
@@ -249,9 +283,12 @@ pub fn quote_bytes(b: &[u8]) -> String {
 }
 `
 
-// goStrPlace reports whether e, stored into, is a GoStr local or field.
+// goStrPlace reports whether e, stored into, is a GoStr local, field or
+// element.
 func (g *gen) goStrPlace(e ast.Expr) bool {
 	switch x := ast.Unparen(e).(type) {
+	case *ast.IndexExpr:
+		return g.elemGoStr(g.typeOf(x.X))
 	case *ast.Ident:
 		return g.goStr(g.localVar(x))
 	case *ast.SelectorExpr:
@@ -261,4 +298,59 @@ func (g *gen) goStrPlace(e ast.Expr) bool {
 		}
 	}
 	return false
+}
+
+// elemGoStr reports whether the elements of slice, array or map type t
+// (a pointer to an array is its array) are rt::GoStr, and keyGoStr
+// whether the keys of map type t are (RFC 0024, the containers' second
+// run).
+func (g *gen) elemGoStr(t types.Type) bool {
+	e, _ := subset.GoStrs(g.pkg).Container(t)
+	return e
+}
+
+func (g *gen) keyGoStr(t types.Type) bool {
+	_, k := subset.GoStrs(g.pkg).Container(t)
+	return k
+}
+
+// elemRust returns the Rust type of the elements of container type t,
+// whose Go element type is elem; keyRust of its keys, key.
+func (g *gen) elemRust(t, elem types.Type) string {
+	if g.elemGoStr(t) {
+		return g.goStrType(borrow.Owned)
+	}
+	return g.rustType(elem)
+}
+
+func (g *gen) keyRust(t, key types.Type) string {
+	if g.keyGoStr(t) {
+		return g.goStrType(borrow.Owned)
+	}
+	return g.rustType(key)
+}
+
+// elemOwned renders e stored as an element of container type t, and
+// keyOwned as a key of map type t.
+func (g *gen) elemOwned(t types.Type, e ast.Expr) node {
+	if g.elemGoStr(t) {
+		return g.goStrOwned(e)
+	}
+	return g.owned(e)
+}
+
+func (g *gen) keyOwned(t types.Type, e ast.Expr) node {
+	if g.keyGoStr(t) {
+		return g.goStrOwned(e)
+	}
+	return g.owned(e)
+}
+
+// elemZero renders the zero value of an element of container type t,
+// whose Go element type is elem.
+func (g *gen) elemZero(t, elem types.Type) node {
+	if g.elemGoStr(t) {
+		return text(g.goStrType(borrow.Owned) + "::default()")
+	}
+	return g.typedZero(elem)
 }

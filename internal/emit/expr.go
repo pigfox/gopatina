@@ -279,7 +279,7 @@ func (g *gen) value(e ast.Expr) node {
 			if g.heapPtr(g.nils[e]) {
 				return g.ptrNil(g.nils[e])
 			}
-			return text("Vec::<" + g.rustType(g.nils[e].Underlying().(*types.Slice).Elem()) + ">::new()")
+			return text("Vec::<" + g.elemRust(g.nils[e], g.nils[e].Underlying().(*types.Slice).Elem()) + ">::new()")
 		}
 		v := g.localVar(x)
 		if g.fastVar(v) {
@@ -922,7 +922,7 @@ func (g *gen) compositeOf(e *ast.CompositeLit, t types.Type) node {
 		}
 		var elems []node
 		for _, el := range e.Elts {
-			elems = append(elems, g.owned(el))
+			elems = append(elems, g.elemOwned(t, el))
 		}
 		if g.needsElemSuffix(t, e.Elts) {
 			// Without a type from its context, Rust would take the

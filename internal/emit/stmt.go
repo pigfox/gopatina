@@ -1341,7 +1341,7 @@ func (g *gen) appendStmt(l ast.Expr, c *ast.CallExpr) {
 		// Every element at once, as Go grows the slice once (RFC 0021).
 		var xs []node
 		for _, a := range c.Args[1:] {
-			xs = append(xs, g.owned(a))
+			xs = append(xs, g.elemOwned(g.typeOf(c), a))
 		}
 		list := node(&call{open: "[", close: "]", args: xs})
 		if isByteSliceType(g.typeOf(c.Args[0])) {
@@ -1364,7 +1364,7 @@ func (g *gen) appendStmt(l ast.Expr, c *ast.CallExpr) {
 		return
 	}
 	for _, a := range c.Args[1:] {
-		g.stmtLine(target+".push(", g.owned(a), ");")
+		g.stmtLine(target+".push(", g.elemOwned(g.typeOf(c), a), ");")
 	}
 }
 

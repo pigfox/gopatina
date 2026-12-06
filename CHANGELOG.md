@@ -16,6 +16,18 @@ Until 1.0.0, minor versions may contain breaking changes.
   `GOOS=darwin GOARCH=arm64 gopatina build -emit-rust`; the gate fails if
   patina mode refuses any of them for that target. Nothing is built or
   run there; `difftest-arm64.yml` still runs them on macOS by hand.
+- **Strings that may not be valid UTF-8 in slice and array elements and
+  in map keys and values, the second containers run of RFC 0024.** The
+  place is the container's type: when such a string is stored in an
+  element (by a literal, an assignment, `+=` or `append`) or used as a
+  key, that type's strings are `rt::GoStr` everywhere in the package, and
+  a range or a `v, ok := m[k]` over it defines GoStrs. Such a type may not
+  come from or go to another package (`strings.Split`, `strings.Join`,
+  `os.Args`), become an interface value, be taken out of one, be held by
+  a global (the third run) or a struct a `sync.Mutex` guards, be passed
+  in `go` or `defer`, or be seen by a library's users; each is refused
+  by name, as are a pointer to such an element and `m[k] += s` of such a
+  value.
 - **The parity baseline checks each program, not only the totals.**
   `gopatina-parity -baseline` (and so `scripts/gates.sh --parity` and the
   parity workflow) now also fails when a program tested in both runs ends
