@@ -1960,8 +1960,8 @@ func (g *gen) sliceRange(s *ast.RangeStmt, key, value string) (string, node, []s
 		iter = &call{recv: &call{recv: x, head: ".iter", open: "(", close: ")"}, head: ".copied", open: "(", close: ")"}
 	case g.res.RangeMut[s]:
 		iter = &call{recv: x, head: ".iter_mut", open: "(", close: ")"}
-	case key == "_" && !g.res.RangeCopy[s]:
-		iter = g.ref(s.X)
+	case key == "_" && !g.res.RangeCopy[s] && g.globalOf(s.X) == nil:
+		iter = g.ref(s.X) // &xs; a static's &XS is no iterator: .iter() below
 	default:
 		iter = &call{recv: x, head: ".iter", open: "(", close: ")"}
 	}

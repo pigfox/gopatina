@@ -1,0 +1,6 @@
+main.go:92:5: rt::GoStr strings, holding bytes that may not be valid UTF-8 (RFC 0024): 5
+main.go:92:5: raw is an rt::GoStr: it holds s, an rt::GoStr (95:29)
+main.go:95:11: s is an rt::GoStr: it is passed string(b) of bytes (141:7)
+main.go:98:16: cutRaw's result is an rt::GoStr: it returns a slice that may cut a UTF-8 sequence (98:41)
+main.go:98:24: cutRaw's result is an rt::GoStr: it returns a slice that may cut a UTF-8 sequence (98:50)
+main.go:144:6: rest is an rt::GoStr: it holds a result of cutRaw (145:14)

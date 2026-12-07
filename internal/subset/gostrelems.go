@@ -28,7 +28,7 @@ import (
 // refused by name when passed to or returned from another package or a
 // function, read from another package's variable, held by a named type
 // of another package, made an interface value, taken out of one by a
-// type assertion, held by a global (the third run), passed in go or defer,
+// type assertion, passed in go or defer,
 // held by a struct a sync.Mutex guards, or seen by a library's users.
 
 // strContainer is a slice, array or map type, by its underlying type,
@@ -327,7 +327,6 @@ func (a *goStrAnalysis) foreignHolds(p *GoStrPlan, t types.Type, seen map[types.
 
 const (
 	containerOut    = "a slice, array or map holding strings that may not be valid UTF-8 passed to or returned from another package (RFC 0024)"
-	containerGlobal = "a global holding a slice, array or map of strings that may not be valid UTF-8 (RFC 0024, the containers' third run)"
 	containerGo     = "a slice, array or map holding strings that may not be valid UTF-8 passed to a goroutine or a deferred call (RFC 0024)"
 	containerAssert = "a slice, array or map holding strings that may not be valid UTF-8 taken out of an interface value (RFC 0024)"
 	containerType   = "a type of another package holding strings that may not be valid UTF-8 (RFC 0024)"
@@ -444,15 +443,15 @@ func tupleHolds(sig *types.Signature, holds func(types.Type) bool) bool {
 	return false
 }
 
-// declProblems refuses a library's exported type or variable, a global
-// and a struct a sync.Mutex guards that hold a GoStr container.
+// declProblems refuses a library's exported type or variable and a struct
+// a sync.Mutex guards that hold a GoStr container.
 func (a *goStrAnalysis) declProblems(p *GoStrPlan, d *ast.GenDecl, lib bool, holds func(types.Type) bool) {
 	for _, s := range d.Specs {
 		switch s := s.(type) {
 		case *ast.ValueSpec:
 			for _, name := range s.Names { // a constant is never a container
-				if v, ok := a.info.Defs[name].(*types.Var); ok && holds(v.Type()) {
-					p.problems[name] = containerGlobal
+				if v, ok := a.info.Defs[name].(*types.Var); ok && lib && name.IsExported() && holds(v.Type()) {
+					p.problems[name] = containerLib // a global otherwise (the third run)
 				}
 			}
 		case *ast.TypeSpec:
@@ -474,10 +473,6 @@ func (a *goStrAnalysis) containerUse(p *GoStrPlan, e ast.Expr, stack []ast.Node)
 		return containerType
 	}
 	switch x := ast.Unparen(e).(type) {
-	case *ast.Ident:
-		if v, ok := a.info.Uses[x].(*types.Var); ok && v.Parent() == a.pkg.Types.Scope() {
-			return containerGlobal
-		}
 	case *ast.SelectorExpr:
 		if v, ok := a.info.Uses[x.Sel].(*types.Var); ok && a.info.Selections[x] == nil && v.Pkg() != a.pkg.Types {
 			return containerOut // another package's variable

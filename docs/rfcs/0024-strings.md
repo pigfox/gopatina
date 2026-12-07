@@ -2,7 +2,8 @@
 
 - **Status:** Accepted (2026-11-30, option (b); the coordinator decided
   for the project lead, with the conditions under "Decisions"). Steps 1
-  and 2 are built (see "Step 1 as built" and "Step 2 as built" below).
+  and 2 are built (see "Step 1 as built" and "Step 2 as built" below),
+  and so are the containers' three runs ("The containers as built").
 - **Author(s):** GoPatina contributors
 - **Created:** 2026-11-30
 - **Discussion:** the pull request that adds this file
@@ -427,6 +428,67 @@ maps; then globals. Each is refused by name until its run.
   looks them up and deletes one. Arrays rather than slices: the programs
   also take `[]string` from `strings.Split`, which this run refuses beside
   a GoStr slice.
+
+**Third run: globals.**
+
+- **A global is a place, as a local is.** A package-level string
+  variable of the program (of any of its packages, read or set as `v` or
+  `pkg.V`) has the largest kind of the values stored in it: by its
+  initializer, and by any assignment in the program, since any function
+  may assign it. A GoStr global is an `rt::GoStr` in Rust, in the form a
+  String global takes (RFC 0010):
+  - nothing changes it after initialization: a static
+    `LazyLock<rt::GoStr>`, its initializer converting a valid value with
+    `GoStr::of`;
+  - changed, and no goroutine reaches it: a thread-local
+    `RefCell<rt::GoStr>`, made on first use, since a GoStr has no const
+    constructor;
+  - changed, and a goroutine reaches it (RFC 0002): a
+    `LazyLock<rt::Shared<rt::GoStr>>`, one value behind a lock, used as a
+    String one is.
+- **Initializers are walked as function bodies are.** So the values a
+  package-level initializer stores in elements, keys and fields count: a
+  global slice, array or map (which the program may only read, RFC 0010
+  and RFC 0019) or a struct global holding GoStrs is a static of them,
+  read, ranged over, indexed, looked up and passed as any value of its
+  type. Before this run the analysis did not see those initializers, so
+  a global set to a slice that cuts a UTF-8 sequence (`var cut =
+  word[:2]`) was emitted as a `String`, and did not build.
+- **No new refusal.** A library exports no variable but a sentinel error
+  (RFC 0014), so its users never see a GoStr global. What stays refused
+  is refused for every global, as before: a changed slice, array, map or
+  struct holding strings (RFC 0010), a global named in a function
+  literal, and `string(b)` of a global `[]byte`.
+- **Fixed on the way**, each found by this run's programs:
+  - `for _, x := range xs` over a static slice of strings wrote
+    `for x in &XS`, which does not build: a `LazyLock` is not iterable.
+    It is now `(*XS).iter()`, as for numbers.
+  - `%q` of a static string wrote `rt::quote(&*S)`, which clippy refuses
+    (explicit_auto_deref); it is now `rt::quote(&S)`.
+  - The layout of a static's initializer follows rustfmt in two more
+    cases: a lone closure argument is held to its body's widths, not the
+    call's, and a closure whose body is a struct literal breaks inside
+    the literal.
+- **Known gap, found by this run, not fixed:** a range by value over an
+  array of strings binds its variable to the element by reference
+  (`.iter()`) without the borrow checker knowing it (it records that for
+  slices only), so such a variable used as a map key does not build, with
+  Strings and GoStrs alike. progen indexes its array for that reason.
+- **Golden** `gostr_globals`, a program of two packages: statics made by
+  `string(b)`, a cut, a concatenation and a call; another package's
+  static read as `pkg.V`; a `[]string`, a `[2]string`, a map with GoStr
+  keys, one with GoStr values and a struct, filled by their initializers,
+  then read, ranged over and looked up; and a global a goroutine and main
+  both change. Its Rust holds no `RefCell`. `package_vars` gained a
+  changed GoStr global (stored by a call, `+=`, a multi-value assignment
+  and a valid string); it is the golden `testdata/shared-cells.txt`
+  already lists for a global in a `RefCell`, so that list does not grow.
+  Both print what gc prints, byte for byte. No other golden changed.
+- **Fuzzing.** Each progen program has a static cut of a multibyte word,
+  a `[2]string` and a map of byte strings filled by their initializers,
+  and a string global it changes, on a stream of their own, so no program
+  made before changed. The difftest's goroutine check runs main in a
+  goroutine, which makes that global an `rt::Shared`.
 
 ## Testing
 

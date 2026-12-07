@@ -369,8 +369,13 @@ prints it. The elements of a slice or array, and the keys and values of
 a map, may hold one too: a container type whose strings may hold such
 bytes has `rt::GoStr` strings everywhere in the package, so a value of
 that type may not come from or go to another package (`strings.Split`,
-`strings.Join`, `os.Args`), become an interface value or be held by a
-global. `-explain` lists each GoStr and the value that made it one.
+`strings.Join`, `os.Args`) or become an interface value. A package-level
+string variable may hold one too, stored by its initializer or by any
+assignment: a static when nothing changes it, a thread-local cell when
+the program does, one value behind a lock when a goroutine reaches it;
+and the slices, arrays, maps and structs a package-level initializer
+fills hold `rt::GoStr` strings where they need to. `-explain` lists each
+GoStr and the value that made it one.
 
 **Arrays, copy and more (RFC 0021, step 3b).** A view may be of a local
 array of numbers, bools or strings, `t := primes[1:4]`: the array's

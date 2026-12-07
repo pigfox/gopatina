@@ -49,6 +49,11 @@ import (
 // strings), nor be a library's exported type or a struct a sync.Mutex
 // guards.
 //
+// A package-level string variable is a place too, its kind the largest of
+// the values its initializer and any assignment store in it, and the
+// package-level initializers are walked as function bodies are (the
+// containers' third run, gostrglobals.go).
+//
 // A function's result has the largest kind its return statements give it,
 // and a call of a function of the program has its result's kind; in a
 // multi-value assignment or return from such a call, each variable takes
@@ -109,7 +114,7 @@ func GoStrs(pkg *load.Package) *GoStrPlan {
 	if p, ok := goStrCache[pkg]; ok {
 		return p
 	}
-	a := &goStrAnalysis{pkg: pkg, info: pkg.Info, kinds: map[*types.Var]strKind{}, owner: map[*types.Var]ast.Node{}, decl: map[*types.Var]ast.Node{}, fieldOf: map[*types.Var]*ast.TypeSpec{}, odd: map[*types.Var]string{}, synth: map[*types.Var]*strContainer{}}
+	a := &goStrAnalysis{pkg: pkg, info: pkg.Info, kinds: map[*types.Var]strKind{}, owner: map[*types.Var]ast.Node{}, decl: map[*types.Var]ast.Node{}, fieldOf: map[*types.Var]*ast.TypeSpec{}, odd: map[*types.Var]string{}, synth: map[*types.Var]*strContainer{}, global: map[*types.Var]bool{}}
 	p := a.run()
 	goStrCache[pkg] = p
 	return p
@@ -138,6 +143,9 @@ type goStrAnalysis struct {
 	containers []*strContainer
 	synth      map[*types.Var]*strContainer
 	binds      []strFlow
+	// global are the program's package-level string variables (the
+	// containers' third run).
+	global map[*types.Var]bool
 }
 
 type strFlow struct {
@@ -154,7 +162,8 @@ func (a *goStrAnalysis) eachFunc(f func(fn ast.Node, typ *ast.FuncType, body *as
 	(&goSliceAnalysis{pkg: a.pkg}).eachFunc(f)
 }
 
-// strVar returns the local string variable or parameter e names, or nil.
+// strVar returns the local string variable, parameter or package-level
+// string variable e names, or nil.
 func (a *goStrAnalysis) strVar(e ast.Expr) *types.Var {
 	id, ok := ast.Unparen(e).(*ast.Ident)
 	if !ok {
@@ -164,7 +173,7 @@ func (a *goStrAnalysis) strVar(e ast.Expr) *types.Var {
 	if !ok {
 		v, ok = a.info.Defs[id].(*types.Var)
 	}
-	if !ok || a.owner[v] == nil || v.Name() == "_" {
+	if !ok || (a.owner[v] == nil && !a.global[v]) || v.Name() == "_" {
 		return nil
 	}
 	return v
@@ -188,11 +197,14 @@ func (a *goStrAnalysis) strField(e ast.Expr) *types.Var {
 	return v
 }
 
-// place returns the local string variable, the field or the element
-// place e names, or nil.
+// place returns the local or package-level string variable, the field or
+// the element place e names, or nil.
 func (a *goStrAnalysis) place(e ast.Expr) *types.Var {
 	if v := a.strVar(e); v != nil {
 		return v
+	}
+	if v := a.globalSel(e); v != nil {
+		return v // pkg.V
 	}
 	if v := a.strField(e); v != nil {
 		return v
@@ -253,6 +265,9 @@ func (a *goStrAnalysis) kind(e ast.Expr) strKind {
 	case *ast.SelectorExpr:
 		if v := a.strField(x); v != nil {
 			return a.kinds[v]
+		}
+		if v := a.globalSel(x); v != nil {
+			return a.kinds[v] // pkg.V
 		}
 	case *ast.IndexExpr:
 		if v := a.elemPlace(x); v != nil {
@@ -317,6 +332,7 @@ func (a *goStrAnalysis) run() *GoStrPlan {
 	p := &GoStrPlan{Vars: map[*types.Var]bool{}, Exprs: map[ast.Expr]bool{}, Seeds: map[ast.Expr]bool{}, Why: map[*types.Var]ast.Expr{}, WhyVar: map[*types.Var]*types.Var{}, Params: map[*types.Var]bool{}, Results: map[*types.Var]string{}, Elems: map[*types.Var]bool{}, problems: map[ast.Node]string{}}
 	indirect := a.indirectFuncs()
 	a.fields()
+	a.globals()
 	a.eachFunc(func(fn ast.Node, typ *ast.FuncType, body *ast.BlockStmt) {
 		record := func(n ast.Node) bool {
 			if lit, ok := n.(*ast.FuncLit); ok && lit != fn {
@@ -351,6 +367,7 @@ func (a *goStrAnalysis) run() *GoStrPlan {
 			return true
 		})
 	})
+	a.globalFlows()
 	for changed := true; changed; {
 		changed = false
 		for _, f := range a.flows {
@@ -684,37 +701,45 @@ func (a *goStrAnalysis) check(p *GoStrPlan, indirect map[*types.Func]bool) {
 				p.problems[a.decl[v]] = "a method, a function literal, a function used as a value or a library's function that returns a string that may not be valid UTF-8 (RFC 0024)"
 			}
 		}
-		var stack []ast.Node
-		ast.Inspect(body, func(n ast.Node) bool {
-			if n == nil {
-				stack = stack[:len(stack)-1]
-				return true
-			}
-			if lit, ok := n.(*ast.FuncLit); ok && lit != fn {
-				return false // checked as its own function
-			}
-			stack = append(stack, n)
-			e, ok := n.(ast.Expr)
-			if !ok || a.info.Types[e].Type == nil || !isString(a.info.Types[e].Type) || a.info.Types[e].Value != nil {
-				return true
-			}
-			if _, ok := e.(*ast.ParenExpr); ok || a.kind(e) != kindBytes {
-				return true
-			}
-			p.Exprs[e] = true
-			switch x := e.(type) {
-			case *ast.SliceExpr:
-				p.Seeds[x] = true
-			case *ast.CallExpr:
-				if a.byteConversion(x) {
-					p.Seeds[x] = true
-				}
-			}
-			if msg := a.useProblem(stack); msg != "" {
-				p.problems[e] = msg
-			}
+		a.checkExprs(p, body, fn)
+	})
+	a.eachGlobalSpec(func(s *ast.ValueSpec) { a.checkExprs(p, s, nil) })
+}
+
+// checkExprs finds the GoStr expressions in root, the body of function fn
+// or a package-level var spec, and refuses the uses the runs so far do not
+// translate. A function literal in it is checked as its own function.
+func (a *goStrAnalysis) checkExprs(p *GoStrPlan, root, fn ast.Node) {
+	var stack []ast.Node
+	ast.Inspect(root, func(n ast.Node) bool {
+		if n == nil {
+			stack = stack[:len(stack)-1]
 			return true
-		})
+		}
+		if lit, ok := n.(*ast.FuncLit); ok && lit != fn {
+			return false // checked as its own function
+		}
+		stack = append(stack, n)
+		e, ok := n.(ast.Expr)
+		if !ok || a.info.Types[e].Type == nil || !isString(a.info.Types[e].Type) || a.info.Types[e].Value != nil {
+			return true
+		}
+		if _, ok := e.(*ast.ParenExpr); ok || a.kind(e) != kindBytes {
+			return true
+		}
+		p.Exprs[e] = true
+		switch x := e.(type) {
+		case *ast.SliceExpr:
+			p.Seeds[x] = true
+		case *ast.CallExpr:
+			if a.byteConversion(x) {
+				p.Seeds[x] = true
+			}
+		}
+		if msg := a.useProblem(stack); msg != "" {
+			p.problems[e] = msg
+		}
+		return true
 	})
 }
 

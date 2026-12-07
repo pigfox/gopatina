@@ -10,6 +10,22 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Strings that may not be valid UTF-8 in package-level variables, the
+  third containers run of RFC 0024.** A package-level string variable
+  (also another package's, as `pkg.V`) is an `rt::GoStr` when its
+  initializer or any assignment stores such bytes in it: a static
+  `LazyLock` when nothing changes it, a thread-local `RefCell` when the
+  program changes it, and an `rt::Shared` behind a `LazyLock` when a
+  goroutine reaches it. Package-level initializers are now walked like
+  function bodies, so a global slice, array, map or struct they fill
+  holds `rt::GoStr` where it needs to. Before, such a global was emitted
+  as a `String` and did not build. Nothing new is refused. Fixed with it:
+  a range by value over a static slice of strings wrote `for x in &XS`,
+  which does not build; `%q` of a static string wrote `rt::quote(&*S)`,
+  which clippy refuses; and two layouts of a static's initializer (a lone
+  closure longer than a call's width, a closure returning a struct
+  literal) differed from rustfmt's.
+
 - **A darwin/arm64 refusal gate.** `scripts/gates.sh` now also writes
   the difftest's programs (seed 1, 0-399) with the new
   `gopatina-difftest -write <dir>`, and emits each batch with
