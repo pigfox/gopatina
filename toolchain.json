@@ -1,6 +1,6 @@
 {
   "rust": {
-    "pinned": "1.100.1",
+    "pinned": "beta-2026-12-05",
     "msrv": "1.85",
     "edition": "2024"
   },
