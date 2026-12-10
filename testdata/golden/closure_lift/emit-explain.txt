@@ -1,0 +1,2 @@
+main.go:17:11: rt::GoStr strings, holding bytes that may not be valid UTF-8 (RFC 0024): 1
+main.go:17:11: the keys of map[string]int are rt::GoStr: they hold string(b) of bytes (17:11)

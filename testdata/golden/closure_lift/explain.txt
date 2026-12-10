@@ -1,0 +1,1 @@
+./main.go:89:17: parameter k is a shared borrow: closure only reads it

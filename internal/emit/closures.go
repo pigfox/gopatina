@@ -104,6 +104,10 @@ func (g *gen) closureLet(name string, cl *subset.Closure, fn *borrow.Func) {
 		g.sharedClosureLet(name, cl, fn)
 		return
 	}
+	if lifted := subset.Lifted(g.pkg, cl.Var); lifted != nil {
+		g.liftedClosureLet(name, cl, fn, lifted)
+		return
+	}
 	head := "let "
 	if len(cl.Writes) > 0 {
 		head += "mut "
@@ -211,6 +215,85 @@ func (g *gen) closureExpr(prefix string, fn *borrow.Func, end string) {
 	g.line(head + " {")
 	g.out.WriteString(text)
 	g.line("}" + end)
+}
+
+// liftedClosureLet writes closure cl, which takes in the variables lifted
+// and hands them back (subset.Lifted): let name = |..., mut v: T| -> T {
+// ...; v };, mut when it changes anything else it captures.
+func (g *gen) liftedClosureLet(name string, cl *subset.Closure, fn *borrow.Func, lifted []*types.Var) {
+	params := g.closureParams(fn)
+	var names, ts []string
+	in := map[*types.Var]bool{}
+	for _, v := range lifted {
+		in[v] = true
+		p := g.varName(v) + ": " + g.rustType(v.Type())
+		if cl.Writes[v] {
+			p = "mut " + p
+		}
+		params = append(params, p)
+		names = append(names, g.varName(v))
+		ts = append(ts, g.rustType(v.Type()))
+	}
+	head := "let "
+	for v := range cl.Writes {
+		if !in[v] {
+			head += "mut " // it changes what it still borrows
+			break
+		}
+	}
+	ret, tail := ts[0], names[0]
+	if len(lifted) > 1 {
+		ret, tail = "("+strings.Join(ts, ", ")+")", "("+strings.Join(names, ", ")+")"
+	}
+	g.line(head + name + " = |" + strings.Join(params, ", ") + "| -> " + ret + " {")
+	savedFn, savedRecv, savedStart, savedBody, savedDeferred := g.fn, g.recv, g.fnStart, g.fnBody, g.deferred
+	g.fn, g.recv = fn, nil
+	g.ind++
+	g.funcBody(fn.Decl, fn.Obj, fn.Obj.Signature(), fn.Params)
+	g.line(tail)
+	g.ind--
+	g.fn, g.recv, g.fnStart, g.fnBody, g.deferred = savedFn, savedRecv, savedStart, savedBody, savedDeferred
+	g.line("};")
+}
+
+// liftedCall writes the call statement e of a closure that takes in
+// variables (subset.Lifted): v = f(..., v); or (v, w) = f(..., v, w);. It
+// reports whether e is one.
+func (g *gen) liftedCall(e ast.Expr) bool {
+	c, ok := ast.Unparen(e).(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	id, ok := ast.Unparen(c.Fun).(*ast.Ident)
+	if !ok {
+		return false
+	}
+	v, _ := g.info.Uses[id].(*types.Var)
+	lifted := subset.Lifted(g.pkg, v)
+	if lifted == nil {
+		return false
+	}
+	n := g.value(c).(*call)
+	var names []string
+	live := false
+	for _, u := range lifted {
+		n.args = append(n.args, text(g.varName(u)))
+		if subset.ReadAfter(g.pkg, c, u) {
+			names = append(names, g.varName(u))
+			live = true
+		} else {
+			names = append(names, "_") // never read again
+		}
+	}
+	switch {
+	case !live:
+		g.stmtLine("", n, ";")
+	case len(names) == 1:
+		g.stmtLine(names[0]+" = ", n, ";")
+	default:
+		g.stmtLine("("+strings.Join(names, ", ")+") = ", n, ";")
+	}
+	return true
 }
 
 // recursiveFn writes f = func(...) {...} of a recursive closure (RFC 0018,

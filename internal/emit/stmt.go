@@ -896,6 +896,9 @@ func (g *gen) exprStmt(e ast.Expr) {
 		g.waitGroupGo(c) // RFC 0002, step 1b
 		return
 	}
+	if g.liftedCall(e) {
+		return // v = f(v); (subset.Lifted)
+	}
 	n := g.value(e)
 	if c, ok := n.(*call); ok && (c.head == "write!" || c.head == "writeln!") {
 		g.stmtLine("let _ = ", n, ";")
