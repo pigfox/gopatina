@@ -968,6 +968,9 @@ func (a *goStrAnalysis) ifaceProblems(p *GoStrPlan) {
 					return true
 				}
 				for i, arg := range x.Args {
+					if i == 0 && IsSortSlice(a.info, x) {
+						continue // sorted where it is, never an interface value (sortslice.go)
+					}
 					var to types.Type
 					switch {
 					case sig.Variadic() && i >= sig.Params().Len()-1 && !x.Ellipsis.IsValid():

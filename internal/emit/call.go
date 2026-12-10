@@ -543,6 +543,12 @@ func (g *gen) std(e *ast.CallExpr, name string) node {
 	case "time.NewTimer": // time.After is a timer's channel (timerChan)
 		g.rt["Select"] = true
 		return &call{head: "rt::new_timer", open: "(", close: ")", args: []node{g.value(a[0])}}
+	case "sort.Slice":
+		// Go's order, found first while less borrows the slice, then put
+		// in place (subset/sortslice.go).
+		g.rt["sort_slice"] = true
+		order := &call{head: "rt::sort_order", open: "(", close: ")", args: []node{method(g.sliceRef(a[0]), "len"), g.funcArg(a[1])}}
+		return &call{head: "rt::apply_order", open: "(", close: ")", args: []node{order, atom{"&mut " + paren(g.place(a[0]), precUnary), precUnary}}}
 	case "slices.Sort", "sort.Ints", "sort.Strings":
 		return method(g.place(a[0]), "sort") // integers or strings: Go's order
 	case "slices.IsSorted", "sort.IntsAreSorted", "sort.StringsAreSorted":

@@ -85,10 +85,13 @@ var StdFuncs = map[string]bool{
 	"sort.Strings":          true,
 	"sort.IntsAreSorted":    true,
 	"sort.StringsAreSorted": true,
+	// sort.Slice of a local slice with a function literal (sortSlice):
+	// Go's pdqsort_func, so the order is Go's for any less.
+	"sort.Slice": true,
 }
 
 // Sorts are the functions of StdFuncs that sort a slice in place.
-var Sorts = map[string]bool{"slices.Sort": true, "sort.Ints": true, "sort.Strings": true}
+var Sorts = map[string]bool{"slices.Sort": true, "sort.Ints": true, "sort.Strings": true, "sort.Slice": true}
 
 // StdVars lists the standard-library variables patina mode supports.
 var StdVars = map[string]bool{

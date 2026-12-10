@@ -1052,6 +1052,10 @@ func (c *checker) call(e *ast.CallExpr, standalone bool) {
 }
 
 func (c *checker) stdCall(e *ast.CallExpr, name string) {
+	if name == "sort.Slice" {
+		c.sortSlice(e) // sortslice.go
+		return
+	}
 	if name == "errors.As" {
 		c.expr(e.Args[0])
 		c.errorsAs(e)
