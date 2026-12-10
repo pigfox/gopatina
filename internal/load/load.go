@@ -88,6 +88,11 @@ type Package struct {
 	Escapes    *goescape.Report
 	EscapesErr error
 
+	// LocalTypes says, for each type declared inside a function that was
+	// not moved out to the package (hoistLocalTypes), why, by its
+	// position (LocalTypeReason).
+	LocalTypes map[string]string
+
 	// Generics is how the package's generic functions were written out
 	// (RFC 0022, package mono), or nil when it has none.
 	Generics *Generics
@@ -154,7 +159,24 @@ func dropDirectives(f *ast.File) {
 // expand writes out the generic functions of pkg, type-checked from srcs,
 // and type-checks the result again with recheck (RFC 0022). A package
 // without generic code is returned as it is.
+//
+// Types declared inside a function are moved out to the package first
+// (hoistLocalTypes), and the package type-checked again, so the expansion
+// sees them as the package's own.
 func expand(pkg *Package, cwd string, recheck func(map[string][]byte) (*Package, error)) (*Package, error) {
+	orig := pkg.Src
+	hoisted, reasons := hoistLocalTypes(pkg)
+	if hoisted != nil {
+		out, err := recheck(hoisted)
+		if err != nil {
+			return nil, fmt.Errorf("the program's types declared inside functions, moved out, do not type-check: %w", err)
+		}
+		for _, f := range out.Files {
+			dropDirectives(f)
+		}
+		pkg = out
+	}
+	pkg.LocalTypes = reasons
 	exp, refusals := mono.Expand(pkg.Fset, pkg.Files, pkg.Info, pkg.Types, pkg.Src, pkg.Name != "main")
 	if len(refusals) > 0 {
 		var ds []diag.Diagnostic
@@ -164,13 +186,15 @@ func expand(pkg *Package, cwd string, recheck func(map[string][]byte) (*Package,
 		return nil, &diag.Error{Dir: cwd, Diags: ds}
 	}
 	if exp == nil {
+		pkg.Src = orig
 		return pkg, nil
 	}
 	out, err := recheck(exp.Srcs)
 	if err != nil {
 		return nil, fmt.Errorf("the program's generic functions, written out, do not type-check (RFC 0022): %w", err)
 	}
-	out.Src = pkg.Src
+	out.Src = orig
+	out.LocalTypes = reasons
 	for _, f := range out.Files {
 		dropDirectives(f)
 	}

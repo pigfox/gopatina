@@ -234,7 +234,7 @@ func (c *checker) typeSpec(s *ast.TypeSpec, top bool) {
 		return
 	}
 	if !top {
-		c.unsupported(s, "a type declared inside a function")
+		c.unsupported(s, "a type declared inside a function"+c.pkg.LocalTypeReason(s.Pos()))
 		return
 	}
 	if s.Assign.IsValid() {

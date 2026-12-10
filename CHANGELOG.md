@@ -64,6 +64,18 @@ Until 1.0.0, minor versions may contain breaking changes.
   observes otherwise, it is a GoSlice's reslice as before. Golden
   `truncate_zero`.
 
+- **Types declared inside a function.** A type or alias declared inside a
+  function body (`type kv struct { w string; n int }` in `main`) is moved
+  out to the package, in Go source, before anything else sees the program,
+  so it is translated as a package-level type is; Go prints both the same
+  way (`main.kv`). It keeps its own position for every message. It stays,
+  and is refused with the reason, when anything else in the package or a
+  predeclared identifier has its name, inside a generic function, or when
+  it uses something else declared inside a function (a local constant as
+  an array length). A local type can now also be a type argument of a
+  generic function. Golden `local_types`; the reject case
+  `generic_local_type` now uses a local type that stays.
+
 - **Strings that may not be valid UTF-8 in package-level variables, the
   third containers run of RFC 0024.** A package-level string variable
   (also another package's, as `pkg.V`) is an `rt::GoStr` when its

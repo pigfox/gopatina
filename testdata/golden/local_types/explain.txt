@@ -1,0 +1,4 @@
+./main.go:7:12: parameter words is a shared borrow: count only reads it
+./main.go:15:28: copied w into a composite literal: w is borrowed, so its value cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:20:11: copied items[0] into first: items[0] is an element of items, and an element cannot be moved out; Go copies structs too, and nothing in this one can be shared, so a copy keeps the program's meaning
+./main.go:42:8: pointers of type *node are never shared: each has one owner (RFC 0016)
