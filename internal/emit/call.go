@@ -521,6 +521,8 @@ func (g *gen) std(e *ast.CallExpr, name string) node {
 			}
 		}
 		return &call{head: g.asHelper(g.typeOf(stripAddrExpr(a[1]))), open: "(", close: ")", args: []node{g.ref(a[0]), g.mutRef(a[1])}}
+	case "os.ReadFile":
+		return g.readFile(e)
 	case "os.Exit":
 		code := text(g.index(a[0]))
 		if tv := g.info.Types[a[0]]; tv.Value != nil {
@@ -593,7 +595,7 @@ func (g *gen) fmtCall(e *ast.CallExpr, name string) node {
 		format = constant.StringVal(g.info.Types[args[0]].Value)
 		operands = args[1:]
 		verbs, _ := subset.ParseFormat(format)
-		if g.anyGoStr(operands) {
+		if g.anyGoStr(operands) || g.anyBytesErr(operands) {
 			return g.fmtGoStr(writer, verbs, operands, macro) // RFC 0024, step 2
 		}
 		if g.printsBytes(verbs, operands) {
@@ -1087,6 +1089,12 @@ func (g *gen) writeBytes(writer ast.Expr, verbs []subset.Verb, operands []ast.Ex
 		i++
 		if v.Verb == 's' && isSlice(g.typeOf(op)) {
 			parts = append(parts, g.ref(op))
+			continue
+		}
+		if g.bytesErr(op) {
+			g.ifc.helpers["iface_bytes"] = true
+			b := &call{head: g.root("iface_bytes"), open: "(", close: ")", args: []node{g.ref(op), text(boolLit(v.Verb == 's'))}}
+			parts = append(parts, &call{recv: b, head: ".as_slice", open: "(", close: ")"})
 			continue
 		}
 		if g.isGoStr(op) || (isStringType(g.typeOf(op)) && (v.Verb == 'v' || v.Verb == 's') && v.Width < 0 && v.Prec < 0) {

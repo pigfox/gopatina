@@ -10,6 +10,23 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **`os.Args` and `os.ReadFile`.** `len(os.Args)` and `os.Args[i]` read
+  the program's arguments, each an `rt::GoStr` (RFC 0024, decision 2: an
+  argument may hold any bytes), and an index out of range panics with
+  Go's message. `data, err := os.ReadFile(name)` reads a file whole; its
+  error is an `*fs.PathError` whose text is Go's (`open name: no such file
+  or directory`, `read /: is a directory`, `invalid argument` for a name
+  with a NUL byte), the errno's words taken from the pinned Go release's
+  `syscall` tables for linux and darwin on amd64 and arm64
+  (`internal/emit/errnos.rs`, checked by `TestErrnos`). A name that may
+  not be valid UTF-8, such as `os.Args[1]`, makes an error printed by
+  `Printf` and `Fprintf` byte for byte. Refused by name: other uses of
+  `os.Args`, `os.ReadFile` other than assigned to its two results, its
+  data in a slice whose capacity the program observes, `errors.Is`, `As`
+  and `Unwrap` or an assertion to an interface in a program that reads a
+  file (Go's error wraps a `syscall.Errno`, not modelled), and both on
+  windows. Golden `os_files`.
+
 - **Strings that may not be valid UTF-8 in package-level variables, the
   third containers run of RFC 0024.** A package-level string variable
   (also another package's, as `pkg.V`) is an `rt::GoStr` when its

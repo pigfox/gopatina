@@ -34,6 +34,7 @@ type ifaceState struct {
 	getKeys  []string
 	goError  bool                  // errors.New or fmt.Errorf is used
 	wrap     bool                  // fmt.Errorf with %w is used
+	pathErr  bool                  // os.ReadFile is used
 	ases     map[string]types.Type // errors.As helpers by name
 	asKeys   []string
 	// asRefs are errors.As helpers lending an owned pointer, by name.

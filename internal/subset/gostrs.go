@@ -270,6 +270,9 @@ func (a *goStrAnalysis) kind(e ast.Expr) strKind {
 			return a.kinds[v] // pkg.V
 		}
 	case *ast.IndexExpr:
+		if IsOSArgs(a.info, x.X) {
+			return kindBytes // os.Args[i], a seed (decision 2)
+		}
 		if v := a.elemPlace(x); v != nil {
 			return a.kinds[v] // the containers' second run
 		}
@@ -735,6 +738,10 @@ func (a *goStrAnalysis) checkExprs(p *GoStrPlan, root, fn ast.Node) {
 			if a.byteConversion(x) {
 				p.Seeds[x] = true
 			}
+		case *ast.IndexExpr:
+			if IsOSArgs(a.info, x.X) {
+				p.Seeds[x] = true
+			}
 		}
 		if msg := a.useProblem(stack); msg != "" {
 			p.problems[e] = msg
@@ -826,6 +833,9 @@ func (a *goStrAnalysis) argProblem(c *ast.CallExpr, e ast.Expr, outer []ast.Node
 	}
 	if name := fmtFunc(a.info, c); name != "" {
 		return a.fmtProblem(c, name, e, other)
+	}
+	if IsReadFile(a.info, c) {
+		return "" // os.ReadFile(name): its bytes name the file
 	}
 	sig, ok := (&goSliceAnalysis{pkg: a.pkg, info: a.info}).programCall(c)
 	if !ok {
