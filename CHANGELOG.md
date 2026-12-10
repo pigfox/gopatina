@@ -42,6 +42,17 @@ Until 1.0.0, minor versions may contain breaking changes.
   Golden `sort_slice`, with 300 elements of seven keys, sorted, reversed
   and nearly sorted inputs.
 
+- **A closure may take in what the function uses between its calls (RFC
+  0018, step 7).** `flush := func() { n += len(buf); buf = buf[:0] }`,
+  called after each append to `buf`, was refused: the closure borrows
+  `buf` until its last call, and the function appends to it in between.
+  When every use of such a closure is a call standing as a statement and
+  it has no result and no `return`, the variables it conflicts over (a
+  number, a bool, or a slice of them that stays a `Vec`) are passed in by
+  value and handed back, `buf = flush(buf);`, or `flush(buf);` where the
+  variable is not read again. A closure bound by `:=` may also borrow a
+  slice that stays a `Vec` and a local map. Golden `closure_lift`.
+
 - **`s = s[:0]` keeps a slice a `Vec`.** Emptying a local slice to reuse
   its buffer, `buf = buf[:0]` (or `buf[0:0]`), made it an `rt::GoSlice`
   (RFC 0021), since a reslice into itself may reach past the length. This

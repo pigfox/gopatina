@@ -136,6 +136,30 @@ literal, any call but prints and math (step 5's no-panic rule). A
 goroutine's literal may not reach a per-thread package-level variable
 through the functions it calls (RFC 0002).
 
+### Step 7: captures passed in
+
+Added 2026-12-10, for a program that empties a buffer in a helper closure
+between appends (`flush := func() { ...; buf = buf[:0] }`). Go's closure
+reads and changes the variable itself at each call; a Rust closure that
+borrows it mutably holds that borrow until its last call, so the function
+may not touch the variable in between. When the closure is only ever
+called, as a statement, and has no result and no `return`, the variables it
+conflicts over are passed in by value and handed back:
+
+```rust
+let flush = |mut buf: Vec<u8>| -> Vec<u8> { /* body */ buf };
+buf = flush(buf);
+```
+
+Between calls the function owns the variable; inside the call the closure
+does. Moving a `Vec` costs nothing. Several such variables travel as a
+tuple. The hand-back is dropped (`flush(buf);`) where the variable is not
+read again: not named later in the function, not taken in by a later call
+of a closure, and the call not inside a loop. Such a variable is a number,
+a bool, or a slice of them that stays a `Vec`; anything else conflicts as
+before and is refused by name. A closure bound by `:=` may also borrow a
+slice that stays a `Vec` and a local map of a supported type.
+
 ## Reference-level explanation
 
 **Representation.**

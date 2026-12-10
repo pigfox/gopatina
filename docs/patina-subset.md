@@ -57,6 +57,17 @@ functions. While it is still to be called, the function may not change a
 variable the closure reads, nor use one it changes; a call inside a loop
 keeps it live to the end of that loop.
 
+**Captures passed in (RFC 0018, step 7).** When the function does use, between
+two calls, a variable the closure changes, the closure may instead take that
+variable in and hand it back: `let flush = |mut buf: Vec<u8>| -> Vec<u8> {
+...; buf };` and `buf = flush(buf);` at each call, or a bare `flush(buf);`
+when the variable is not read again. This is done when every use of the
+closure is a call standing as a statement of its own, the closure has no
+result and its body no `return`, and each such variable is a number, a bool,
+or a slice of them that stays a `Vec` (RFC 0021). Such a closure may also
+borrow a slice that stays a `Vec` and a local map of a supported type, and
+index or `delete` from a map it captures.
+
 **Function-typed parameters (RFC 0018, step 2).** A parameter of type
 `func(...) R`, with the types step 1 takes, is a generic `impl Fn(...) -> R`,
 or `impl FnMut` when a closure passed to it changes what it captures. The

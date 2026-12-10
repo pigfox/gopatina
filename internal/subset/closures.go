@@ -21,6 +21,8 @@ type Closure struct {
 	// the order of their first use; Writes are those it changes.
 	Captures []*types.Var
 	Writes   map[*types.Var]bool
+	// Body is the body of the function that makes it (Closures only).
+	Body *ast.BlockStmt
 }
 
 var (
@@ -56,6 +58,7 @@ func Closures(pkg *load.Package) map[*types.Var]*Closure {
 				// := of one name defines a new variable.
 				v := pkg.Info.Defs[as.Lhs[0].(*ast.Ident)].(*types.Var)
 				cs[v] = newClosure(pkg.Info, lit, v)
+				cs[v].Body = fd.Body
 				return true
 			})
 		}
@@ -79,6 +82,22 @@ func newClosure(info *types.Info, lit *ast.FuncLit, v *types.Var) *Closure {
 		}
 		return u
 	}
+	// write records a change of e, a variable or an element of one (a
+	// slice's or a map's, which a closure bound by := may capture).
+	write := func(e ast.Expr) {
+		for {
+			x, ok := ast.Unparen(e).(*ast.IndexExpr)
+			if !ok {
+				break
+			}
+			e = x.X
+		}
+		if id, ok := ast.Unparen(e).(*ast.Ident); ok {
+			if u := captured(id); u != nil {
+				c.Writes[u] = true
+			}
+		}
+	}
 	ast.Inspect(lit.Body, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.Ident:
@@ -88,16 +107,14 @@ func newClosure(info *types.Info, lit *ast.FuncLit, v *types.Var) *Closure {
 			}
 		case *ast.AssignStmt:
 			for _, l := range n.Lhs {
-				if id, ok := ast.Unparen(l).(*ast.Ident); ok {
-					if u := captured(id); u != nil {
-						c.Writes[u] = true
-					}
-				}
+				write(l)
 			}
 		case *ast.IncDecStmt:
-			if id, ok := ast.Unparen(n.X).(*ast.Ident); ok {
-				if u := captured(id); u != nil {
-					c.Writes[u] = true
+			write(n.X)
+		case *ast.CallExpr:
+			if id, ok := ast.Unparen(n.Fun).(*ast.Ident); ok && len(n.Args) > 0 {
+				if b, ok := info.Uses[id].(*types.Builtin); ok && (b.Name() == "delete" || b.Name() == "clear" || b.Name() == "copy") {
+					write(n.Args[0])
 				}
 			}
 		}
@@ -133,10 +150,17 @@ func (c *checker) closureDecl(s *ast.AssignStmt, lit *ast.FuncLit, body *ast.Blo
 // closureProblem says why closure cl, in the function whose body is body,
 // is not supported yet, or returns "".
 func closureProblem(pkg *load.Package, cl *Closure, body *ast.BlockStmt) string {
-	if what := closureBodyProblem(pkg, cl); what != "" {
+	if what := closureBodyProblem(pkg, borrowedCaptures(pkg, cl)); what != "" {
 		return what
 	}
-	return closureUseProblem(pkg.Info, cl, body)
+	problem, conflicts := closureConflicts(pkg.Info, cl, body)
+	if problem != "" {
+		return problem
+	}
+	if len(conflicts) > 0 && !liftable(pkg, cl, conflicts) {
+		return conflicts[0].what // or passed in (lifted.go)
+	}
+	return ""
 }
 
 // closureBodyProblem says why the function literal of cl is not supported
@@ -216,11 +240,19 @@ func (cl *Closure) captures(info *types.Info, id *ast.Ident) bool {
 	return false
 }
 
-// closureUseProblem checks the uses of cl's variable in body: each a call,
-// after the literal; and that while the closure is still to be called, the
-// function does not change a variable it reads, nor use one it changes,
-// which would conflict with the closure's borrow of it.
-func closureUseProblem(info *types.Info, cl *Closure, body *ast.BlockStmt) string {
+// A conflict is a use, outside closure cl while it is still to be called,
+// of a variable cl captures, which conflicts with cl's borrow of it.
+type conflict struct {
+	v    *types.Var
+	what string
+}
+
+// closureConflicts checks the uses of cl's variable in body: each a call,
+// after the literal, or problem says why not. conflicts are the uses, while
+// the closure is still to be called, of a variable it changes, and the
+// changes of a variable it reads, in order: each conflicts with the
+// closure's borrow of the variable, unless it is passed in (lifted.go).
+func closureConflicts(info *types.Info, cl *Closure, body *ast.BlockStmt) (problem string, conflicts []conflict) {
 	calls := callees(body)
 	ast.Inspect(body, func(n ast.Node) bool {
 		// An argument of a parameter of function type (step 2) is a use
@@ -235,7 +267,6 @@ func closureUseProblem(info *types.Info, cl *Closure, body *ast.BlockStmt) strin
 		return true
 	})
 	end := cl.Lit.End()
-	problem := ""
 	ast.Inspect(body, func(n ast.Node) bool {
 		if n == cl.Lit {
 			return false
@@ -254,11 +285,11 @@ func closureUseProblem(info *types.Info, cl *Closure, body *ast.BlockStmt) strin
 		return true
 	})
 	if problem != "" {
-		return problem
+		return problem, nil
 	}
 	// The uses of captured variables while the closure is still to be
 	// called, outside its body.
-	written := writtenIdents(body)
+	written := writtenIdents(info, body)
 	ast.Inspect(body, func(n ast.Node) bool {
 		if n == cl.Lit {
 			return false
@@ -271,13 +302,13 @@ func closureUseProblem(info *types.Info, cl *Closure, body *ast.BlockStmt) strin
 		switch {
 		case v == nil || !cl.captures(info, id):
 		case cl.Writes[v]:
-			problem = fmt.Sprintf("%s is used while the closure %s, which changes it, is still to be called (it borrows %s until its last call)", v.Name(), cl.Var.Name(), v.Name())
+			conflicts = append(conflicts, conflict{v, fmt.Sprintf("%s is used while the closure %s, which changes it, is still to be called (it borrows %s until its last call)", v.Name(), cl.Var.Name(), v.Name())})
 		case written[id]:
-			problem = fmt.Sprintf("%s is changed while the closure %s, which reads it, is still to be called (it borrows %s until its last call)", v.Name(), cl.Var.Name(), v.Name())
+			conflicts = append(conflicts, conflict{v, fmt.Sprintf("%s is changed while the closure %s, which reads it, is still to be called (it borrows %s until its last call)", v.Name(), cl.Var.Name(), v.Name())})
 		}
-		return problem == ""
+		return true
 	})
-	return problem
+	return "", conflicts
 }
 
 // liveUntil returns how long the closure lit stays live for its use id:
@@ -307,10 +338,18 @@ func liveUntil(body *ast.BlockStmt, lit *ast.FuncLit, id *ast.Ident) token.Pos {
 }
 
 // writtenIdents returns the identifiers body assigns, increments,
-// decrements or takes the address of.
-func writtenIdents(body *ast.BlockStmt) map[*ast.Ident]bool {
+// decrements or takes the address of, also through an element (s[i] = x,
+// m[k]++), and the slices and maps delete, clear and copy change.
+func writtenIdents(info *types.Info, body *ast.BlockStmt) map[*ast.Ident]bool {
 	out := map[*ast.Ident]bool{}
 	mark := func(e ast.Expr) {
+		for {
+			x, ok := ast.Unparen(e).(*ast.IndexExpr)
+			if !ok {
+				break
+			}
+			e = x.X
+		}
 		if id, ok := ast.Unparen(e).(*ast.Ident); ok {
 			out[id] = true
 		}
@@ -326,6 +365,12 @@ func writtenIdents(body *ast.BlockStmt) map[*ast.Ident]bool {
 		case *ast.UnaryExpr:
 			if n.Op == token.AND {
 				mark(n.X)
+			}
+		case *ast.CallExpr:
+			if id, ok := ast.Unparen(n.Fun).(*ast.Ident); ok && len(n.Args) > 0 {
+				if b, ok := info.Uses[id].(*types.Builtin); ok && (b.Name() == "delete" || b.Name() == "clear" || b.Name() == "copy") {
+					mark(n.Args[0])
+				}
 			}
 		}
 		return true
