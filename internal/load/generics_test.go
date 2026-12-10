@@ -49,7 +49,7 @@ func TestGenerics(t *testing.T) {
 // TestGenericsRefused checks the refusals of the expansion, and an
 // expansion that does not type-check again.
 func TestGenericsRefused(t *testing.T) {
-	src := "package main\n\nfunc Id[T any](x T) T { return x }\n\nfunc main() {\n\ttype l struct{}\n\t_ = Id(l{})\n}\n"
+	src := "package main\n\nfunc Id[T any](x T) T { return x }\n\nfunc main() {\n\tconst n = 1\n\ttype l [n]int\n\t_ = Id(l{})\n}\n"
 	_, err := Source("/p", "main.go", src, "go1.25")
 	var de *diag.Error
 	if !errors.As(err, &de) || !strings.Contains(err.Error(), "a type argument declared inside a function, l (RFC 0022) is not supported in patina mode yet") {

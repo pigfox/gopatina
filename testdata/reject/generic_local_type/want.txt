@@ -1,2 +1,2 @@
-./main.go:11:14: a type argument declared inside a function, local (RFC 0022) is not supported in patina mode yet
+./main.go:13:18: a type argument declared inside a function, local (RFC 0022) is not supported in patina mode yet
     see docs/compat.md for what patina mode supports
