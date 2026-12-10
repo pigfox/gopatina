@@ -143,8 +143,19 @@ variable, are refused for now.
 `sort.IntsAreSorted` and `sort.StringsAreSorted` work on slices of integers
 and strings (named types of them too): Rust's `sort` and `is_sorted` give
 Go's order, since equal integers or strings are the same. Slices of floats
-are refused (Go orders a NaN first; Rust's sort needs a total order), as are
-`sort.Slice` and `slices.SortFunc` for now.
+are refused (Go orders a NaN first; Rust's sort needs a total order), as is
+`slices.SortFunc` for now.
+
+`sort.Slice(s, func(i, j int) bool {...})` sorts a local slice variable of
+any element type with a function literal, in Go's order even where `less`
+does not tell elements apart: the runtime runs Go's own `pdqsort_func`
+(`sort/zsortfunc.go`) over the positions, calling `less` with the indexes
+Go calls it with, in the same order and as many times, then moves the
+elements into place. The literal may read the slice and change other
+variables as any closure passed to a parameter may (RFC 0018, step 2); it
+may not change the slice. A slice of a package-level variable or a field,
+a `less` that is not a literal, and a slice whose capacity the program
+observes (RFC 0021) are refused, by name.
 
 **Calls from closures (RFC 0018, step 6).** A function literal may call the
 program's functions and methods, as any function does: the borrow checker

@@ -27,6 +27,21 @@ Until 1.0.0, minor versions may contain breaking changes.
   file (Go's error wraps a `syscall.Errno`, not modelled), and both on
   windows. Golden `os_files`.
 
+- **`sort.Slice`.** `sort.Slice(s, func(i, j int) bool {...})` of a local
+  slice, of any element type, with a function literal compiles, and
+  leaves the slice in Go's order, also where `less` does not tell two
+  elements apart. The runtime item `rt::sort_order` is Go's
+  `pdqsort_func` (`sort/zsortfunc.go`) run over the positions of the
+  slice: it calls `less` with Go's indexes, in Go's order and as many
+  times (the golden counts them), on the elements as they were, which
+  are the ones Go's `less` reads at those indexes; `rt::apply_order` then
+  moves the elements into place. The literal borrows the slice only
+  while the order is found. Refused by name: a package-level slice or a
+  field, a `less` other than a function literal, a `less` that changes
+  the slice, and a slice whose capacity the program observes (RFC 0021).
+  Golden `sort_slice`, with 300 elements of seven keys, sorted, reversed
+  and nearly sorted inputs.
+
 - **Strings that may not be valid UTF-8 in package-level variables, the
   third containers run of RFC 0024.** A package-level string variable
   (also another package's, as `pkg.V`) is an `rt::GoStr` when its

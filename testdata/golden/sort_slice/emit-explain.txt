@@ -1,0 +1,2 @@
+main.go:11:2: rt::GoStr strings, holding bytes that may not be valid UTF-8 (RFC 0024): 1
+main.go:11:2: w is an rt::GoStr: it holds string(b) of bytes (67:14)

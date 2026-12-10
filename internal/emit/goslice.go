@@ -33,6 +33,11 @@ var slice3Rs string
 //go:embed arrayview.rs
 var arrayViewRs string
 
+// sortSliceRs is sort.Slice's order, Go's pdqsort_func (sort/zsortfunc.go).
+//
+//go:embed sortslice.rs
+var sortSliceRs string
+
 func init() {
 	rtItems = append(rtItems,
 		rtItem{name: "grow_cap", code: sizeClassesRs + "\n" + growCapRs},
@@ -42,6 +47,7 @@ func init() {
 		rtItem{name: "ArrayView", deps: []string{"ViewMut"}, code: arrayViewRs},
 		rtItem{name: "copy", code: copyRs},
 		rtItem{name: "substr", code: substrRs},
+		rtItem{name: "sort_slice", code: sortSliceRs},
 	)
 }
 
