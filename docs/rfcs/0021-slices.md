@@ -209,7 +209,11 @@ unlock more programs than generics.
   A call `f(..., s, ...)` of a function of the program joins `s` and the
   parameter it is passed to. The GoSlices are the classes of that relation
   holding a seed; nothing else joins two slices. Each reslice into itself
-  is a seed, since `s[:j]` may reach past the length.
+  is a seed, since `s[:j]` may reach past the length, except
+  `s = s[:0]` (or `s[0:0]`) into a local variable, which cannot: on its
+  own it leaves the slice a `Vec` and is `s.clear()`, which keeps the
+  buffer for the next append (added 2026-12-10, for the word counter of
+  the language comparison; golden `truncate_zero`).
 - **The uses step 1 translates.** A GoSlice is declared nil, with a
   literal or with `make`. It is read with `len` and `cap`, indexed, ranged
   over, printed by fmt and compared with nil. It is changed by

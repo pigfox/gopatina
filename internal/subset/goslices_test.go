@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"testing"
 
@@ -69,6 +70,73 @@ func main() {
 	}
 	if NeedsEscapes(pkg) {
 		t.Error("NeedsEscapes with no append")
+	}
+	if ds := Check(pkg); len(ds) > 0 {
+		t.Errorf("Check: %v", ds)
+	}
+}
+
+// TestGoSliceTruncates checks that s = s[:0] (or s[0:0]) into a local
+// slice seeds nothing: the slice stays a Vec and the reslice is a clear.
+// Into a parameter, into a slice that is a GoSlice for another reason, or
+// with any other bound, it is a GoSlice's reslice as before.
+func TestGoSliceTruncates(t *testing.T) {
+	src := `package main
+
+import "fmt"
+
+const zero = 0
+
+func param(p []int) { p = p[:0]; fmt.Println(p) }
+
+func main() {
+	a := []int{1}
+	a = a[:0]
+	b := []int{2}
+	b = b[0:zero]
+	c := []int{3}
+	c = c[:0]
+	fmt.Println(cap(c))
+	d := []int{4}
+	d = d[1:1]
+	e := []int{5}
+	e = e[:0:0]
+	param(nil)
+	fmt.Println(a, b, c, d, e)
+}
+`
+	pkg, err := load.Source("/p", "main.go", src, "go1.25")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := GoSlices(pkg)
+	var got []string
+	for v := range p.Vars {
+		got = append(got, v.Name())
+	}
+	sort.Strings(got)
+	if want := "c d e p"; strings.Join(got, " ") != want {
+		t.Errorf("GoSlices = %v, want %s", got, want)
+	}
+	var lines []int
+	for x := range p.Truncates {
+		lines = append(lines, pkg.Fset.Position(x.Pos()).Line)
+	}
+	sort.Ints(lines)
+	if fmt.Sprint(lines) != "[11 13]" {
+		t.Errorf("Truncates at lines %v, want [11 13]", lines)
+	}
+}
+
+// A program whose only reslice is a truncation has no GoSlice at all.
+func TestGoSliceTruncatesOnly(t *testing.T) {
+	src := "package main\nimport \"fmt\"\nfunc main() { s := []int{1}; s = s[:0]; s = append(s, 2); fmt.Println(s) }\n"
+	pkg, err := load.Source("/p", "main.go", src, "go1.25")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := GoSlices(pkg); len(p.Vars) != 0 || len(p.Truncates) != 1 {
+		t.Errorf("Vars = %v, Truncates = %v", p.Vars, p.Truncates)
 	}
 	if ds := Check(pkg); len(ds) > 0 {
 		t.Errorf("Check: %v", ds)
