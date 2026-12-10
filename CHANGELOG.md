@@ -581,6 +581,15 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Fixed
 
+- **The Go bump moves every copy of the pin, and CI's Go is go1.27.5.**
+  `scripts/go-bump.sh` rewrote `toolchain.json`, `.go-version` and the
+  fma-sites records only, so the daily go-stable run on go1.27.5 went red
+  on every test job: `goescape.Pinned`, the size-class table
+  (`internal/emit/sizeclasses.rs`), the `gc-escapes.txt` records and the
+  golden crates that carry the table still named go1.27.4. It now
+  regenerates all of them from gc of the new release and checks them.
+  The size classes and gc's escape analysis are the same in go1.27.5;
+  only the release named in each header changes.
 - **A closure no longer blocks a multiply-add through a local it does
   not name.** On arm64, where gc fuses `p := a * b` with a later `p + c`,
   any function literal in the function made the fusion a refusal, so the

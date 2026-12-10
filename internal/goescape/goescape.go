@@ -43,7 +43,7 @@ import (
 
 // Pinned is the Go release whose escape analysis and size classes GoPatina
 // follows: the release in .go-version (TestPinned).
-const Pinned = "go1.27.4"
+const Pinned = "go1.27.5"
 
 // A Pos is a source position as gc prints it: the file's base name (the
 // report is of one package, one directory, and gc names its files relative

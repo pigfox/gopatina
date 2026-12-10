@@ -11,7 +11,10 @@
 #   1.28.0-rc.1, as setup-go spells it);
 # - the fma-sites.txt records, from gc of that release (it is downloaded
 #   through GOTOOLCHAIN when it is not the one installed). A change in where
-#   gc fuses shows up here, and in the gates the bump runs.
+#   gc fuses shows up here, and in the gates the bump runs;
+# - goescape.Pinned, the size-class table (internal/emit/sizeclasses.rs),
+#   the gc-escapes.txt records and the golden crates that carry the table,
+#   all from gc of that release.
 # Then it runs TestToolchainDrift, which fails if any copy was missed.
 # It changes nothing when the pin is already <go release>, and commits
 # nothing.
@@ -43,6 +46,21 @@ case "$new" in
 esac
 
 GOTOOLCHAIN="go$new" go test ./internal/patina -run TestFMASites -update-fma-sites >/dev/null
+
+# The rest follows the release in .go-version too (RFC 0021): goescape.Pinned
+# (TestPinned), the size-class table append's growth rounds up to
+# (TestSizeClasses), the records of gc's escape analysis
+# (TestGoSliceRecords), and the golden crates that carry the table
+# (TestGolden). Missing them turned every go-stable gate red on go1.27.5
+# (2026-12-09).
+pinned="go$(cat .go-version)"
+sed -i.bak "s/^const Pinned = \"go[^\"]*\"\$/const Pinned = \"$pinned\"/" internal/goescape/goescape.go
+rm -f internal/goescape/goescape.go.bak
+grep -q "^const Pinned = \"$pinned\"\$" internal/goescape/goescape.go
+GOTOOLCHAIN="go$new" go test ./internal/emit -run 'TestSizeClasses$' -update >/dev/null
+GOTOOLCHAIN="go$new" go test ./internal/subset -run 'TestGoSliceRecords$' -update-gc-escapes >/dev/null
+GOTOOLCHAIN="go$new" go test ./internal/emit -run 'TestGolden$' -update >/dev/null
+GOTOOLCHAIN="go$new" go test ./internal/goescape ./internal/subset ./internal/emit -run 'TestPinned$|TestGoSliceRecords$|TestSizeClasses$|TestGolden$' >/dev/null
 
 go test ./internal/emit -run TestToolchainDrift
 echo "go-bump: $old -> $new"
