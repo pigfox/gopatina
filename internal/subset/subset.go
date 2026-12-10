@@ -78,6 +78,7 @@ func Check(pkg *load.Package) []diag.Diagnostic {
 	c.checkNaNBits()
 	c.checkGoSlices() // RFC 0021, step 1
 	c.checkGoStrs()   // RFC 0024, step 1
+	c.checkOS()
 	if Library(pkg) {
 		c.checkLibrary() // RFC 0014
 	}

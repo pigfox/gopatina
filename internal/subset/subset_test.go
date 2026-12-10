@@ -525,7 +525,7 @@ func TestRejected(t *testing.T) {
 		{"complex", "package main\nimport \"fmt\"\nfunc main() { fmt.Println(1i) }\n", "a complex number is not supported"},
 		{"func value", "package main\nfunc f() {}\nfunc main() { g := f; _ = g }\n", "using function f as a value is not supported"},
 		{"std value", "package main\nimport \"strings\"\nfunc main() { f := strings.Repeat; _ = f }\n", "using strings.Repeat as a value is not supported"},
-		{"std var", "package main\nimport \"os\"\nfunc main() { _ = os.Args }\n", "os.Args is not supported"},
+		{"std var", "package main\nimport \"os\"\nfunc main() { _ = os.Stdin }\n", "os.Stdin is not supported"},
 		{"std type", "package main\nimport \"io\"\nfunc main() { var r io.Reader; _ = r }\n", "io.Reader is not supported"},
 		{"std func", "package main\nimport \"strings\"\nfunc main() { _ = strings.Title(\"x\") }\n", "strings.Title is not supported"},
 		{"method value", "package main\ntype T struct{}\nfunc (T) M() {}\nfunc main() { f := T{}.M; _ = f }\n", "a method value is not supported"},

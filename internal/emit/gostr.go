@@ -42,13 +42,19 @@ func (g *gen) goStrType(m borrow.Mode) string {
 	return "rt::GoStr"
 }
 
-// goStrSeed renders a seed, s[i:j] or string(b): a new rt::GoStr.
+// goStrSeed renders a seed, s[i:j], string(b) or os.Args[i]: a new
+// rt::GoStr.
 func (g *gen) goStrSeed(e ast.Expr) node {
 	g.rt["GoStr"] = true
 	switch x := ast.Unparen(e).(type) {
 	case *ast.SliceExpr:
 		bytes := &call{recv: g.goStrBytesOf(x.X), head: ".as_bytes", open: "(", close: ")"}
 		return &call{head: "rt::GoStr::slice", open: "(", close: ")", args: append([]node{bytes}, g.window(x)...)}
+	}
+	if ix, ok := ast.Unparen(e).(*ast.IndexExpr); ok {
+		// os.Args[i]: Rust's index panic is Go's (rt::panic_message).
+		g.rt["os_args"] = true
+		return &call{recv: atom{"rt::os_args()[" + g.index(ix.Index) + "]", precPostfix}, head: ".clone", open: "(", close: ")"}
 	}
 	c := ast.Unparen(e).(*ast.CallExpr)
 	return &call{head: "rt::GoStr::from_bytes", open: "(", close: ")", args: []node{g.ref(c.Args[0])}}

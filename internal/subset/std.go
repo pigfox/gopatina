@@ -37,6 +37,7 @@ var StdFuncs = map[string]bool{
 	"strings.IndexByte":  true,
 	"strings.ReplaceAll": true,
 	"os.Exit":            true,
+	"os.ReadFile":        true, // data, err := os.ReadFile(name) (osfiles.go)
 	// The provided math functions that are exact by IEEE 754: Rust gives
 	// Go's result bit for bit, NaNs included, on amd64 and arm64
 	// (testdata/golden/math_exact). Max and Min are not among them: Go's
@@ -93,4 +94,5 @@ var Sorts = map[string]bool{"slices.Sort": true, "sort.Ints": true, "sort.String
 var StdVars = map[string]bool{
 	"os.Stdout": true,
 	"os.Stderr": true,
+	"os.Args":   true, // len(os.Args) and os.Args[i] (osfiles.go)
 }

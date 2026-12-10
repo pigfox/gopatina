@@ -316,8 +316,12 @@ func isPointerType(t types.Type) bool {
 	return ok
 }
 
-// stdValue renders os.Stdout and os.Stderr.
+// stdValue renders os.Stdout, os.Stderr and os.Args.
 func (g *gen) stdValue(sel *ast.SelectorExpr) node {
+	if subset.IsOSArgs(g.info, sel) {
+		g.rt["os_args"] = true
+		return text("rt::os_args()")
+	}
 	if sel.Sel.Name == "Stderr" {
 		return text("&mut std::io::stderr()")
 	}
@@ -455,6 +459,9 @@ func (g *gen) strRef(e ast.Expr) node {
 	}
 	if subset.GoStrs(g.pkg).Seeds[ast.Unparen(e)] {
 		return g.goStrSeed(e) // an rt::GoStr (RFC 0024)
+	}
+	if subset.IsOSArgs(g.info, e) {
+		return g.stdValue(ast.Unparen(e).(*ast.SelectorExpr))
 	}
 	if x, ok := ast.Unparen(e).(*ast.SliceExpr); ok {
 		return g.substr(x) // a &str, borrowed (RFC 0023, step 2)

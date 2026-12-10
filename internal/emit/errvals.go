@@ -153,6 +153,27 @@ func (g *gen) errHelpers() {
 		g.line("    boxed(Dyn::" + goErrorVariant + "(rt::Error::new(message)))")
 		g.line("}")
 	}
+	if g.ifc.helpers["os_read_file"] {
+		g.line("")
+		g.line("/// os.ReadFile: the data, and the error, an *fs.PathError, or nil.")
+		g.line("pub fn os_read_file(name: &[u8]) -> (Vec<u8>, Iface) {")
+		g.line("    let (data, err) = rt::read_file(name);")
+		g.line("    let err = err.map(|e| boxed(Dyn::" + pathErrorVariant + "(e)));")
+		g.line("    (data, err.unwrap_or_default())")
+		g.line("}")
+	}
+	if g.ifc.helpers["iface_bytes"] {
+		g.line("")
+		g.line("/// %v or %s of an error that os.ReadFile may have made of a name that")
+		g.line("/// is not valid UTF-8: its bytes as they are.")
+		g.line("pub fn iface_bytes(x: &Iface, s: bool) -> Vec<u8> {")
+		g.line("    match x." + g.view() + "() {")
+		g.line("        Some(Dyn::" + pathErrorVariant + "(v)) => v.bytes(),")
+		g.line("        None if s => b\"%!s(<nil>)\".to_vec(),")
+		g.line("        _ => iface_show(x).into_bytes(),")
+		g.line("    }")
+		g.line("}")
+	}
 	if g.ifc.helpers["iface_panic"] {
 		g.line("")
 		g.line("/// panic(err): Go prints Error(), and for a nil error the text of its")
@@ -241,6 +262,9 @@ func (g *gen) builtins() []builtin {
 	}
 	if g.ifc.wrap {
 		bs = append(bs, wrapError)
+	}
+	if g.ifc.pathErr {
+		bs = append(bs, pathError)
 	}
 	return bs
 }
