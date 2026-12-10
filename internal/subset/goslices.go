@@ -3,6 +3,7 @@ package subset
 import (
 	"fmt"
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"go/types"
 	"os"
@@ -24,7 +25,9 @@ import (
 //
 //   - A seed is a local variable or parameter s of slice type that the
 //     program uses in cap(s), compares with nil (s == nil, s != nil), or
-//     reslices into itself (s = s[i:j], s = s[i:], s = s[:j]).
+//     reslices into itself (s = s[i:j], s = s[i:], s = s[:j]), other than
+//     s = s[:0] into a local variable, which reaches no further than the
+//     length: on its own that is a Vec's clear (Truncates).
 //   - A call f(..., s, ...) of a function of the program joins s and the
 //     parameter it is passed to: both are GoSlices or neither is. Nothing
 //     else joins two slices, so the GoSlices are the classes of that
@@ -78,6 +81,11 @@ type GoSlicePlan struct {
 	// function of the program, of a GoSlice, a view or a local array: a
 	// view of its array lent for the call (RFC 0023, step 2).
 	ArgSlices map[*ast.SliceExpr]bool
+	// Truncates are the s[:0] of s = s[:0] into a local slice that stays
+	// a Vec: s.clear(). It reaches no further than the length, so it
+	// shows nothing of the capacity, and nothing else can see the old
+	// elements a Vec keeps for the next append.
+	Truncates map[*ast.SliceExpr]bool
 	// problems are the uses step 1 refuses, by node.
 	problems map[ast.Node]string
 }
@@ -175,7 +183,7 @@ func (a *goSliceAnalysis) eachFunc(f func(fn ast.Node, typ *ast.FuncType, body *
 }
 
 func (a *goSliceAnalysis) run() *GoSlicePlan {
-	p := &GoSlicePlan{Vars: map[*types.Var]bool{}, Reslices: map[*ast.SliceExpr]bool{}, Appends: map[*ast.CallExpr]bool{}, Nils: map[*ast.BinaryExpr]bool{}, Views: map[*types.Var]bool{}, ViewExprs: map[*ast.SliceExpr]bool{}, ViewMuts: map[*types.Var]bool{}, Assigns: map[*ast.AssignStmt]bool{}, ViewAssigns: map[*ast.AssignStmt]bool{}, ArgSlices: map[*ast.SliceExpr]bool{}, problems: map[ast.Node]string{}}
+	p := &GoSlicePlan{Vars: map[*types.Var]bool{}, Reslices: map[*ast.SliceExpr]bool{}, Appends: map[*ast.CallExpr]bool{}, Nils: map[*ast.BinaryExpr]bool{}, Views: map[*types.Var]bool{}, ViewExprs: map[*ast.SliceExpr]bool{}, ViewMuts: map[*types.Var]bool{}, Assigns: map[*ast.AssignStmt]bool{}, ViewAssigns: map[*ast.AssignStmt]bool{}, ArgSlices: map[*ast.SliceExpr]bool{}, Truncates: map[*ast.SliceExpr]bool{}, problems: map[ast.Node]string{}}
 	// The owners of the program's local slices: the innermost function
 	// declaring each.
 	a.eachFunc(func(fn ast.Node, typ *ast.FuncType, body *ast.BlockStmt) {
@@ -194,6 +202,7 @@ func (a *goSliceAnalysis) run() *GoSlicePlan {
 		ast.Inspect(body, record)
 	})
 	// Seeds, and the joins of calls.
+	truncates := map[*ast.SliceExpr]*types.Var{}
 	a.eachFunc(func(fn ast.Node, typ *ast.FuncType, body *ast.BlockStmt) {
 		ast.Inspect(body, func(n ast.Node) bool {
 			switch e := n.(type) {
@@ -229,8 +238,12 @@ func (a *goSliceAnalysis) run() *GoSlicePlan {
 					a.seeds[v] = true
 				}
 			case *ast.AssignStmt:
-				if v, _ := a.selfReslice(e); v != nil {
-					a.seeds[v] = true
+				if v, x := a.selfReslice(e); v != nil {
+					if a.truncation(v, x) {
+						truncates[x] = v // a seed only with another
+					} else {
+						a.seeds[v] = true
+					}
 				}
 				if t, x := a.viewDecl(e); t != nil {
 					a.addView(t, x)
@@ -246,6 +259,11 @@ func (a *goSliceAnalysis) run() *GoSlicePlan {
 	roots := map[*types.Var]bool{}
 	for v := range a.seeds {
 		roots[a.find(v)] = true
+	}
+	for x, v := range truncates {
+		if !roots[a.find(v)] {
+			p.Truncates[x] = true
+		}
 	}
 	if len(roots) == 0 {
 		return p
@@ -434,6 +452,17 @@ func (a *goSliceAnalysis) selfReslice(s *ast.AssignStmt) (*types.Var, *ast.Slice
 		return nil, nil
 	}
 	return v, x
+}
+
+// truncation reports whether s = x, x of selfReslice, is s = s[:0] (or
+// s[0:0]) into a local variable, which seeds nothing: a slice that stays a
+// Vec is cleared, and its capacity is never seen.
+func (a *goSliceAnalysis) truncation(v *types.Var, x *ast.SliceExpr) bool {
+	zero := func(e ast.Expr) bool {
+		tv, ok := a.info.Types[e]
+		return ok && tv.Value != nil && constant.Sign(tv.Value) == 0
+	}
+	return !x.Slice3 && (x.Low == nil || zero(x.Low)) && x.High != nil && zero(x.High) && !a.isParam(v)
 }
 
 // selfAppend returns s and the call of s = append(s, ...) into a slice

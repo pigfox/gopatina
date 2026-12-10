@@ -42,6 +42,17 @@ Until 1.0.0, minor versions may contain breaking changes.
   Golden `sort_slice`, with 300 elements of seven keys, sorted, reversed
   and nearly sorted inputs.
 
+- **`s = s[:0]` keeps a slice a `Vec`.** Emptying a local slice to reuse
+  its buffer, `buf = buf[:0]` (or `buf[0:0]`), made it an `rt::GoSlice`
+  (RFC 0021), since a reslice into itself may reach past the length. This
+  one cannot, so on its own it no longer does: the slice stays a `Vec`
+  and the reslice is `buf.clear()`, which keeps the buffer for the next
+  append, as Go keeps the array. Before, such a slice took every GoSlice
+  refusal: an append gc keeps on the stack, `string(buf)`, a closure that
+  uses it. Into a parameter, or a slice whose capacity the program
+  observes otherwise, it is a GoSlice's reslice as before. Golden
+  `truncate_zero`.
+
 - **Strings that may not be valid UTF-8 in package-level variables, the
   third containers run of RFC 0024.** A package-level string variable
   (also another package's, as `pkg.V`) is an `rt::GoStr` when its

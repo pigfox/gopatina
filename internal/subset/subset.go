@@ -812,6 +812,9 @@ func (c *checker) expr(e ast.Expr) {
 			c.exprs([]ast.Expr{e.Low, e.High}) // s = s[i:j] (RFC 0021, step 1)
 			return
 		}
+		if GoSlices(c.pkg).Truncates[e] {
+			return // s = s[:0] of a Vec, s.clear(); its bounds are constants
+		}
 		if isString(c.pkg.Info.Types[e.X].Type) {
 			c.expr(e.X) // s[i:j] of a string (RFC 0023, step 2)
 			c.exprs([]ast.Expr{e.Low, e.High})

@@ -320,7 +320,10 @@ and capacities, growing as Go's `growslice` does. Every other slice stays
 a `Vec`. An append into such a slice is translated only where gc's escape
 analysis (Go 1.27.4, or the package's `gc-escapes.txt` record of it)
 grows it on the heap. A three-index slice (step 3) and the other uses
-are refused, by name.
+are refused, by name. `s = s[:0]` (or `s[0:0]`) into a local slice
+observes nothing, since it reaches no further than the length: on its own
+it leaves the slice a `Vec`, and is `s.clear()`, which keeps the buffer
+for the next append as Go keeps the array.
 
 **Views of a slice's array (RFC 0021, step 2).** `t := s[i:j]` of such a
 slice is an `rt::View`, a shared borrow of the whole array with a window

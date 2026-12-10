@@ -1137,6 +1137,10 @@ func (g *gen) assign(s *ast.AssignStmt) {
 			g.reslice(l, x) // RFC 0021
 			return
 		}
+		if x, ok := ast.Unparen(r).(*ast.SliceExpr); ok && subset.GoSlices(g.pkg).Truncates[x] {
+			g.line(paren(g.lhsPlace(l), precPostfix) + ".clear();") // s = s[:0] of a Vec
+			return
+		}
 		if p := subset.GoSlices(g.pkg); p.Assigns[s] || p.ViewAssigns[s] {
 			// s = make(...), s = []T{...} or t = s[i:j] again (step 3b)
 			g.stmtLine(g.varName(g.localVar(l.(*ast.Ident)))+" = ", g.goSliceInit(g.localVar(l.(*ast.Ident)), r), ";")
