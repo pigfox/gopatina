@@ -156,6 +156,21 @@ where
     m.get(k).cloned().unwrap_or_default()
 }
 
+/// m[string(b)] op= c of a map with GoStr keys: f updates the value of
+/// key b, or of a new key b that starts as the zero value. As Go makes no
+/// string for a key it finds, the key is looked up by b's bytes and a
+/// GoStr is made only for a new one.
+pub fn map_update_bytes<V: Default>(m: &mut Map<GoStr, V>, b: &[u8], f: impl FnOnce(&mut V)) {
+    match m.get_mut(b) {
+        Some(v) => f(v),
+        None => {
+            let mut v = V::default();
+            f(&mut v);
+            m.insert(GoStr::from_bytes(b), v);
+        }
+    }
+}
+
 /// A slice printed the way Go's fmt prints one: [a b c].
 pub struct Slice<'a, T>(pub &'a [T]);
 
@@ -223,6 +238,14 @@ impl Show for f64 {
 /// them (RFC 0024): compared, ordered and hashed by its bytes.
 #[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct GoStr(std::sync::Arc<[u8]>);
+
+/// A GoStr is hashed and compared as its bytes, so a map with GoStr keys
+/// can be searched by the bytes of a []byte without making a GoStr.
+impl std::borrow::Borrow<[u8]> for GoStr {
+    fn borrow(&self) -> &[u8] {
+        &self.0
+    }
+}
 
 impl GoStr {
     /// The bytes of a valid string.

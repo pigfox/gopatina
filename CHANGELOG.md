@@ -514,6 +514,16 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Changed
 
+- **`m[string(b)] op= c` makes no string for a key it finds.** Of a map
+  with `rt::GoStr` keys, `m[string(b)]++`, `--` and `+=`, `-=`, `*=` of a
+  constant now call `rt::map_update_bytes`, which looks the key up by
+  `b`'s bytes (`GoStr` is `Borrow<[u8]>`) and makes a `GoStr` only for a
+  new key, as Go does; before, every update allocated a key. The
+  word-frequency benchmark (22.8 million words, 50,000 unique) runs about
+  30% faster, level with the hand-written Rust that does the same
+  `get_mut` before `insert`. Other updates still go through the map's
+  entry. Golden `maps_bytes_key`.
+
 - **Parity clusters a standard-library refusal by the program's own call**
   (`cmd/gopatina-parity`). A refusal met inside standard-library code the
   program reaches is now "calls filepath.Join, whose standard-library code

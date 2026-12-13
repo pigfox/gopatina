@@ -5,6 +5,8 @@ import (
 	"go/token"
 	"go/types"
 	"strings"
+
+	"github.com/pigfox/gopatina/internal/subset"
 )
 
 // Maps (RFC 0019, step 1): a local map is an rt::Map, a HashMap with a
@@ -36,6 +38,12 @@ func (g *gen) mapType(t *types.Map) string {
 // reference to the key, typed.
 func (g *gen) mapKey(m, k ast.Expr) node {
 	if g.keyGoStr(g.typeOf(m)) {
+		if v := g.globalOf(k); v != nil && g.isGoStr(k) && g.globals[v] == subset.GlobalStatic && g.galias[v] == "" && !g.localStatic(v) {
+			// A static string is a LazyLock<rt::GoStr>, and get's key type
+			// is not found through a deref coercion, as GoStr is also
+			// Borrow<[u8]>: &*G, a &rt::GoStr.
+			return atom{"&*" + g.globalName(v), precUnary}
+		}
 		return g.goStrRef(k) // RFC 0024, the containers
 	}
 	tv := g.info.Types[k]
@@ -86,7 +94,7 @@ func (g *gen) mapStmt(s ast.Stmt) bool {
 		if inc.Tok == token.DEC {
 			op = "-="
 		}
-		g.mapUpdate(ix, op, text("1"))
+		g.mapUpdate(ix, op, text("1"), true)
 		return true
 	}
 	as := s.(*ast.AssignStmt)
@@ -110,15 +118,35 @@ func (g *gen) mapStmt(s ast.Stmt) bool {
 		g.stmtLine("", &call{recv: g.place(ix.X), head: ".insert", open: "(", close: ")", args: []node{g.keyOwned(mt, ix.Index), g.elemOwned(mt, as.Rhs[0])}}, ";")
 		return true
 	}
-	g.mapUpdate(ix, as.Tok.String(), g.value(as.Rhs[0]))
+	g.mapUpdate(ix, as.Tok.String(), g.value(as.Rhs[0]), g.info.Types[as.Rhs[0]].Value != nil)
 	return true
 }
 
 // mapUpdate writes m[k] op= v, which Go reads as the zero value for a
-// missing key: *m.entry(k).or_default() op= v.
-func (g *gen) mapUpdate(ix *ast.IndexExpr, op string, v node) {
+// missing key: *m.entry(k).or_default() op= v. Of m[string(b)] and a
+// constant v (the subset allows +=, -= and *= of a number),
+// rt::map_update_bytes looks the key up by b's bytes and makes a GoStr
+// only for a new key, as Go makes no string for a key it finds.
+func (g *gen) mapUpdate(ix *ast.IndexExpr, op string, v node, konst bool) {
+	if b, ok := g.bytesKey(ix); ok && konst {
+		g.rt["map_update_bytes"] = true
+		g.stmtLine("", &call{head: "rt::map_update_bytes", open: "(", close: ")", args: []node{
+			&addrOf{"&mut ", g.place(ix.X)}, b, text("|x| *x " + op + " " + v.flat()),
+		}}, ";")
+		return
+	}
 	entry := &call{recv: &call{recv: g.place(ix.X), head: ".entry", open: "(", close: ")", args: []node{g.keyOwned(g.typeOf(ix.X), ix.Index)}}, head: ".or_default", open: "(", close: ")"}
 	g.stmtLine("*", entry, " "+op+" "+v.flat()+";")
+}
+
+// bytesKey returns a reference to b when ix is m[string(b)] of a map with
+// rt::GoStr keys, b a []byte.
+func (g *gen) bytesKey(ix *ast.IndexExpr) (node, bool) {
+	c, ok := ast.Unparen(ix.Index).(*ast.CallExpr)
+	if !ok || !g.keyGoStr(g.typeOf(ix.X)) || !subset.GoStrs(g.pkg).Seeds[c] {
+		return nil, false
+	}
+	return g.ref(c.Args[0]), true
 }
 
 // commaOk writes v, ok := m[k] (or =): the value, or the zero value and

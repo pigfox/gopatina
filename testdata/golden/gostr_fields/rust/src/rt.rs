@@ -277,6 +277,14 @@ pub fn write_bytes(w: &mut dyn std::io::Write, parts: &[&[u8]]) {
 #[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct GoStr(std::sync::Arc<[u8]>);
 
+/// A GoStr is hashed and compared as its bytes, so a map with GoStr keys
+/// can be searched by the bytes of a []byte without making a GoStr.
+impl std::borrow::Borrow<[u8]> for GoStr {
+    fn borrow(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 impl GoStr {
     /// The bytes of a valid string.
     pub fn of(s: &str) -> GoStr {
