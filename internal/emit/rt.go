@@ -1619,6 +1619,25 @@ where
 `,
 	},
 	{
+		name: "map_update_bytes",
+		deps: []string{"Map", "GoStr"},
+		code: `/// m[string(b)] op= c of a map with GoStr keys: f updates the value of
+/// key b, or of a new key b that starts as the zero value. As Go makes no
+/// string for a key it finds, the key is looked up by b's bytes and a
+/// GoStr is made only for a new one.
+pub fn map_update_bytes<V: Default>(m: &mut Map<GoStr, V>, b: &[u8], f: impl FnOnce(&mut V)) {
+    match m.get_mut(b) {
+        Some(v) => f(v),
+        None => {
+            let mut v = V::default();
+            f(&mut v);
+            m.insert(GoStr::from_bytes(b), v);
+        }
+    }
+}
+`,
+	},
+	{
 		name: "show_map",
 		deps: []string{"Map"},
 		code: `/// %v of a map, as fmt prints it: map[k:v ...], its keys sorted.

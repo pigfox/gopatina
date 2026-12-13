@@ -42,7 +42,7 @@ fn main() {
     let mut buf: Vec<u8> = Vec::with_capacity(16);
     let mut flush = |mut buf: Vec<u8>| -> Vec<u8> {
         if buf.len() as i64 > 0 {
-            *counts.entry(rt::GoStr::from_bytes(&buf)).or_default() += 1;
+            rt::map_update_bytes(&mut counts, &buf, |x| *x += 1);
             total += 1;
             buf.clear();
         }

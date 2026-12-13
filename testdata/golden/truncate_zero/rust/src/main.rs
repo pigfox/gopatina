@@ -49,13 +49,13 @@ fn main() {
             }
             buf.push(c);
         } else if buf.len() as i64 > 0 {
-            *counts.entry(rt::GoStr::from_bytes(&buf)).or_default() += 1;
+            rt::map_update_bytes(&mut counts, &buf, |x| *x += 1);
             total += 1;
             buf.clear();
         }
     }
     if buf.len() as i64 > 0 {
-        *counts.entry(rt::GoStr::from_bytes(&buf)).or_default() += 1;
+        rt::map_update_bytes(&mut counts, &buf, |x| *x += 1);
         total += 1;
         buf.clear();
     }
