@@ -38,6 +38,12 @@ func (g *gen) mapType(t *types.Map) string {
 // reference to the key, typed.
 func (g *gen) mapKey(m, k ast.Expr) node {
 	if g.keyGoStr(g.typeOf(m)) {
+		if v := g.globalOf(k); v != nil && g.isGoStr(k) && g.globals[v] == subset.GlobalStatic && g.galias[v] == "" && !g.localStatic(v) {
+			// A static string is a LazyLock<rt::GoStr>, and get's key type
+			// is not found through a deref coercion, as GoStr is also
+			// Borrow<[u8]>: &*G, a &rt::GoStr.
+			return atom{"&*" + g.globalName(v), precUnary}
+		}
 		return g.goStrRef(k) // RFC 0024, the containers
 	}
 	tv := g.info.Types[k]

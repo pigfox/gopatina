@@ -262,7 +262,7 @@ fn main() {
         (*SEEN).len() as i64,
     );
     {
-        let (v, ok) = rt::map_get_ok(&SEEN, &CUT);
+        let (v, ok) = rt::map_get_ok(&SEEN, &*CUT);
         if ok {
             println!("cut is seen {}", v);
         }
