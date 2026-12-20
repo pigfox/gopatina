@@ -42,7 +42,8 @@ import (
 )
 
 // Pinned is the Go release whose escape analysis and size classes GoPatina
-// follows: the release in .go-version (TestPinned).
+// follows: toolchain.json's go.pinned, spelled as gc spells it (go1.27.5,
+// go1.28rc1), since it is compared with `go env GOVERSION` (TestPinned).
 const Pinned = "go1.27.5"
 
 // A Pos is a source position as gc prints it: the file's base name (the

@@ -15,21 +15,18 @@ import (
 
 // TestSizeClasses checks that sizeclasses.rs, the size classes append's
 // growth rounds up to (RFC 0021, decision 2), is the table of the Go release
-// in .go-version: internal/runtime/gc/sizeclasses.go of that toolchain,
+// toolchain.json pins: internal/runtime/gc/sizeclasses.go of that toolchain,
 // rendered as Rust. go test ./internal/emit -update rewrites it.
 func TestSizeClasses(t *testing.T) {
-	version, err := os.ReadFile("../../.go-version")
-	if err != nil {
-		t.Fatal(err)
-	}
+	version := pinnedGo(t)
 	cmd := exec.Command("go", "env", "GOROOT")
-	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=go"+strings.TrimSpace(string(version)))
+	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=go"+version)
 	out, err := cmd.Output()
 	if err != nil {
 		t.Skipf("the pinned Go toolchain is not available: %v", err)
 	}
 	src := filepath.Join(strings.TrimSpace(string(out)), "src", "internal", "runtime", "gc", "sizeclasses.go")
-	want, err := renderSizeClasses(src, strings.TrimSpace(string(version)))
+	want, err := renderSizeClasses(src, version)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +37,7 @@ func TestSizeClasses(t *testing.T) {
 		return
 	}
 	if !bytes.Equal(want, []byte(sizeClassesRs)) {
-		t.Errorf("sizeclasses.rs is not the table of go%s; run go test ./internal/emit -update", strings.TrimSpace(string(version)))
+		t.Errorf("sizeclasses.rs is not the table of go%s; run go test ./internal/emit -update", version)
 	}
 }
 

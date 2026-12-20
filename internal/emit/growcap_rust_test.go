@@ -31,10 +31,7 @@ func TestGrowCapRust(t *testing.T) {
 	if os.Getenv("GOPATINA_RUST_TESTS") != "1" {
 		t.Skip("set GOPATINA_RUST_TESTS=1 to build and run the Rust crates")
 	}
-	version, err := os.ReadFile("../../.go-version")
-	if err != nil {
-		t.Fatal(err)
-	}
+	version := pinnedGo(t)
 	shapes := map[elemShape]bool{
 		{8, true}: true, {1, true}: true, {16, false}: true, {24, true}: true, // int, byte, string, struct{a, b, c int64}
 	}
@@ -80,7 +77,7 @@ func TestGrowCapRust(t *testing.T) {
 	os.WriteFile(filepath.Join(goDir, "main.go"), []byte(goSrc.String()), 0o644)
 	goRun := exec.Command("go", "run", ".")
 	goRun.Dir = goDir
-	goRun.Env = append(os.Environ(), "GOTOOLCHAIN=go"+strings.TrimSpace(string(version)))
+	goRun.Env = append(os.Environ(), "GOTOOLCHAIN=go"+version)
 	goRun.Stderr = os.Stderr
 	want, err := goRun.Output()
 	if err != nil {
