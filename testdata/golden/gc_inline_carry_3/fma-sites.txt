@@ -1,0 +1,3 @@
+# go1.28rc1 linux/amd64 GOAMD64=v3
+main.go:63:80
+main.go:63:93
