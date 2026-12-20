@@ -44,6 +44,13 @@ func readToolchain(t *testing.T) toolchainFile {
 	return tc
 }
 
+// pinnedGo is toolchain.json's go.pinned as gc and GOTOOLCHAIN spell it
+// (1.27.5, 1.28rc1), the release the tests ask the go command for.
+func pinnedGo(t *testing.T) string {
+	t.Helper()
+	return readToolchain(t).Go.Pinned
+}
+
 // goVersionFile is how actions/setup-go spells Go release p in
 // .go-version: 1.27.4 as it is, a release candidate 1.28rc1 as 1.28.0-rc.1.
 func goVersionFile(p string) string {
