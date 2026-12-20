@@ -1,6 +1,7 @@
 package goescape
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -9,15 +10,25 @@ import (
 	"testing"
 )
 
-// TestPinned checks that Pinned is the release in .go-version, which the
-// size-class table is generated from too (emit.TestSizeClasses).
+// TestPinned checks that Pinned is toolchain.json's go.pinned, which the
+// size-class table is generated from too (emit.TestSizeClasses), in gc's
+// spelling: a release candidate is go1.28rc1, as `go env GOVERSION` prints
+// it, never .go-version's 1.28.0-rc.1.
 func TestPinned(t *testing.T) {
-	v, err := os.ReadFile("../../.go-version")
+	data, err := os.ReadFile("../../toolchain.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := "go" + strings.TrimSpace(string(v)); got != Pinned {
-		t.Errorf("Pinned is %s, .go-version says %s", Pinned, got)
+	var tc struct {
+		Go struct {
+			Pinned string `json:"pinned"`
+		} `json:"go"`
+	}
+	if err := json.Unmarshal(data, &tc); err != nil || tc.Go.Pinned == "" {
+		t.Fatalf("toolchain.json go.pinned: %v", err)
+	}
+	if got := "go" + tc.Go.Pinned; got != Pinned {
+		t.Errorf("Pinned is %s, toolchain.json says %s", Pinned, got)
 	}
 }
 

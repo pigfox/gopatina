@@ -47,13 +47,16 @@ esac
 
 GOTOOLCHAIN="go$new" go test ./internal/patina -run TestFMASites -update-fma-sites >/dev/null
 
-# The rest follows the release in .go-version too (RFC 0021): goescape.Pinned
+# The rest follows the release in toolchain.json too (RFC 0021): goescape.Pinned
 # (TestPinned), the size-class table append's growth rounds up to
 # (TestSizeClasses), the records of gc's escape analysis
 # (TestGoSliceRecords), and the golden crates that carry the table
 # (TestGolden). Missing them turned every go-stable gate red on go1.27.5
 # (2026-12-09).
-pinned="go$(cat .go-version)"
+# gc's own spelling (go1.28rc1), which is what `go env GOVERSION` prints;
+# .go-version spells a release candidate as setup-go does (1.28.0-rc.1),
+# which no go command reports and GOTOOLCHAIN does not accept.
+pinned="go$new"
 sed -i.bak "s/^const Pinned = \"go[^\"]*\"\$/const Pinned = \"$pinned\"/" internal/goescape/goescape.go
 rm -f internal/goescape/goescape.go.bak
 grep -q "^const Pinned = \"$pinned\"\$" internal/goescape/goescape.go
