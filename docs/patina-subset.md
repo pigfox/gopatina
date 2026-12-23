@@ -60,6 +60,17 @@ refused otherwise, with the reason:
 - when its type uses something else declared inside a function, such as a
   constant array length, or a local type that is refused.
 
+**Labeled `break` and `continue` (RFC 0023, step 2).** A label on a `for`
+or `range` loop is a Rust loop label (`'outer: for ...`), and `break L` and
+`continue L` are `break 'outer` and `continue 'outer`, from any depth:
+inner loops, a `switch` or type switch case before its end, a `select`
+case. `continue L` runs L's post statement, as Go does, and not those of
+the loops it leaves. The label is the Go name in snake case, with an
+underscore after a Rust keyword (`'loop_`) and a number when another label
+of the function already has that name. The borrow checker follows each
+`break L` and `continue L` to its own loop. A label on any other statement
+and `goto` are refused.
+
 **Closures (RFC 0018, step 1).** `f := func(...) {...}` in a function body,
 called only (never passed, returned, stored or compared), later in the same
 function. It is a Rust closure that borrows the variables it uses from the
@@ -430,8 +441,8 @@ those elements, and a slice of slices of them prints as Go does,
 Not supported yet, each with its own error: goroutines, channels and
 `select` beyond the steps of RFC 0002 below, maps beyond step 1 of RFC 0019 (below), closures and function values beyond step 1 of
 RFC 0018 (below), the interface
-cases listed under [Interfaces](#interfaces), generics other than RFC 0022's step 1 (below), `defer` other than of a print or a function literal (below), labels and `goto`,
-`fallthrough`, a `break` that leaves a `switch` before the end of its case,
+cases listed under [Interfaces](#interfaces), generics other than RFC 0022's step 1 (below), `defer` other than of a print or a function literal (below), labels other than a loop's
+(below) and `goto`, `fallthrough`, a `break` that leaves a `switch` before the end of its case,
 slicing (`s[i:j]`) other than the self-reslices and the views of RFC 0021, steps 1 to 3a (below), arrays other than those below, package-level variables of slice type
 that the program changes (and the other cases RFC 0010 lists), embedded fields,
 variadic functions, the other built-ins

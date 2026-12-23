@@ -1,6 +1,12 @@
-./main.go:9:1: a labeled statement is not supported in patina mode yet
+./main.go:12:4: goto is not supported in patina mode yet
     in Find[int]
     see docs/compat.md for what patina mode supports
-./main.go:9:1: a labeled statement is not supported in patina mode yet
+./main.go:12:4: goto is not supported in patina mode yet
+    in Find[string]
+    see docs/compat.md for what patina mode supports
+./main.go:15:1: a label on a statement other than a for loop is not supported in patina mode yet
+    in Find[int]
+    see docs/compat.md for what patina mode supports
+./main.go:15:1: a label on a statement other than a for loop is not supported in patina mode yet
     in Find[string]
     see docs/compat.md for what patina mode supports

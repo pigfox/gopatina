@@ -1,0 +1,15 @@
+./main.go:42:26: parameter rows is a shared borrow: Index_int only reads it
+./main.go:42:26: parameter rows is a shared borrow: Index_string only reads it
+./main.go:42:38: parameter x is a shared borrow: Index_string only reads it
+./main.go:6:6: pointers of type *Node are never shared: each has one owner (RFC 0016)
+./main.go:12:11: parameter grid is a shared borrow: find only reads it
+./main.go:57:11: parameter all is owned: keep keeps it
+./main.go:57:25: parameter s is owned: keep keeps it
+./main.go:70:14: moved all into keep: all is not used afterwards
+./main.go:70:19: copied s into keep: s is used again on line 79; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:77:14: moved all into keep: all is not used afterwards
+./main.go:77:19: copied s into keep: s is used again on line 70; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:184:16: moved kept into keep: kept is not used afterwards
+./main.go:184:22: copied w into keep: w is borrowed, so its value cannot be moved out; Go strings are immutable, so a copy keeps the program's meaning
+./main.go:186:15: moved kept into keep: kept is not used afterwards
+./main.go:186:21: copied name into keep: name is used again on line 186; Go strings are immutable, so a copy keeps the program's meaning

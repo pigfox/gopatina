@@ -2,17 +2,17 @@ package main
 
 import "fmt"
 
-// Find returns the first index of x in s through a labeled loop, which
-// patina mode refuses: the refusal names each instance.
+// Find returns the first index of x in s through a goto, which patina mode
+// refuses: the refusal names each instance.
 func Find[T comparable](s []T, x T) int {
 	found := -1
-outer:
 	for i, v := range s {
 		if v == x {
 			found = i
-			break outer
+			goto done
 		}
 	}
+done:
 	return found
 }
 

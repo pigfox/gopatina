@@ -153,6 +153,25 @@ func main() {
 		fmt.Println(n, ok)
 		break
 	}
+outer:
+	for i := 0; i < 3; i++ {
+		for j := range s {
+			switch {
+			case j == i:
+				continue outer
+			case j > v:
+				break outer
+			}
+		}
+	}
+each:
+	for _, r := range "ab" {
+		if r == 'b' {
+			break each
+		}
+		type each struct{ r rune }
+		fmt.Println(each{r})
+	}
 }
 `
 	if got := check(t, src); got != "" {
@@ -435,7 +454,6 @@ func TestRejected(t *testing.T) {
 		{"local type predeclared name", "package main\nfunc main() { type int struct{}; _ = int{} }\n", "a type declared inside a function whose name, int, the package also gives something else is not supported"},
 		{"local type import name", "package main\nimport \"fmt\"\nfunc main() { fmt.Println(); { type fmt int; _ = fmt(1) } }\n", "a type declared inside a function whose name, fmt, the package also gives something else is not supported"},
 		{"local type dot import name", "package main\nimport . \"strings\"\nfunc main() { _ = ToUpper(\"a\"); type Builder int; _ = Builder(1) }\n", "a type declared inside a function whose name, Builder, the package also gives something else is not supported"},
-		{"local type label name", "package main\nfunc main() {\nL:\n\tfor { type L struct{}; _ = L{}; break L } }\n", "a labeled statement is not supported"},
 		{"local type uses a local constant", "package main\nfunc main() { const n = 2; type A [n]int; type B struct{ a A }; _ = B{} }\n", "a type declared inside a function that uses n, declared inside a function too is not supported"},
 		{"local type uses a local type that stays", "package main\nfunc main() { const n = 2; type A [n]int; type B struct{ a A }; _ = B{} }\n", "a type declared inside a function that uses A, declared inside a function too is not supported"},
 		{"local type of a generic function", "package main\nfunc g[T any]() int { type L struct{ n int }; return L{1}.n }\nfunc main() { _ = g[int]() }\n", "a type declared inside a function of a generic function is not supported"},
@@ -529,7 +547,8 @@ func TestRejected(t *testing.T) {
 		{"anon struct var", "package main\nfunc main() { var a struct{}; _ = a }\n", "an anonymous struct type is not supported"},
 		{"writer local", "package main\nimport (\"io\"; \"os\")\nfunc main() { var w io.Writer = os.Stdout; _ = w }\n", "a local variable of type io.Writer is not supported"},
 		{"defer", "package main\nfunc f() {}\nfunc main() { defer f() }\n", "defer of a call other than fmt.Print, Println and Printf is not supported"},
-		{"label", "package main\nfunc main() {\nL:\n\tfor {\n\t\tbreak L\n\t}\n}\n", "a labeled statement is not supported"},
+		{"label switch", "package main\nfunc main() {\nL:\n\tswitch {\n\tdefault:\n\t\tbreak L\n\t}\n}\n", "a label on a statement other than a for loop is not supported"},
+		{"label goto", "package main\nfunc main() {\nL:\n\tfor {\n\t\tgoto L\n\t}\n}\n", "goto is not supported"},
 		{"goto", "package main\nfunc main() {\n\tgoto end\nend:\n}\n", "goto is not supported"},
 		{"fallthrough", "package main\nfunc main() {\n\tswitch 1 {\n\tcase 1:\n\t\tfallthrough\n\tdefault:\n\t}\n}\n", "fallthrough is not supported"},
 		{"type switch init", "package main\nfunc main() { var x any; switch y := 1; x.(type) { default: _ = y } }\n", "a type switch with an init statement is not supported"},
