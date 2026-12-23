@@ -530,7 +530,7 @@ func (c *checker) stmt(s ast.Stmt) {
 		c.expr(s.Chan) // RFC 0002, step 1
 		c.expr(s.Value)
 	case *ast.LabeledStmt:
-		c.unsupported(s, "a labeled statement")
+		c.labeled(s)
 	case *ast.TypeSwitchStmt:
 		c.typeSwitch(s) // RFC 0012
 	}
@@ -616,10 +616,27 @@ func (c *checker) loopBody(b *ast.BlockStmt, _ bool) {
 	c.loops = c.loops[:len(c.loops)-1]
 }
 
+// labeled checks a labeled statement: a label on a for or range loop,
+// the target of a labeled break or continue (Rust's 'label: loop). A
+// label on anything else, and goto, are refused.
+func (c *checker) labeled(s *ast.LabeledStmt) {
+	switch s.Stmt.(type) {
+	case *ast.ForStmt, *ast.RangeStmt:
+		c.stmt(s.Stmt)
+	default:
+		c.unsupported(s, "a label on a statement other than a for loop")
+		c.stmt(s.Stmt)
+	}
+}
+
 func (c *checker) branch(s *ast.BranchStmt) {
 	switch {
+	case s.Tok == token.GOTO:
+		c.unsupported(s, "goto")
 	case s.Label != nil:
-		c.unsupported(s, "a labeled "+s.Tok.String())
+		// break L or continue L: go/types has checked that L labels a
+		// statement enclosing this one; a label on anything but a loop is
+		// refused where it is declared.
 	case s.Tok == token.FALLTHROUGH:
 		c.unsupported(s, "fallthrough")
 	case s.Tok == token.BREAK && len(c.loops) > 0 && c.loops[len(c.loops)-1] && !c.trailing[s]:

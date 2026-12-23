@@ -10,6 +10,17 @@ Until 1.0.0, minor versions may contain breaking changes.
 
 ### Added
 
+- **Labeled `break` and `continue`.** A label on a `for` or `range` loop
+  is a Rust loop label, and `break L` and `continue L` leave or continue
+  it from any depth: inner loops, a `switch` case before its end, a
+  `select` case (`break wait` out of a receive loop). `continue L` runs
+  L's post statement, as Go does. Labels are snake case, with an
+  underscore after a Rust keyword (`'loop_`) and a number when two Go
+  names share one. The borrow checker's liveness follows each labeled
+  jump to its own loop. A label on another statement and `goto` stay
+  refused, by name. Golden `labeled_loops`, its output byte-identical to
+  Go's; RFC 0023, step 2.
+
 - **`os.Args` and `os.ReadFile`.** `len(os.Args)` and `os.Args[i]` read
   the program's arguments, each an `rt::GoStr` (RFC 0024, decision 2: an
   argument may hold any bytes), and an index out of range panics with

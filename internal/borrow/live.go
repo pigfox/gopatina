@@ -68,6 +68,11 @@ type live struct {
 	// Targets of break and continue, innermost last. A switch has no
 	// continue target (nil).
 	brk, cont []set
+	// lbls holds, beside brk and cont, the label of each target that is a
+	// labeled loop (nil otherwise), so break L and continue L find theirs.
+	lbls []*types.Label
+	// loopLabel is the label of each labeled loop, by its body.
+	loopLabel map[*ast.BlockStmt]*types.Label
 }
 
 func (a *analyzer) liveness(fn *Func) {
@@ -370,6 +375,7 @@ func (l *live) stmt(s ast.Stmt, out set) set {
 	case *ast.SwitchStmt:
 		l.brk = append(l.brk, out)
 		l.cont = append(l.cont, nil)
+		l.lbls = append(l.lbls, nil)
 		in := set{}
 		hasDefault := false
 		for _, c := range s.Body.List {
@@ -377,7 +383,7 @@ func (l *live) stmt(s ast.Stmt, out set) set {
 			in = union(in, l.stmts(c.Body, out))
 			hasDefault = hasDefault || c.List == nil
 		}
-		l.brk, l.cont = l.brk[:len(l.brk)-1], l.cont[:len(l.cont)-1]
+		l.brk, l.cont, l.lbls = l.brk[:len(l.brk)-1], l.cont[:len(l.cont)-1], l.lbls[:len(l.lbls)-1]
 		if !hasDefault {
 			in = union(in, out)
 		}
@@ -397,6 +403,7 @@ func (l *live) stmt(s ast.Stmt, out set) set {
 		// is reached only through a case.
 		l.brk = append(l.brk, out)
 		l.cont = append(l.cont, nil)
+		l.lbls = append(l.lbls, nil)
 		in := set{}
 		for _, c := range s.Body.List {
 			c := c.(*ast.CommClause)
@@ -406,13 +413,14 @@ func (l *live) stmt(s ast.Stmt, out set) set {
 			}
 			in = union(in, body)
 		}
-		l.brk, l.cont = l.brk[:len(l.brk)-1], l.cont[:len(l.cont)-1]
+		l.brk, l.cont, l.lbls = l.brk[:len(l.brk)-1], l.cont[:len(l.cont)-1], l.lbls[:len(l.lbls)-1]
 		return in
 	case *ast.TypeSwitchStmt:
 		// As a switch whose cases compare no values (RFC 0012); each
 		// clause's variable is defined at its start.
 		l.brk = append(l.brk, out)
 		l.cont = append(l.cont, nil)
+		l.lbls = append(l.lbls, nil)
 		in := set{}
 		hasDefault := false
 		for _, c := range s.Body.List {
@@ -424,7 +432,7 @@ func (l *live) stmt(s ast.Stmt, out set) set {
 			in = union(in, body)
 			hasDefault = hasDefault || c.List == nil
 		}
-		l.brk, l.cont = l.brk[:len(l.brk)-1], l.cont[:len(l.cont)-1]
+		l.brk, l.cont, l.lbls = l.brk[:len(l.brk)-1], l.cont[:len(l.cont)-1], l.lbls[:len(l.lbls)-1]
 		if !hasDefault {
 			in = union(in, out)
 		}
@@ -438,7 +446,33 @@ func (l *live) stmt(s ast.Stmt, out set) set {
 			}
 		}
 		return l.simple(s, in)
+	case *ast.LabeledStmt:
+		// A labeled loop (the subset checker refuses other labels): its
+		// body's break and continue targets carry the label.
+		if l.loopLabel == nil {
+			l.loopLabel = map[*ast.BlockStmt]*types.Label{}
+		}
+		lbl, _ := l.a.pkg.Info.Defs[s.Label].(*types.Label)
+		switch loop := s.Stmt.(type) {
+		case *ast.ForStmt:
+			l.loopLabel[loop.Body] = lbl
+		case *ast.RangeStmt:
+			l.loopLabel[loop.Body] = lbl
+		}
+		return l.stmt(s.Stmt, out)
 	case *ast.BranchStmt:
+		if s.Label != nil {
+			// break L or continue L: the targets of the loop L labels.
+			lbl := l.a.pkg.Info.Uses[s.Label]
+			for i := len(l.lbls) - 1; ; i-- {
+				if l.lbls[i] == lbl {
+					if s.Tok == token.BREAK {
+						return l.brk[i].copy()
+					}
+					return l.cont[i].copy()
+				}
+			}
+		}
 		if s.Tok == token.BREAK {
 			return l.brk[len(l.brk)-1].copy()
 		}
@@ -459,8 +493,9 @@ func (l *live) stmt(s ast.Stmt, out set) set {
 func (l *live) loopBody(body *ast.BlockStmt, brk, cont set) set {
 	l.brk = append(l.brk, brk)
 	l.cont = append(l.cont, cont)
+	l.lbls = append(l.lbls, l.loopLabel[body])
 	in := l.stmts(body.List, cont)
-	l.brk, l.cont = l.brk[:len(l.brk)-1], l.cont[:len(l.cont)-1]
+	l.brk, l.cont, l.lbls = l.brk[:len(l.brk)-1], l.cont[:len(l.cont)-1], l.lbls[:len(l.lbls)-1]
 	return in
 }
 

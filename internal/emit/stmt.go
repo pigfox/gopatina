@@ -887,6 +887,11 @@ func (g *gen) stmt(s ast.Stmt) {
 		}
 	case *ast.BranchStmt:
 		g.branch(s)
+	case *ast.LabeledStmt:
+		// A labeled loop (the subset checker refuses other labels): Rust's
+		// 'label: on the loop each of its copies writes.
+		g.loopLabels[s.Stmt] = g.labelName(s.Label)
+		g.stmt(s.Stmt)
 	}
 }
 
@@ -1640,6 +1645,21 @@ func (g *gen) elseOf(s *ast.IfStmt) {
 }
 
 func (g *gen) branch(s *ast.BranchStmt) {
+	if s.Label != nil {
+		// break L or continue L: L's loop is on the stack, since go/types
+		// checked that L encloses s. continue L runs L's post statement,
+		// as Go does, and not those of the loops it leaves.
+		name := g.labelNames[g.info.Uses[s.Label]]
+		for i := len(g.labels) - 1; ; i-- {
+			if l := g.labels[i]; l.name == name {
+				if s.Tok == token.CONTINUE && l.post != nil {
+					g.stmt(l.post)
+				}
+				g.line(s.Tok.String() + " " + name + ";")
+				return
+			}
+		}
+	}
 	for i := len(g.labels) - 1; i >= 0; i-- {
 		l := g.labels[i]
 		if s.Tok == token.BREAK {
@@ -1658,6 +1678,42 @@ func (g *gen) branch(s *ast.BranchStmt) {
 		g.line("continue;")
 		return
 	}
+}
+
+// labelName returns the Rust label of the Go label id declares: its snake
+// case name, with an underscore after a Rust keyword ('loop_, which a label
+// cannot be), and a number after one another label of the function already
+// has (two Go names can have one snake case).
+func (g *gen) labelName(id *ast.Ident) string {
+	if g.loopLabels == nil {
+		g.loopLabels = map[ast.Stmt]string{}
+		g.labelNames = map[types.Object]string{}
+		g.labelsUsed = map[*ast.BlockStmt]map[string]bool{}
+	}
+	used := g.labelsUsed[g.fnBody]
+	if used == nil {
+		used = map[string]bool{}
+		g.labelsUsed[g.fnBody] = used
+	}
+	base := snake(id.Name)
+	if rustKeywords[base] {
+		base += "_"
+	}
+	name := base
+	for k := 2; used[name]; k++ {
+		name = base + "_" + itoa(k)
+	}
+	used[name] = true
+	g.labelNames[g.info.Defs[id]] = "'" + name
+	return "'" + name
+}
+
+// labelPrefix returns "'label: " for a labeled loop, or "".
+func (g *gen) labelPrefix(s ast.Stmt) string {
+	if name := g.loopLabels[s]; name != "" {
+		return name + ": "
+	}
+	return ""
 }
 
 // forStmt writes a 3-clause, condition or infinite for loop.
@@ -1716,6 +1772,7 @@ func (g *gen) forBody(s *ast.ForStmt) {
 		g.stmt(s.Init)
 	}
 	key := ""
+	lbl := g.labelPrefix(s)
 	switch x, ok := g.walkTest(s); {
 	case ok:
 		// for p := head; p != nil; p = p.Next: Rust's while let Some(n) = p,
@@ -1725,14 +1782,14 @@ func (g *gen) forBody(s *ast.ForStmt) {
 		name := g.lnames.name("", func(string) string { return snake(elem) })
 		key = types.ExprString(x)
 		g.bound[key] = boundPtr{name: name, rep: repRef}
-		g.line("while let Some(" + name + ") = " + g.varName(g.localVar(x.(*ast.Ident))) + " {")
+		g.line(lbl + "while let Some(" + name + ") = " + g.varName(g.localVar(x.(*ast.Ident))) + " {")
 	case s.Cond == nil:
-		g.line("loop {")
+		g.line(lbl + "loop {")
 	case borrow.ChangedBeforeRead(g.info, g.res.Funcs, s.Cond):
 		// A condition that reads a variable before a call that changes it:
 		// gc makes the call first, each time round (RFC 0017). Rust's loop
 		// makes it first, then tests: loop { let call = ..; if !c { break; } }.
-		g.line("loop {")
+		g.line(lbl + "loop {")
 		g.ind++
 		g.hoistCalls(&ast.ExprStmt{X: s.Cond}, true)
 		if neg := g.negation(s.Cond); neg != nil {
@@ -1755,9 +1812,9 @@ func (g *gen) forBody(s *ast.ForStmt) {
 			delete(g.bound, key)
 			return
 		}
-		g.stmtLine("while ", g.value(s.Cond), " {")
+		g.stmtLine(lbl+"while ", g.value(s.Cond), " {")
 	}
-	g.labels = append(g.labels, label{post: s.Post})
+	g.labels = append(g.labels, label{post: s.Post, name: g.loopLabels[s]})
 	g.block(s.Body)
 	if s.Post != nil {
 		g.ind++
@@ -1802,8 +1859,8 @@ func (g *gen) countedLoop(s *ast.ForStmt) {
 		}
 		return true
 	})
-	g.stmtLine("for "+name+" in ", rng, " {")
-	g.labels = append(g.labels, label{})
+	g.stmtLine(g.labelPrefix(s)+"for "+name+" in ", rng, " {")
+	g.labels = append(g.labels, label{name: g.loopLabels[s]})
 	g.block(s.Body)
 	g.labels = g.labels[:len(g.labels)-1]
 	g.line("}")
@@ -1859,13 +1916,13 @@ func (g *gen) rangeStmt(s *ast.RangeStmt) {
 	default:
 		pat, iter, first = g.sliceRange(s, key, value)
 	}
-	g.stmtLine("for "+pat+" in ", iter, " {")
+	g.stmtLine(g.labelPrefix(s)+"for "+pat+" in ", iter, " {")
 	g.ind++
 	for _, l := range first {
 		g.line(l)
 	}
 	g.ind--
-	g.labels = append(g.labels, label{})
+	g.labels = append(g.labels, label{name: g.loopLabels[s]})
 	g.block(s.Body)
 	g.labels = g.labels[:len(g.labels)-1]
 	g.line("}")
@@ -2135,7 +2192,7 @@ func (g *gen) bareArm(pat string, cc *ast.CaseClause) bool {
 
 func withoutBreak(body []ast.Stmt) []ast.Stmt {
 	if n := len(body); n > 0 {
-		if b, ok := body[n-1].(*ast.BranchStmt); ok && b.Tok == token.BREAK {
+		if b, ok := body[n-1].(*ast.BranchStmt); ok && b.Tok == token.BREAK && b.Label == nil {
 			return body[:n-1]
 		}
 	}

@@ -37,6 +37,8 @@ func (w *walker) stmt(s ast.Stmt) {
 	case *ast.RangeStmt:
 		w.rangeHead(s)
 		w.block(s.Body)
+	case *ast.LabeledStmt:
+		w.stmt(s.Stmt) // a labeled loop, the target of break L or continue L
 	case *ast.SwitchStmt:
 		w.simple(s.Init)
 		if s.Tag != nil {

@@ -118,6 +118,13 @@ type gen struct {
 	labels []label
 	tmp    int
 
+	// loopLabels holds each labeled loop's Rust label ('outer), labelNames
+	// the same by the Go label, and labelsUsed the labels each function
+	// body has (labelName).
+	loopLabels map[ast.Stmt]string
+	labelNames map[types.Object]string
+	labelsUsed map[*ast.BlockStmt]map[string]bool
+
 	// Loop specialization (RFC 0006, ranges.go).
 	fnBody      *ast.BlockStmt // the current function's body
 	fast        *nestPlan      // set while writing a fast copy
@@ -133,6 +140,8 @@ type label struct {
 	// post is a 3-clause loop's post statement, written again before each
 	// continue, since Rust's while loop has no post statement.
 	post ast.Stmt
+	// name is a labeled loop's Rust label ('outer), or "".
+	name string
 }
 
 // source translates pkg to the text of src/main.rs and src/rt.rs.

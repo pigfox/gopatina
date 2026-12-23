@@ -310,6 +310,8 @@ func (c *errChecker) stmt(s ast.Stmt, next ast.Stmt) bool {
 		c.block(s.Body.List)
 	case *ast.RangeStmt:
 		c.block(s.Body.List)
+	case *ast.LabeledStmt:
+		return c.stmt(s.Stmt, next) // a labeled loop
 	case *ast.SwitchStmt:
 		for _, cc := range s.Body.List {
 			c.block(cc.(*ast.CaseClause).Body)
