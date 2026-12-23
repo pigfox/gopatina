@@ -1,5 +1,6 @@
 # Build output
 /gopatina
+/gopatina-difftest
 /bin/
 /dist/
 
