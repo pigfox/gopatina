@@ -1,0 +1,14 @@
+./main.go:51:18: parameter s is owned: Push_int keeps it
+./main.go:51:18: parameter s is owned: Push_string keeps it
+./main.go:51:25: parameter v is owned: Push_string keeps it
+./main.go:7:16: parameter dst is owned: appendInt keeps it
+./main.go:13:19: moved dst into appendInt: dst is not used afterwards
+./main.go:19:19: parameter dst is owned: appendQuoted keeps it
+./main.go:19:31: parameter s is a shared borrow: appendQuoted only reads it
+./main.go:26:16: parameter dst is owned: appendAll keeps it
+./main.go:26:21: parameter xs is a shared borrow: appendAll only reads it
+./main.go:39:11: parameter s is owned: pick keeps it
+./main.go:66:16: moved b into appendInt: b is not used afterwards
+./main.go:68:16: moved b into appendInt: b is not used afterwards
+./main.go:70:19: moved b into appendQuoted: b is not used afterwards
+./main.go:80:12: moved s into pick: s is not used afterwards

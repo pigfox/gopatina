@@ -21,6 +21,15 @@ Until 1.0.0, minor versions may contain breaking changes.
   refused, by name. Golden `labeled_loops`, its output byte-identical to
   Go's; RFC 0023, step 2.
 
+- **`return append(s, ...)`.** The shape strconv's `Append` functions
+  return compiles: the loader writes it as `s = append(s, ...)` and then
+  `return s`, which the subset already takes, when `s` is the function's
+  own variable (a local, a parameter or a named result), no function
+  literal uses it, its address is not taken, and no other result of the
+  `return` mentions it. Go means the same by both there. Other returned
+  appends stay refused with the existing message. Golden
+  `return_append`, its output byte-identical to Go's; RFC 0023, step 2.
+
 - **`os.Args` and `os.ReadFile`.** `len(os.Args)` and `os.Args[i]` read
   the program's arguments, each an `rt::GoStr` (RFC 0024, decision 2: an
   argument may hold any bytes), and an index out of range panics with
