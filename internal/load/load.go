@@ -187,6 +187,7 @@ func expand(pkg *Package, cwd string, recheck func(map[string][]byte) (*Package,
 	}
 	if exp == nil {
 		pkg.Src = orig
+		splitReturnAppends(pkg)
 		return pkg, nil
 	}
 	out, err := recheck(exp.Srcs)
@@ -207,6 +208,7 @@ func expand(pkg *Package, cwd string, recheck func(map[string][]byte) (*Package,
 		}
 	}
 	out.Generics = g
+	splitReturnAppends(out)
 	return out, nil
 }
 
