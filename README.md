@@ -17,13 +17,16 @@ Rust-grade memory safety. Without the flag, it is plain Go, and every
 existing Go program builds exactly as before.
 
 > [!IMPORTANT]
-> **GoPatina is early.** Phase 1 works for a defined subset of Go
+> **GoPatina is early.** It works for a defined subset of Go
 > ([docs/patina-subset.md](docs/patina-subset.md)): functions, structs and
-> methods, slices, strings, errors, `fmt` printing. For that subset the
-> borrow checker, the Rust code generator, `-emit-rust`, `-patina`,
-> `-patina=check` and `gopatina verify` are implemented and tested. Everything
-> else, goroutines and maps first among them, is planned and rejected with a
-> clear error today. First test-server result (2026-11-22): GoPatina
+> methods, slices, strings, errors, `fmt` printing, and the first steps of
+> maps, closures, `defer`, generics and goroutines with channels, each
+> limited as that page says. For that subset the borrow checker, the Rust
+> code generator, `-emit-rust`, `-patina`, `-patina=check` and
+> `gopatina verify` are implemented and tested. Everything else (embedded
+> fields, variadic functions, `strings.Builder`, `bufio` and most of the
+> standard library among it) is planned and rejected with a clear error
+> today. First test-server result (2026-11-22): GoPatina
 > executes the same instructions as hand-written Rust to within 0.001% on
 > every benchmark, the speed bar met on its primary metric; run time and the
 > correctness bar are pending ([BENCHMARKS.md](BENCHMARKS.md)).
@@ -217,8 +220,8 @@ yet implemented)**.
 | --- | --- | --- |
 | 0 | RFC 0001; CLI with default-mode pass-through | Done (v0.0.1) |
 | 1 | `-emit-rust`, `-patina`, `-patina=check` and `gopatina verify` for the subset in [docs/patina-subset.md](docs/patina-subset.md), with the borrow checker (stage 3) and the Rust code generator (stage 4) | **Implemented** (unreleased) |
-| 2 | The rest of the borrow checker: maps, closures, `defer`, general slicing, `gopatina fix`, the strict mode | [Read-only slice suffix arguments](docs/patina-subset.md#read-only-slice-suffix-arguments) implemented; rest planned |
-| 3 | Goroutines and channels on a multi-threaded async runtime ([RFC 0002](docs/rfcs/0002-concurrency.md)), with the `Arc`/`Mutex` fixes | Planned |
+| 2 | The rest of the borrow checker: maps, closures, `defer`, general slicing, `gopatina fix`, the strict mode | In progress: maps (RFC 0019, steps 1 to 4), closures (RFC 0018, steps 1 to 7), deferred closures and `recover`, slicing (RFC 0021, steps 1 to 3b) implemented as patina-subset.md limits them; `gopatina fix` and the strict mode planned |
+| 3 | Goroutines and channels ([RFC 0002](docs/rfcs/0002-concurrency.md)), with the `Arc`/`Mutex` fixes | In progress: `go`, channels of numbers, bools and strings, `select`, `sync.WaitGroup`, atomics and a `Mutex` owning its fields (steps 1 to 3c), each goroutine an OS thread as RFC 0002 decided; channels of other types and the `Arc` fixes planned |
 | 4 | Standard library subset and Rust crate interop | Planned |
 
 Every phase ships with 100% unit-test coverage and is benchmarked against
