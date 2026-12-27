@@ -18,13 +18,20 @@ import (
 // negated forms, giving gc's single rounding. A site it cannot match
 // exactly is refused, never written unfused; when gc's report is not
 // available on a target that fuses (pkg.FusedErr), every float + and - is
-// refused, since gc may fuse any of them.
+// refused, since gc may fuse any of them, and so is every float conversion
+// to a 64-bit unsigned integer where gc may fuse the subtraction it hides
+// (fma.Target.FusesUintConversion), or when the target is not known.
 func (c *checker) checkFusion() {
 	pkg := c.pkg
 	if pkg.FusedErr != nil {
 		c.eachFloatAddSub(func(e *ast.BinaryExpr) {
 			c.unsupported(e, fmt.Sprintf("a float %s, which gc may fuse with a multiply for this target, while %v,", e.Op, pkg.FusedErr))
 		})
+		if pkg.Target.GoVersion == "" || pkg.Target.FusesUintConversion() {
+			for _, conv := range c.uintConversions() {
+				c.unsupported(conv, fmt.Sprintf("a conversion of a float to a 64-bit unsigned integer, %s, whose x - 2^63 gc may fuse with a multiply for this target (issue #285), while %v,", types.ExprString(conv), pkg.FusedErr))
+			}
+		}
 		return
 	}
 	if pkg.Fused == nil {
@@ -56,7 +63,17 @@ func (c *checker) checkFusion() {
 		}
 		e := ops[s.Pos]
 		where := c.fmaTarget()
+		conv := c.conversionAt(s.Pos)
 		switch {
+		case e == nil && conv != nil:
+			// go1.28 on amd64 (issue #285): uint64(x), written
+			// (x - 2^63) | 1<<63 for x >= 2^63, where x is a multiply gc's
+			// SSA carries there, from the operand itself or from anywhere
+			// it forwards a value from (a local, a slice literal's
+			// element). One rounding of x*y - 2^63 differs from Rust's two,
+			// and where the multiply comes from is not always in the
+			// source, so the conversion is refused, never written unfused.
+			c.unsupported(conv, fmt.Sprintf("a conversion of a float to a 64-bit unsigned integer, %s, whose x - 2^63 gc fuses with a multiply for %s (issue #285),", types.ExprString(conv), where))
 		case e == nil:
 			c.unsupportedAt(s.Pos, fmt.Sprintf("an operation gc fuses into a float multiply-add here for %s, which is not a float + or -,", where))
 		case len(s.Inlined) > 0:
@@ -258,6 +275,60 @@ func (c *checker) eachFloatAddSub(f func(*ast.BinaryExpr)) {
 			return true
 		})
 	}
+}
+
+// uintConversions returns the program's conversions of a float that is
+// not a constant to a 64-bit unsigned integer (uint64, uint, uintptr, or
+// a type of one of them), the conversions gc writes with a hidden
+// x - 2^63 on amd64 (ssagen's floatToUint). Generic code reaches the
+// checker instantiated (package mono), so no operand is a type parameter.
+func (c *checker) uintConversions() []*ast.CallExpr {
+	info := c.pkg.Info
+	var convs []*ast.CallExpr
+	for _, call := range c.conversions() {
+		from, _ := info.Types[call.Args[0]].Type.Underlying().(*types.Basic)
+		to, _ := info.Types[call.Fun].Type.Underlying().(*types.Basic)
+		if info.Types[call].Value == nil && from != nil && from.Info()&types.IsFloat != 0 &&
+			to != nil && (to.Kind() == types.Uint64 || to.Kind() == types.Uint || to.Kind() == types.Uintptr) {
+			convs = append(convs, call)
+		}
+	}
+	return convs
+}
+
+// conversions returns the program's type conversions, T(x), in source
+// order.
+func (c *checker) conversions() []*ast.CallExpr {
+	var convs []*ast.CallExpr
+	for _, file := range c.pkg.Files {
+		ast.Inspect(file, func(n ast.Node) bool {
+			if call, ok := n.(*ast.CallExpr); ok && len(call.Args) == 1 && c.pkg.Info.Types[call.Fun].IsType() {
+				convs = append(convs, call)
+			}
+			return true
+		})
+	}
+	return convs
+}
+
+// conversionAt returns the innermost float conversion to a 64-bit
+// unsigned integer whose operand holds p: gc reports a fused conversion
+// at its operand's position (the name, or the [ of an index expression).
+func (c *checker) conversionAt(p fma.Pos) *ast.CallExpr {
+	var found *ast.CallExpr
+	for _, call := range c.uintConversions() {
+		arg := call.Args[0]
+		start, end := c.fmaPos(arg.Pos()), c.fmaPos(arg.End())
+		if start.File == p.File && !posLess(p, start) && posLess(p, end) {
+			found = call // source order: a later one holding p is inside
+		}
+	}
+	return found
+}
+
+// posLess reports whether p comes before q in the same file.
+func posLess(p, q fma.Pos) bool {
+	return p.Line < q.Line || p.Line == q.Line && p.Col < q.Col
 }
 
 // fmaPos is p as package fma writes positions.

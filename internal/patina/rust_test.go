@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/pigfox/gopatina/internal/fma"
 )
 
 // The tests in this file need Go and a Rust toolchain (cargo and rustfmt),
@@ -88,6 +90,28 @@ func runBinary(t *testing.T, bin string) result {
 	return result{}
 }
 
+// expectedRefusals are the golden programs patina mode refuses on purpose
+// for some targets, rather than guess at what gc computes: for each, the
+// targets, why, and the refusals it must print. The program stays a golden
+// and runs on every other target.
+var expectedRefusals = map[string]struct {
+	applies func(fma.Target) bool
+	why     string
+	want    []string
+}{
+	"gc_inline_carry_3": {
+		applies: fma.Target.FusesUintConversion,
+		why: "from go1.28, gc on amd64 GOAMD64=v3 fuses the x - 2^63 it writes converting a float to uint64 or uint " +
+			"with a multiply; on line 63, uint64(f32) takes the multiply from a local and uint(fs[0]) from a slice " +
+			"literal's element through SSA forwarding, which source cannot show, so patina mode refuses both " +
+			"(https://github.com/pigfox/gopatina/issues/285)",
+		want: []string{
+			"main.go:63:73: a conversion of a float to a 64-bit unsigned integer, uint64(f32), whose x - 2^63 gc fuses with a multiply for ",
+			"main.go:63:86: a conversion of a float to a 64-bit unsigned integer, uint(fs[0]), whose x - 2^63 gc fuses with a multiply for ",
+		},
+	},
+}
+
 // TestDifferential builds every golden program with go build and with
 // gopatina build -patina, runs both, and requires the same standard output,
 // first stderr line and exit status.
@@ -101,6 +125,21 @@ func TestDifferential(t *testing.T) {
 	for _, dir := range goldenDirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			tmp := t.TempDir()
+			if r, ok := expectedRefusals[filepath.Base(dir)]; ok && r.applies(target) {
+				var stderr bytes.Buffer
+				refusing := *s
+				refusing.Stderr = &stderr
+				if err := refusing.Build(dir, filepath.Join(tmp, "patina-bin")); !errors.Is(err, ErrFailed) {
+					t.Fatalf("patina mode must refuse this program for %s (%s), got %v\n%s", target, r.why, err, stderr.String())
+				}
+				for _, w := range r.want {
+					if !strings.Contains(stderr.String(), w) {
+						t.Errorf("missing refusal %q for %s in:\n%s", w, target, stderr.String())
+					}
+				}
+				t.Logf("refused on purpose for %s: %s", target, r.why)
+				return
+			}
 			goBin := filepath.Join(tmp, "go-bin")
 			// Go's reference build: optimization and inlining off, the
 			// closest gc comes to the specification. Optimized gc builds have

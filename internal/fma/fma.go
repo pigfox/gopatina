@@ -58,6 +58,30 @@ func (t Target) Fuses() bool {
 	return false
 }
 
+// FusesUintConversion reports whether gc may fuse a float conversion to a
+// 64-bit unsigned integer for t. On amd64 gc writes uint64(x) as
+// x < 2^63 ? x : (x - 2^63) | 1<<63 (ssagen's floatToUint), and from
+// go1.28 AMD64.rules fuses SUBSD (MULSD a b) z, so where x is a
+// multiply, x - 2^63 becomes one rounding of a*b - 2^63 (VFMSUB231SD).
+// go1.27 has no fused subtraction on amd64; arm64 converts with one
+// FCVTZU and subtracts nothing.
+func (t Target) FusesUintConversion() bool {
+	return t.GOARCH == "amd64" && t.Fuses() && minor(t.GoVersion) >= 28
+}
+
+// minor is the minor number of Go release v (27 for go1.27.5, 28 for
+// go1.28rc1); every release is Go 1.
+func minor(v string) int {
+	n := 0
+	for _, c := range strings.TrimPrefix(v, "go1.") {
+		if c < '0' || c > '9' {
+			break
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n
+}
+
 // A Pos is a source position, as gc prints it: an absolute file name, a
 // line and a column (in bytes, from 1).
 type Pos struct {

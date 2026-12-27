@@ -465,6 +465,17 @@ inlines, and one whose multiply is neither an operand of the `+` or `-` nor
 held in a local set once to it (`p := a * b`, then `p + c`; another
 assignment, `&p` or a closure using `p` is refused) but, say, `x/4` or a
 call; and every float `+` and `-` when gc's report is not available.
+From go1.28 on amd64 at `GOAMD64=v3`, a float converted to `uint64`,
+`uint` or `uintptr` (or a type of one) is refused where gc reports that it
+fuses the conversion's hidden `x - 2^63` with a multiply (issue #285): the
+multiply may be the operand, a local holding it, or a value gc's SSA
+forwards from elsewhere, such as a slice literal's element, which the
+source does not show; so GoPatina refuses the conversion rather than guess
+where the product came from. When gc's report is not available there, or
+the target is not known, every such conversion of a float that is not a
+constant is refused. Conversions to `uint32` and smaller, of a sum, of an
+integer, or of a constant compile as before, and under go1.27 none of
+these is refused, since gc fuses no amd64 subtraction there.
 
 A NaN whose bits `math.Float64bits` reads has gc's bits on the target, also
 where rustc would fold it (go-rust-disconnects.md, entry 36). Not supported
