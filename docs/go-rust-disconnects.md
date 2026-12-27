@@ -656,8 +656,10 @@ No garbage collector and Tokio instead of Go's scheduler. Each function:
   rounding, across statements too; an explicit conversion
   (`float64(x*y)`) rounds and prevents it. gc fuses on arm64 always
   (`FMADD`, `FMSUB`, `FNMSUB`, `ARM64.rules`) and on amd64 from
-  `GOAMD64=v3` (`VFMADD231SD`, additions only, `AMD64.rules`), also with
-  `-N -l`. Where it fuses depends on its optimizations: inlining, generic
+  `GOAMD64=v3` (`VFMADD231SD`; additions only up to go1.27, and from
+  go1.28 also `VFMSUB231SD` for `x*y - z` and `VFNMADD231SD` for
+  `z - x*y`, `AMD64.rules`), also with `-N -l`. From go1.28 gc also fuses
+  the `x - 2^63` it writes for a float converted to `uint64` or `uint`. Where it fuses depends on its optimizations: inlining, generic
   rewrites (`x*2` is `x+x`, `x/4` is `x*0.25`), phis and memory, and on the
   Go version.
 - **Rust**: never fuses on its own; `mul_add` is the fused operation, and
@@ -667,12 +669,13 @@ No garbage collector and Tokio instead of Go's scheduler. Each function:
   oracle: `go build -gcflags=all=-d=fmahash=vy` for the target's GOOS,
   GOARCH and GOAMD64 (from `go env` when unset) reports every site it
   fuses, and GoPatina fuses there and nowhere else, through
-  `rt::fma_arm64` and `rt::fma_amd64`, which give the instruction's NaN
-  rules (`internal/fma`, `internal/subset/fma.go`). The hook is a debug
+  `rt::fma_arm64`, `rt::fma_amd64`, `rt::fmsub_amd64` and
+  `rt::fnmadd_amd64`, which give the instruction's NaN rules (`internal/fma`, `internal/subset/fma.go`). The hook is a debug
   interface, so each use first checks it on a probe of known fusion; when
   it cannot be trusted, every float `+` and `-` is refused on a target that
   fuses. A site GoPatina cannot match exactly (inside an inlined body, a
-  multiply gc derives, such as `x/4`) is refused, never written unfused.
+  multiply gc derives, such as `x/4`, or go1.28's fused subtraction inside
+  a float-to-unsigned conversion) is refused, never written unfused.
   **Done for the operations whose multiply is an operand, or is held in a
   local set to it once** (gc carries the product's SSA value across
   statements: the factors are read into locals at the multiply, so a

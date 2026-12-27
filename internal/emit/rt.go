@@ -667,6 +667,94 @@ pub fn fma_amd64_f32(x: f32, y: f32, z: f32) -> f32 {
 		deps: []string{"fma_hw_f32"},
 	},
 	{
+		name: "fmsub_amd64",
+		code: `/// gc's fused multiply-subtract on amd64 (VFMSUB231SD, GOAMD64=v3, from go1.28):
+/// x*y - z rounded once, the negation exact. A NaN operand gives the first
+/// NaN of x, y and z, quiet and with its own sign; an invalid operation
+/// (Inf*0, Inf-Inf), the default NaN, as fma_amd64.
+pub fn fmsub_amd64(x: f64, y: f64, z: f64) -> f64 {
+    for v in [x, y, z] {
+        if v.is_nan() {
+            return f64::from_bits(v.to_bits() | 0x0008_0000_0000_0000);
+        }
+    }
+    let r = fma_hw(x, y, -z);
+    if r.is_nan() {
+        f64::from_bits(0xfff8_0000_0000_0000)
+    } else {
+        r
+    }
+}
+`,
+		deps: []string{"fma_hw"},
+	},
+	{
+		name: "fnmadd_amd64",
+		code: `/// gc's fused negated multiply-add on amd64 (VFNMADD231SD, GOAMD64=v3, from go1.28):
+/// z - x*y rounded once, the negation exact. A NaN operand gives the first
+/// NaN of x, y and z, quiet and with its own sign; an invalid operation
+/// (Inf*0, Inf-Inf), the default NaN, as fma_amd64.
+pub fn fnmadd_amd64(x: f64, y: f64, z: f64) -> f64 {
+    for v in [x, y, z] {
+        if v.is_nan() {
+            return f64::from_bits(v.to_bits() | 0x0008_0000_0000_0000);
+        }
+    }
+    let r = fma_hw(-x, y, z);
+    if r.is_nan() {
+        f64::from_bits(0xfff8_0000_0000_0000)
+    } else {
+        r
+    }
+}
+`,
+		deps: []string{"fma_hw"},
+	},
+	{
+		name: "fmsub_amd64_f32",
+		code: `/// gc's fused multiply-subtract on amd64 (VFMSUB231SS, GOAMD64=v3, from go1.28):
+/// x*y - z rounded once, the negation exact. A NaN operand gives the first
+/// NaN of x, y and z, quiet and with its own sign; an invalid operation
+/// (Inf*0, Inf-Inf), the default NaN, as fma_amd64.
+pub fn fmsub_amd64_f32(x: f32, y: f32, z: f32) -> f32 {
+    for v in [x, y, z] {
+        if v.is_nan() {
+            return f32::from_bits(v.to_bits() | 0x0040_0000);
+        }
+    }
+    let r = fma_hw_f32(x, y, -z);
+    if r.is_nan() {
+        f32::from_bits(0xffc0_0000)
+    } else {
+        r
+    }
+}
+`,
+		deps: []string{"fma_hw_f32"},
+	},
+	{
+		name: "fnmadd_amd64_f32",
+		code: `/// gc's fused negated multiply-add on amd64 (VFNMADD231SS, GOAMD64=v3, from go1.28):
+/// z - x*y rounded once, the negation exact. A NaN operand gives the first
+/// NaN of x, y and z, quiet and with its own sign; an invalid operation
+/// (Inf*0, Inf-Inf), the default NaN, as fma_amd64.
+pub fn fnmadd_amd64_f32(x: f32, y: f32, z: f32) -> f32 {
+    for v in [x, y, z] {
+        if v.is_nan() {
+            return f32::from_bits(v.to_bits() | 0x0040_0000);
+        }
+    }
+    let r = fma_hw_f32(-x, y, z);
+    if r.is_nan() {
+        f32::from_bits(0xffc0_0000)
+    } else {
+        r
+    }
+}
+`,
+		deps: []string{"fma_hw_f32"},
+	},
+	{
 		name: "fma_arm64_f32",
 		code: `/// fma_arm64 for float32 (FMADDS; FMSUBS and FNMSUBS negate an
 /// operand first): a + n*m rounded once, with Arm's FPMulAdd NaN rules:

@@ -120,6 +120,46 @@ func TestFusionForms(t *testing.T) {
 	}
 }
 
+// TestFusionAMD64Sub follows go1.28's AMD64.rules: SUBSD (MULSD x y) z
+// (x*y - z) before SUBSD x (MULSD y z) (x - y*z), so a difference of two
+// multiplies takes the left one as the multiply, unlike arm64.
+func TestFusionAMD64Sub(t *testing.T) {
+	src := `package main
+
+import "fmt"
+
+func f(a, b, c, d float64) float64 {
+	w := c - a*b   // sub
+	v := a*b - c   // msub
+	q := a*b - c*d // two
+	p := a * b
+	o := c - p // local
+	return w + v + q + o
+}
+
+func main() { fmt.Println(f(1, 2, 3, 4)) }
+`
+	v28 := fma.Target{GoVersion: "go1.28rc1", GOOS: "linux", GOARCH: "amd64", GOAMD64: "v3"}
+	site := func(marker string) fma.Site { return fma.Site{Pos: at(t, src, marker, "-", 0)} }
+	pkg, errs := fused(t, src, v28, site("// sub"), site("// msub"), site("// two"), site("// local"))
+	if errs != "" {
+		t.Fatal(errs)
+	}
+	got := map[int]string{}
+	for e, f := range pkg.Fusions {
+		got[pkg.Fset.Position(e.OpPos).Line] = mulText(f) + " " + map[fma.Form]string{fma.Add: "add", fma.SubMul: "a-xy", fma.MulSub: "xy-a"}[f.Form]
+	}
+	want := map[int]string{6: "a*b a-xy", 7: "a*b xy-a", 8: "a*b xy-a", 10: "a*b a-xy"}
+	if len(got) != len(want) {
+		t.Errorf("fusions %v", got)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("line %d: %q, want %q (all %v)", k, got[k], v, got)
+		}
+	}
+}
+
 func TestFusionRefused(t *testing.T) {
 	site := func(marker, op string, n int) fma.Site { return fma.Site{Pos: at(t, fmaSrc, marker, op, n)} }
 	for name, c := range map[string]struct {
@@ -131,7 +171,7 @@ func TestFusionRefused(t *testing.T) {
 		"double":    {arm64, site("// double", "+", 0), "whose multiply is not one of its operands"},
 		"inlined":   {arm64, fma.Site{Pos: at(t, fmaSrc, "// add", "+", 0), Inlined: []fma.Pos{{File: "/p/main.go", Line: 17, Col: 28}}}, "a float multiply-add gc fuses for go1.27.1 linux/arm64 where it inlines this function (at /p/main.go:17:28) is not supported"},
 		"not an op": {arm64, fma.Site{Pos: fma.Pos{File: "/p/main.go", Line: 6, Col: 2}}, "an operation gc fuses into a float multiply-add here for go1.27.1 linux/arm64, which is not a float + or -, is not supported"},
-		"v3 sub":    {v3, site("// sub", "-", 0), "a float - that gc fuses with a multiply for go1.27.1 linux/amd64 GOAMD64=v3"},
+		"v3 divide": {v3, site("// div", "+", 0), "a float + that gc fuses with a multiply for go1.27.1 linux/amd64 GOAMD64=v3, whose multiply is not one of its operands"},
 	} {
 		if _, errs := fused(t, fmaSrc, c.target, c.site); !strings.Contains(errs, c.want) {
 			t.Errorf("%s: %s", name, errs)
