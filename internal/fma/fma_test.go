@@ -27,6 +27,24 @@ func TestFuses(t *testing.T) {
 			t.Errorf("%v.Fuses() = %v", c.t, got)
 		}
 	}
+	// The float-to-uint64 conversion's x - 2^63 fuses on amd64 from
+	// GOAMD64=v3 and go1.28 only (issue #285).
+	for _, c := range []struct {
+		t    Target
+		want bool
+	}{
+		{Target{"go1.28rc1", "linux", "amd64", "v3"}, true},
+		{Target{"go1.28.0", "linux", "amd64", "v4"}, true},
+		{Target{"go1.30", "darwin", "amd64", "v3"}, true},
+		{Target{"go1.27.5", "linux", "amd64", "v3"}, false},
+		{Target{"go1.28rc1", "linux", "amd64", "v2"}, false},
+		{Target{"go1.28rc1", "linux", "arm64", ""}, false},
+		{Target{"", "linux", "amd64", "v3"}, false},
+	} {
+		if got := c.t.FusesUintConversion(); got != c.want {
+			t.Errorf("%v.FusesUintConversion() = %v", c.t, got)
+		}
+	}
 	if s := (Target{"go1.27.1", "linux", "amd64", "v3"}).String(); s != "go1.27.1 linux/amd64 GOAMD64=v3" {
 		t.Errorf("String() = %q", s)
 	}

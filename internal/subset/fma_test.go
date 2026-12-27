@@ -291,3 +291,108 @@ func TestFusionOpAssign(t *testing.T) {
 		t.Errorf("unknown report: %d refused", n)
 	}
 }
+
+// uintSrc converts floats to unsigned integers in every shape issue #285
+// touches: a local holding a multiply, a slice element, a multiply itself
+// and a nested one (go1.28 fuses their x - 2^63 on amd64 v3), and the
+// conversions it never fuses: to uint32, of a sum, of an int, and of a
+// constant.
+const uintSrc = `package main
+
+import "fmt"
+
+type N uint64
+
+func f(a, b float64, g float32, xs []float64, k int) {
+	p := a * b
+	q := g * 3
+	u1 := uint64(p)          // local
+	u2 := uint(xs[0])        // index
+	u3 := uint64(a * b)      // direct
+	u4 := N(q)               // named
+	u5 := uint32(p)          // u32
+	u6 := uint64(a + b)      // sum
+	u7 := uint64(k)          // int
+	u8 := uint64(1e19)       // const
+	u9 := uint64(float64(uint64(a * b))) // nested
+	fmt.Println(u1, u2, u3, u4, u5, u6, u7, u8, u9)
+}
+
+func main() { f(1, 2, 3, []float64{4}, 5) }
+`
+
+// TestFusionUintConversion checks that a float conversion to a 64-bit
+// unsigned integer gc reports fused (go1.28, amd64 v3) is refused at the
+// conversion, naming it and the target, and that every other conversion
+// still compiles, as all of them do where gc fuses none (go1.27).
+func TestFusionUintConversion(t *testing.T) {
+	v28 := fma.Target{GoVersion: "go1.28rc1", GOOS: "linux", GOARCH: "amd64", GOAMD64: "v3"}
+	v27 := fma.Target{GoVersion: "go1.27.5", GOOS: "linux", GOARCH: "amd64", GOAMD64: "v3"}
+	site := func(marker, op string, n int) fma.Site { return fma.Site{Pos: at(t, uintSrc, marker, op, n)} }
+	if _, errs := fused(t, uintSrc, v27); errs != "" {
+		t.Fatalf("go1.27, nothing fused: %s", errs)
+	}
+	if _, errs := fused(t, uintSrc, v28); errs != "" {
+		t.Fatalf("go1.28, nothing reported: %s", errs)
+	}
+	_, errs := fused(t, uintSrc, v28,
+		site("// local", "p)", 0), site("// index", "[", 0), site("// direct", "*", 0),
+		site("// named", "q)", 0), site("// nested", "*", 0))
+	for _, want := range []string{
+		"main.go:10:8: a conversion of a float to a 64-bit unsigned integer, uint64(p), whose x - 2^63 gc fuses with a multiply for go1.28rc1 linux/amd64 GOAMD64=v3 (issue #285), is not supported in patina mode yet",
+		"main.go:11:8: a conversion of a float to a 64-bit unsigned integer, uint(xs[0]),",
+		"main.go:12:8: a conversion of a float to a 64-bit unsigned integer, uint64(a * b),",
+		"main.go:13:8: a conversion of a float to a 64-bit unsigned integer, N(q),",
+		"main.go:18:23: a conversion of a float to a 64-bit unsigned integer, uint64(a * b),", // the inner one
+	} {
+		if !strings.Contains(errs, want) {
+			t.Errorf("missing %q in:\n%s", want, errs)
+		}
+	}
+	if n := strings.Count(errs, "is not supported"); n != 5 {
+		t.Errorf("%d refusals, want 5:\n%s", n, errs)
+	}
+	// A report at a conversion that is not to a 64-bit unsigned integer is
+	// not one of these: it stays the generic refusal.
+	if _, errs := fused(t, uintSrc, v28, site("// u32", "p)", 0)); !strings.Contains(errs, "which is not a float + or -") {
+		t.Errorf("u32: %s", errs)
+	}
+}
+
+// TestFusionUnknownUintConversion checks the conversions refused when gc's
+// report is not available: on go1.28 amd64 v3, and when the target is not
+// known, every float conversion to a 64-bit unsigned integer that is not a
+// constant; on go1.27 and on arm64, none.
+func TestFusionUnknownUintConversion(t *testing.T) {
+	src := uintSrc
+	count := func(target fma.Target) int {
+		pkg, err := load.Source("/p", "main.go", src, "go1.25")
+		if err != nil {
+			t.Fatal(err)
+		}
+		pkg.Target = target
+		pkg.FusedErr = errors.New("the report is missing")
+		c := &checker{pkg: pkg}
+		c.checkFusion()
+		n := 0
+		for _, d := range c.diags {
+			if strings.Contains(d.Msg, "whose x - 2^63 gc may fuse with a multiply for this target (issue #285), while the report is missing") {
+				n++
+			}
+		}
+		return n
+	}
+	// u1, u2, u3, u4, u6 and the two of u9: not u5, u7 or u8.
+	if n := count(fma.Target{GoVersion: "go1.28rc1", GOOS: "linux", GOARCH: "amd64", GOAMD64: "v3"}); n != 7 {
+		t.Errorf("go1.28: %d", n)
+	}
+	if n := count(fma.Target{}); n != 7 {
+		t.Errorf("unknown target: %d", n)
+	}
+	if n := count(fma.Target{GoVersion: "go1.27.5", GOOS: "linux", GOARCH: "amd64", GOAMD64: "v3"}); n != 0 {
+		t.Errorf("go1.27: %d", n)
+	}
+	if n := count(fma.Target{GoVersion: "go1.28rc1", GOOS: "linux", GOARCH: "arm64"}); n != 0 {
+		t.Errorf("arm64: %d", n)
+	}
+}

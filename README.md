@@ -318,7 +318,11 @@ What each GoPatina release supports is stated here and in its release notes
 Default mode works with any Go release, because it runs your installed `go`.
 Patina modes refuse Go features they do not support yet, naming the feature
 and, where it helps, the Go version that introduced it; see the
-[feature matrix](docs/compat.md). Every known place where Go's semantics and
+[feature matrix](docs/compat.md). A few refusals depend on the Go release
+and target: from go1.28 on amd64 at `GOAMD64=v3`, a float converted to
+`uint64` or `uint` whose value gc fuses with a multiply is refused
+([issue #285](https://github.com/pigfox/gopatina/issues/285);
+[patina-subset.md](docs/patina-subset.md)). Every known place where Go's semantics and
 Rust's differ, and what GoPatina will do about it, is listed in
 [docs/go-rust-disconnects.md](docs/go-rust-disconnects.md).
 

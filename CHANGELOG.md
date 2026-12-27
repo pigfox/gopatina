@@ -538,6 +538,18 @@ Until 1.0.0, minor versions may contain breaking changes.
   Still refused: the `x - 2^63` gc fuses inside `uint64(x*y)` and
   `uint(x*y)` from go1.28, which `gc_inline_carry_3` hits, so that golden
   still fails under go1.28rc1 v3.
+- **go1.28's fused float-to-uint64 conversions are refused by name**
+  (issue #285). From go1.28 on amd64 at `GOAMD64=v3`, gc fuses the
+  `x - 2^63` it writes converting a float to `uint64`, `uint` or `uintptr`
+  when `x` is a multiply, which may reach the conversion through SSA
+  forwarding (a slice literal's element) that the source does not show.
+  Patina mode now refuses such a conversion at the conversion, naming it
+  and the target, instead of the generic "not a float + or -" error, and,
+  when gc's report is not available there or the target is unknown,
+  refuses every such conversion of a float that is not a constant.
+  `gc_inline_carry_3` stays a golden: `TestDifferential` expects its two
+  refusals on line 63 under go1.28 v3 and checks it against Go everywhere
+  else. Nothing changes under the pinned go1.27.5.
 
 ### Removed
 

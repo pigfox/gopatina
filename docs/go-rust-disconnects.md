@@ -675,7 +675,12 @@ No garbage collector and Tokio instead of Go's scheduler. Each function:
   it cannot be trusted, every float `+` and `-` is refused on a target that
   fuses. A site GoPatina cannot match exactly (inside an inlined body, a
   multiply gc derives, such as `x/4`, or go1.28's fused subtraction inside
-  a float-to-unsigned conversion) is refused, never written unfused.
+  a float-to-unsigned conversion) is refused, never written unfused. The
+  conversion is refused by name (`a conversion of a float to a 64-bit
+  unsigned integer, uint64(p), whose x - 2^63 gc fuses with a multiply for
+  go1.28rc1 linux/amd64 GOAMD64=v3 (issue #285)`) wherever gc reports it,
+  since its multiply may come through SSA forwarding the source does not
+  show; `gc_inline_carry_3` is an expected refusal there.
   **Done for the operations whose multiply is an operand, or is held in a
   local set to it once** (gc carries the product's SSA value across
   statements: the factors are read into locals at the multiply, so a
