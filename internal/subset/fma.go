@@ -77,7 +77,10 @@ func (c *checker) checkFusion() {
 // operand is the multiply, by the order its rules try them (ARM64.rules:
 // FADD a (FMUL x y) with a the left operand first, then the right; FSUB
 // a (FMUL x y) before FSUB (FMUL x y) a; AMD64.rules: ADDSD (MULSD x y) z,
-// the left operand first, and no subtraction).
+// the left operand first, and, from go1.28, SUBSD (MULSD x y) z before
+// SUBSD x (MULSD y z)). Go releases that fuse no subtraction on amd64
+// report none, so the amd64 subtraction rules are only ever asked about
+// sites gc did fuse.
 func (c *checker) fusionOf(e *ast.BinaryExpr) (fma.Fusion, bool) {
 	arm := c.pkg.Fused.Target.GOARCH == "arm64"
 	var tries []fma.Fusion
@@ -88,6 +91,8 @@ func (c *checker) fusionOf(e *ast.BinaryExpr) (fma.Fusion, bool) {
 		tries = []fma.Fusion{{Mul: c.operandMul(e.X), Addend: e.Y, Form: fma.Add}, {Mul: c.operandMul(e.Y), Addend: e.X, Form: fma.Add}}
 	case arm: // token.SUB
 		tries = []fma.Fusion{{Mul: c.operandMul(e.Y), Addend: e.X, Form: fma.SubMul}, {Mul: c.operandMul(e.X), Addend: e.Y, Form: fma.MulSub}}
+	default: // token.SUB on amd64
+		tries = []fma.Fusion{{Mul: c.operandMul(e.X), Addend: e.Y, Form: fma.MulSub}, {Mul: c.operandMul(e.Y), Addend: e.X, Form: fma.SubMul}}
 	}
 	for _, f := range tries {
 		if f.Mul != nil {

@@ -103,8 +103,9 @@ func (g *gen) constSign(e ast.Expr) (int, bool) {
 
 // fused renders a float + or - that gc fuses with its multiply operand
 // for the target (subset.checkFusion), as gc's instruction computes it
-// (rt::fma_arm64, rt::fma_amd64): one rounding, and its NaN rules.
-// FMSUB and FNMSUB negate an operand first, which is exact.
+// (rt::fma_arm64, rt::fma_amd64 and, from go1.28, rt::fmsub_amd64 and
+// rt::fnmadd_amd64): one rounding, and its NaN rules. FMSUB and FNMSUB
+// negate an operand first, which is exact.
 func (g *gen) fused(f fma.Fusion) node {
 	x, y, a := g.value(f.Mul.X), g.value(f.Mul.Y), g.value(f.Addend)
 	neg := func(n node) node { return atom{"-" + paren(n, precUnary), precUnary} }
@@ -113,9 +114,12 @@ func (g *gen) fused(f fma.Fusion) node {
 		suffix = "_f32"
 	}
 	if g.pkg.Fused.Target.GOARCH != "arm64" {
-		// VFMADD231SD z, x, y: additions only.
-		g.rt["fma_amd64"+suffix] = true
-		return &call{head: "rt::fma_amd64" + suffix, open: "(", close: ")", args: []node{x, y, a}}
+		// VFMADD231SD a, x, y; from go1.28 VFMSUB231SD a, x, y (x*y - a)
+		// and VFNMADD231SD a, x, y (a - x*y). Each sees x, y and a in that
+		// order, so the helpers take them so and negate inside.
+		helper := map[fma.Form]string{fma.Add: "fma_amd64", fma.SubMul: "fnmadd_amd64", fma.MulSub: "fmsub_amd64"}[f.Form] + suffix
+		g.rt[helper] = true
+		return &call{head: "rt::" + helper, open: "(", close: ")", args: []node{x, y, a}}
 	}
 	// gc writes FMADD (FMULD x y) as Ra = a, Rm = x, Rn = y
 	// (cmd/compile/internal/arm64/ssa.go), and Arm computes Ra + Rn*Rm,

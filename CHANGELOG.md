@@ -521,6 +521,24 @@ Until 1.0.0, minor versions may contain breaking changes.
   `%g` with a precision, which counts significant digits, and `%+g`, which
   prints a sign where `%+v` does not, are not supported yet.
 
+### Fixed
+
+- **go1.28's fused subtractions on amd64** (issue #285). From go1.28, gc
+  on `GOAMD64=v3` also fuses `x*y - z` (`VFMSUB231SD`, tried first) and
+  `z - x*y` (`VFNMADD231SD`), where go1.27 fused additions only. The
+  subset matches them in that order, and the emitter writes
+  `rt::fmsub_amd64` and `rt::fnmadd_amd64` (and their `_f32` forms): one
+  rounding, the negation exact, and the first NaN operand, quiet and with
+  its own sign, as the instructions give. Checked against go1.28rc1 on
+  linux/amd64 v3 bit for bit on 1,000 operand triples (NaN payloads, a
+  signaling NaN, infinities, Inf*0, overflow) in float64 and float32;
+  goldens `fma_locals`, `fma_op_assign` and `fma_shapes` build under
+  go1.28rc1 v3 with output byte-identical to Go's. Under the pinned
+  go1.27.5 nothing changes: gc reports no amd64 subtraction there.
+  Still refused: the `x - 2^63` gc fuses inside `uint64(x*y)` and
+  `uint(x*y)` from go1.28, which `gc_inline_carry_3` hits, so that golden
+  still fails under go1.28rc1 v3.
+
 ### Removed
 
 - **Shared cells** (`rt::Ptr`, RFC 0013). Every pointer has one owner

@@ -259,8 +259,8 @@ type Form int
 
 const (
 	Add    Form = iota // a + x*y (FMADD, VFMADD231SD)
-	SubMul             // a - x*y (FMSUB)
-	MulSub             // x*y - a (FNMSUB)
+	SubMul             // a - x*y (FMSUB; VFNMADD231SD from go1.28)
+	MulSub             // x*y - a (FNMSUB; VFMSUB231SD from go1.28)
 )
 
 // A Fusion is one float + or - of the program that gc fuses: Mul is its

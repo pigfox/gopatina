@@ -42,14 +42,18 @@ func main() {
 		{fma.Target{GoVersion: "go1.27.1", GOOS: "linux", GOARCH: "amd64", GOAMD64: "v3"}, []string{
 			"exactly where gc go1.27.1 linux/amd64 GOAMD64=v3\n", "let x = rt::fma_amd64(a, b, c);",
 		}},
+		// From go1.28 gc fuses subtractions on amd64 too (issue #285).
+		{fma.Target{GoVersion: "go1.28rc1", GOOS: "linux", GOARCH: "amd64", GOAMD64: "v3"}, []string{
+			"let x = rt::fma_amd64(a, b, c);", "let y = rt::fnmadd_amd64(a, b, c);", "let z = rt::fmsub_amd64(a, b, c);",
+		}},
 	} {
 		pkg, err := load.Source("/r", "main.go", src, "go1.25")
 		if err != nil {
 			t.Fatal(err)
 		}
 		pkg.Fused = &fma.Sites{Target: c.target, List: sites}
-		if c.target.GOARCH == "amd64" {
-			pkg.Fused.List = sites[:1] // amd64 fuses no subtraction
+		if c.target.GoVersion == "go1.27.1" && c.target.GOARCH == "amd64" {
+			pkg.Fused.List = sites[:1] // go1.27 fuses no subtraction on amd64
 		}
 		if ds := subset.Check(pkg); len(ds) > 0 {
 			t.Fatalf("%v: %v", c.target, ds)
